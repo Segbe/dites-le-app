@@ -1,0 +1,469 @@
+// Dites-le — client. No framework, no innerHTML: every piece of text coming
+// from the server is inserted with DOM APIs (text nodes), which together with
+// the Trusted Types CSP makes DOM-based XSS impossible.
+//
+// All data goes through ./api.js. The server edition's api.js calls our own
+// /api/ routes; the GitHub Pages edition swaps in site/api.js, which calls the
+// open dictionaries directly from the browser.
+import { api } from './api.js';
+const $ = (id) => document.getElementById(id);
+const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
+const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : String(kid));
+  }
+  return el;
+}
+
+const safeHttps = (u) => {
+  try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; }
+};
+
+// ------------------------------------------------------------ local store
+const RECENT_KEY = 'dl.recent.v1';
+function getRecent() {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(v) ? v.filter((w) => typeof w === 'string' && WORD_RE.test(w)).slice(0, 10) : [];
+  } catch { return []; }
+}
+function addRecent(w) {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([w, ...getRecent().filter((x) => x !== w)].slice(0, 10))); } catch { /* private mode */ }
+}
+function renderRecent() {
+  const list = getRecent();
+  $('recent-wrap').hidden = !list.length;
+  $('recent').replaceChildren(...list.map((w) => h('button', { type: 'button', 'data-w': w }, w)));
+}
+
+// ------------------------------------------------------------------- audio
+const player = new Audio();
+player.preload = 'auto';
+let slow = false;
+let playingBtn = null;
+
+function stopAudio() {
+  player.pause();
+  playingBtn?.classList.remove('on');
+  playingBtn = null;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+player.addEventListener('ended', () => { playingBtn?.classList.remove('on'); playingBtn = null; });
+let pending = [];
+player.addEventListener('error', () => {
+  // Try the next candidate file (e.g. the original Ogg after the MP3 copy).
+  if (pending.length) {
+    player.src = pending.shift();
+    player.play().catch(() => {});
+    return;
+  }
+  if (playingBtn) { playingBtn.classList.remove('on'); const s = playingBtn.querySelector('small'); if (s) s.textContent = 'indisponible'; }
+  playingBtn = null;
+});
+
+async function playUrl(urls, btn) {
+  if (playingBtn === btn && !player.paused) return stopAudio();
+  stopAudio();
+  const list = (Array.isArray(urls) ? urls : [urls]).filter(Boolean);
+  if (!list.length) return;
+  pending = list.slice(1);
+  player.src = list[0];
+  player.playbackRate = slow ? 0.7 : 1;
+  player.preservesPitch = true;
+  playingBtn = btn;
+  btn?.classList.add('on');
+  try { await player.play(); } catch (e) { if (e?.name !== 'NotSupportedError' || !pending.length) { btn?.classList.remove('on'); playingBtn = null; } }
+}
+
+function speak(text, lang = 'en-GB') {
+  if (!('speechSynthesis' in window)) return;
+  stopAudio();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  u.rate = slow ? 0.6 : 0.9;
+  const voice = speechSynthesis.getVoices().find((v) => v.lang === lang) || speechSynthesis.getVoices().find((v) => v.lang?.startsWith('en'));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+
+// ---------------------------------------------------------- record yourself
+let recorder = null;
+let myVoiceUrl = null;
+function recordButton() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return null;
+  const mine = h('button', { type: 'button', class: 'ghost', hidden: true }, 'Ma voix');
+  const btn = h('button', { type: 'button', class: 'ghost rec' }, 'S’enregistrer');
+  mine.addEventListener('click', () => myVoiceUrl && playUrl(myVoiceUrl, null));
+  btn.addEventListener('click', async () => {
+    if (recorder?.state === 'recording') return recorder.stop();
+    stopAudio();
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
+      btn.textContent = 'Micro refusé';
+      return;
+    }
+    const chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    recorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      if (myVoiceUrl) URL.revokeObjectURL(myVoiceUrl);
+      myVoiceUrl = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
+      btn.textContent = 'Recommencer';
+      mine.hidden = false;
+      playUrl(myVoiceUrl, null);
+    };
+    recorder.start();
+    btn.textContent = 'Stop';
+    setTimeout(() => recorder?.state === 'recording' && recorder.stop(), 4000);
+  });
+  return [btn, mine];
+}
+
+// -------------------------------------------------------------- rendering
+function ipaNode(text) {
+  // Colour the stress marks so learners see where the accent falls.
+  const parts = text.split(/([ˈˌ])/);
+  return h('span', { class: 'ipa' }, '/', parts.map((p) => (p === 'ˈ' || p === 'ˌ' ? h('span', { class: 'st' }, p) : p)), '/');
+}
+
+function renderEntry(d) {
+  stopAudio();
+  const accLabel = { uk: 'UK', us: 'US', au: 'AU', ca: 'CA', ie: 'IE', nz: 'NZ', sc: 'SC' };
+
+  const listen = h('div', { class: 'listen' });
+  if (d.audio.length) {
+    d.audio.forEach((a) => {
+      const btn = h('button', { type: 'button', class: 'play', title: `Voix humaine · ${a.source}${a.speaker ? ' · ' + a.speaker : ''}` },
+        h('span', { class: 'ic', 'aria-hidden': 'true' }), (a.label || 'Écouter').replace(/\s*\(.*\)\s*$/, ''), ' ', h('small', {}, 'voix humaine'));
+      btn.addEventListener('click', () => playUrl(api.audioSources(a), btn));
+      listen.append(btn);
+    });
+  } else if ('speechSynthesis' in window) {
+    const btn = h('button', { type: 'button', class: 'play' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Écouter ', h('small', {}, 'voix de synthèse'));
+    btn.addEventListener('click', () => speak(d.word));
+    listen.append(btn);
+  }
+  const slowBtn = h('button', { type: 'button', class: 'ghost', 'aria-pressed': String(slow) }, 'Lent');
+  slowBtn.addEventListener('click', () => {
+    slow = !slow;
+    slowBtn.setAttribute('aria-pressed', String(slow));
+    player.playbackRate = slow ? 0.7 : 1;
+  });
+  listen.append(slowBtn);
+  const rec = recordButton();
+  if (rec) listen.append(...rec);
+
+  const head = h('div', { class: 'head' },
+    h('h1', { class: 'word', lang: 'en' }, d.word),
+    d.ipa.length ? h('div', { class: 'prons' }, d.ipa.map((p) => h('span', {}, p.accent ? h('span', { class: 'acc' }, accLabel[p.accent] || p.accent.toUpperCase()) : null, ipaNode(p.text)))) : null,
+    listen,
+    d.audio.length
+      ? h('p', { class: 'note' }, 'Enregistrements : ', d.audio.map((a, i) => {
+          const url = safeHttps(a.page);
+          const name = [a.label, a.speaker].filter(Boolean).join(', ');
+          return [i ? ' · ' : '', url ? h('a', { href: url, rel: 'noopener noreferrer' }, name || a.source) : name || a.source, a.license ? ` (${a.license})` : ''];
+        }), ' · auteurs et licences sur Wikimedia Commons.')
+      : h('p', { class: 'note' }, 'Pas encore d’enregistrement humain pour ce mot : voix de synthèse et vidéos ci-dessous.'),
+  );
+
+  const tips = d.tips.length ? h('section', { class: 'tips card' },
+    h('h2', {}, 'Conseils pour bien le dire'),
+    h('ul', {}, d.tips.map((t) => h('li', {}, h('span', { class: 'snd' }, t.sound), h('span', {}, t.text)))),
+  ) : null;
+
+  const exampleList = (examples) => examples.length ? h('ul', { class: 'ex' }, examples.map((ex) => {
+    const say = h('button', { type: 'button', class: 'say', title: 'Écouter la phrase (voix de synthèse)', 'aria-label': 'Écouter la phrase' }, 'écouter');
+    say.addEventListener('click', () => speak(ex.en));
+    return h('li', {}, h('i', { lang: 'en' }, ex.en, say), ex.fr ? h('span', {}, ex.fr) : null);
+  })) : null;
+
+  const fr = d.fr.length ? h('section', { class: 'card' },
+    h('h2', {}, 'Sens en français'),
+    d.fr.map((s) => [
+      h('h3', {}, s.pos),
+      h('ol', { class: 'defs' }, s.defs.map((def) => {
+        let lemma = null;
+        if (def.lemma && WORD_RE.test(def.lemma)) {
+          lemma = h('button', { type: 'button', class: 'lemma' }, `→ ${def.lemma}`);
+          lemma.addEventListener('click', () => go(def.lemma));
+        }
+        return h('li', {}, def.text, lemma, exampleList(def.examples));
+      })),
+    ]),
+  ) : null;
+
+  const en = d.en.length ? h('details', { class: 'en card', open: !d.fr.length },
+    h('summary', {}, d.fr.length ? 'Définitions en anglais' : 'Définitions (en anglais)'),
+    d.en.map((m) => [
+      h('h3', {}, m.posFr),
+      h('ol', { class: 'defs', lang: 'en' }, m.defs.map((def) => h('li', {}, def.text, def.example ? exampleList([{ en: def.example, fr: '' }]) : null))),
+    ]),
+  ) : null;
+
+  const videos = h('section', { class: 'videos card' }, h('h2', {}, 'Vidéos courtes'), h('div', { class: 'skel' }));
+
+  const sources = h('p', { class: 'src' }, 'Sources : ',
+    d.sources.map((s, i) => {
+      const url = safeHttps(s.url);
+      return [i ? ' · ' : '', url ? h('a', { href: url, rel: 'noopener noreferrer' }, s.name) : s.name, ` (${s.license})`];
+    }),
+    d.partial ? ' · une source était indisponible, résultat partiel.' : '');
+
+  const article = h('article', { class: 'entry' },
+    head,
+    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, tips, videos), h('div', {}, fr, en || null)),
+    sources,
+  );
+  $('result').replaceChildren(article);
+  loadVideos(d.word, videos);
+}
+
+const fmtTime = (sec) => (sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '');
+const fmtDate = (d) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};
+
+// Shows the word in bold inside a caption, with text nodes only.
+function highlight(text, word) {
+  const esc = word.replace(/[^a-zA-Z' -]/g, '').replace(/ /g, '\\s+');
+  if (!esc) return text;
+  return text.split(new RegExp(`(\\b${esc}\\b)`, 'i')).map((part, i) => (i % 2 ? h('b', {}, part) : part));
+}
+
+function videoCard(v, word, onPlay) {
+  const src = v.thumb ? api.imgSrc(v.thumb) : '';
+  const img = src ? h('img', { src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }) : null;
+  const meta = v.source === 'tv'
+    ? [v.author, fmtDate(v.date), fmtTime(v.seconds)]
+    : [v.author, fmtTime(v.seconds), v.licence];
+  const b = h('button', { type: 'button', class: 'thumb' },
+    h('span', { class: 'pic' }, img, v.topic ? h('span', { class: 'topic' }, v.topic) : null),
+    v.source === 'tv'
+      ? h('span', { class: 't cap', lang: 'en' }, '« ', highlight(v.snippet, word), ' »')
+      : h('span', { class: 't', lang: 'en' }, v.title),
+    h('span', { class: 'a' }, meta.filter(Boolean).join(' · ')));
+  b.addEventListener('click', () => onPlay(v));
+  return b;
+}
+
+function youtubeEmbed(origin, kind, id) {
+  const o = safeHttps(origin);
+  if (!o || !VIDEO_RE.test(id)) return null;
+  const u = new URL(`/embed/${id}`, o);
+  const params = kind === 'invidious'
+    ? { autoplay: '1', local: 'true', related_videos: 'false', comments: 'false', quality: 'medium' }
+    : { autoplay: '1', rel: '0', playsinline: '1', modestbranding: '1' };
+  for (const [k, val] of Object.entries(params)) u.searchParams.set(k, val);
+  return u.href;
+}
+
+function showPlayer(stage, { src, title, page, pageLabel, referrer }) {
+  if (!safeHttps(src)) return;
+  stopAudio();
+  const frame = h('iframe', {
+    src, title, loading: 'lazy',
+    allow: 'autoplay; fullscreen; picture-in-picture; encrypted-media',
+    // No popups, no top-level navigation, no forms: the player stays in its box.
+    sandbox: 'allow-scripts allow-same-origin allow-presentation',
+    referrerpolicy: referrer || 'no-referrer',
+  });
+  const row = h('div', { class: 'row' });
+  const pageUrl = safeHttps(page);
+  if (pageUrl) row.append(h('a', { href: pageUrl, rel: 'noopener noreferrer', class: 'note' }, pageLabel));
+  stage.replaceChildren(frame, row);
+  frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function loadVideos(word, box) {
+  const data = await api.videos(word).catch(() => null);
+  const youglish = h('a', { href: `https://youglish.com/pronounce/${encodeURIComponent(word)}/english`, rel: 'noopener noreferrer' }, 'Plus d’exemples sur YouGlish');
+  const stage = h('div', { class: 'player' });
+  const parts = [h('h2', {}, 'Vidéos')];
+
+  const clips = data?.clips || [];
+  if (clips.length) {
+    parts.push(
+      h('h3', {}, 'Le mot en contexte'),
+      h('p', { class: 'note' }, 'De vraies personnes le disent à la télévision : extraits de journaux télévisés américains, Internet Archive.'),
+      h('div', { class: 'reel' }, clips.map((v) => videoCard(v, word, (c) => showPlayer(stage, {
+        src: c.embed, title: c.title, page: c.page, pageLabel: 'Voir l’émission sur Internet Archive',
+      })))));
+  }
+
+  const lessons = data?.lessons || [];
+  if (lessons.length) {
+    parts.push(
+      h('h3', {}, 'Leçons sur les sons difficiles'),
+      h('p', { class: 'note' }, 'Courtes leçons de prononciation, sur PeerTube.'),
+      h('div', { class: 'reel' }, lessons.map((v) => videoCard(v, word, (c) => showPlayer(stage, {
+        src: c.embed, title: c.title, page: c.page, pageLabel: 'Voir la vidéo sur PeerTube',
+      })))));
+  }
+
+  const yt = data?.youtube;
+  if (yt?.player && yt.videos?.length) {
+    parts.push(
+      h('h3', {}, 'YouTube'),
+      h('div', { class: 'reel' }, yt.videos.filter((v) => VIDEO_RE.test(v.id)).map((v) => videoCard(v, word, (c) => showPlayer(stage, {
+        src: youtubeEmbed(yt.player.origin, yt.player.kind, c.id), title: c.title,
+        // YouTube's embed requires the site's origin as referrer.
+        referrer: yt.player.kind === 'invidious' ? 'no-referrer' : 'strict-origin',
+      })))));
+  }
+
+  if (parts.length === 1) parts.push(h('p', { class: 'note' }, 'Aucune vidéo trouvée pour ce mot. '));
+  parts.push(stage, h('p', { class: 'note' }, youglish));
+  if (box.isConnected) box.replaceChildren(...parts);
+}
+
+function renderMessage(text, words = []) {
+  const box = h('div', { class: 'msg' }, h('p', {}, text));
+  if (words.length) {
+    box.append(h('p', { class: 'note' }, 'Vouliez-vous dire :'), h('div', { class: 'chips' }, words.filter((w) => WORD_RE.test(w)).map((w) => h('button', { type: 'button', 'data-w': w }, w))));
+  }
+  $('result').replaceChildren(box);
+}
+
+// ------------------------------------------------------------- navigation
+let lookupCtl = null;
+async function lookup(word) {
+  lookupCtl?.abort();
+  lookupCtl = new AbortController();
+  $('band').classList.add('compact');
+  $('q').value = word;
+  document.title = `${word} · Dites-le`;
+  $('result').replaceChildren(h('div', { class: 'entry' }, h('div', { class: 'skel big' }), h('div', { class: 'skel' }), h('div', { class: 'skel' })));
+  let r;
+  try {
+    r = await api.word(word, lookupCtl.signal);
+  } catch (e) {
+    if (e.name !== 'AbortError') renderMessage('Connexion impossible. Vérifiez votre réseau et réessayez.');
+    return;
+  }
+  const d = r.data;
+  if (r.ok && d?.found) {
+    addRecent(word.toLowerCase() === d.word.toLowerCase() ? d.word : word);
+    renderEntry(d);
+  } else if (r.status === 404) {
+    renderMessage(`Aucun résultat pour « ${word} ».`, d?.suggestions || []);
+  } else if (r.status === 429) {
+    renderMessage('Trop de recherches d’un coup. Patientez quelques secondes.');
+  } else {
+    renderMessage('Le dictionnaire est momentanément indisponible. Réessayez dans un instant.');
+  }
+}
+
+function go(raw) {
+  const word = String(raw).normalize('NFC').replace(/’/g, "'").trim().replace(/\s+/g, ' ');
+  if (!WORD_RE.test(word)) {
+    renderMessage('Tapez un mot anglais (lettres, apostrophe ou tiret, 48 caractères maximum).');
+    return;
+  }
+  hideSugg();
+  const url = `?w=${encodeURIComponent(word)}`;
+  if (location.search !== url) history.pushState({ w: word }, '', url);
+  lookup(word);
+}
+
+function route() {
+  const w = new URLSearchParams(location.search).get('w');
+  if (w && WORD_RE.test(w)) lookup(w);
+  else {
+    stopAudio();
+    $('band').classList.remove('compact');
+    $('result').replaceChildren();
+    $('q').value = '';
+    document.title = 'Dites-le · prononciation anglaise';
+    renderRecent();
+  }
+}
+
+// ------------------------------------------------------------ autocomplete
+let suggCtl = null;
+let suggTimer = 0;
+let active = -1;
+function hideSugg() {
+  $('sugg').hidden = true;
+  $('q').setAttribute('aria-expanded', 'false');
+  $('q').removeAttribute('aria-activedescendant');
+  active = -1;
+}
+function showSugg(list) {
+  const ul = $('sugg');
+  if (!list.length) return hideSugg();
+  ul.replaceChildren(...list.map((w, i) => {
+    const li = h('li', { role: 'option', id: `s${i}`, 'aria-selected': 'false' }, w);
+    li.addEventListener('mousedown', (e) => { e.preventDefault(); go(w); });
+    return li;
+  }));
+  ul.hidden = false;
+  $('q').setAttribute('aria-expanded', 'true');
+}
+function moveActive(delta) {
+  const items = [...$('sugg').children];
+  if (!items.length || $('sugg').hidden) return;
+  active = (active + delta + items.length) % items.length;
+  items.forEach((li, i) => li.setAttribute('aria-selected', String(i === active)));
+  $('q').setAttribute('aria-activedescendant', items[active].id);
+}
+
+$('q').addEventListener('input', () => {
+  clearTimeout(suggTimer);
+  const q = $('q').value.trim().toLowerCase();
+  if (!/^[a-z][a-z'-]{0,39}$/.test(q)) return hideSugg();
+  suggTimer = setTimeout(async () => {
+    suggCtl?.abort();
+    suggCtl = new AbortController();
+    try {
+      const list = await api.suggest(q, suggCtl.signal);
+      if ($('q').value.trim().toLowerCase() === q) showSugg(list.filter((w) => WORD_RE.test(w)));
+    } catch { /* ignore */ }
+  }, 120);
+});
+$('q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); moveActive(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
+  else if (e.key === 'Escape') hideSugg();
+  else if (e.key === 'Enter' && active >= 0 && !$('sugg').hidden) { e.preventDefault(); go($('sugg').children[active].textContent); }
+});
+$('q').addEventListener('blur', () => setTimeout(hideSugg, 100));
+
+$('search').addEventListener('submit', (e) => { e.preventDefault(); go($('q').value); });
+$('home').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('button[data-w]');
+  if (b) go(b.dataset.w);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); }
+});
+window.addEventListener('popstate', route);
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+route();
+
+// Installable app (Android "Add to home screen" / Play Store). The Trusted
+// Types policy accepts exactly one script URL: our own service worker.
+if ('serviceWorker' in navigator) {
+  try {
+    const tt = window.trustedTypes?.createPolicy('dites-le', {
+      createScriptURL: (u) => {
+        const url = new URL(u, location.href);
+        if (url.origin !== location.origin || !url.pathname.endsWith('/sw.js')) throw new TypeError('blocked');
+        return url.href;
+      },
+    });
+    navigator.serviceWorker.register(tt ? tt.createScriptURL('./sw.js') : './sw.js').catch(() => {});
+  } catch { /* the app works without it */ }
+}

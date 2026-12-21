@@ -1,0 +1,29 @@
+# Third-party software and data
+
+The CC BY-NC 4.0 licence in `LICENSE` covers the Dites-le code only. The repository does
+**not** include the packages or filter lists below: npm and the build download
+them. The Docker image you build *does* contain them, so keep this file with it.
+
+| Component | How it's used | Licence |
+|---|---|---|
+| @ghostery/adblocker (+ its @ghostery/*, @remusao/*, tldts deps) | npm dependency, unmodified | MPL-2.0 (@ghostery, @remusao), MIT (tldts) |
+| cmu-pronouncing-dictionary | npm dependency; data from CMUdict | ISC (package), BSD-2-Clause (CMUdict, © Carnegie Mellon University) |
+| an-array-of-english-words | npm dependency | MIT |
+| wordlist-english | npm dependency; data from SCOWL | MIT (package); SCOWL copyright notice included in the package |
+| EasyList, EasyPrivacy | downloaded at build time, unmodified | GPLv3 or CC BY-SA 3.0 (dual), © The EasyList authors, https://easylist.to |
+
+## Content shown to users at runtime (not stored in the repository)
+
+| Source | Licence | How the app attributes it |
+|---|---|---|
+| Wiktionnaire (fr.wiktionary.org) | CC BY-SA 4.0 | "Sources" link to the page under each entry |
+| English Wiktionary (via Free Dictionary API) | CC BY-SA 4.0 | "Sources" link to the page under each entry |
+| Wikimedia Commons / Lingua Libre recordings | per file, mostly CC BY-SA or CC BY | "Enregistrements" line links each recording to its file page (author + licence) |
+| Internet Archive TV News Archive clips (found via GDELT) | Internet Archive Terms of Use; short clips for research and education | Station, show and date under each clip, plus a link to the broadcast at the Archive |
+| PeerTube lessons | Each video's licence (shown under it) | Channel name, licence and a link to the video page |
+| YouTube videos (optional, off by default) | YouTube Terms of Service | Played in YouTube's own embed by default |
+
+## Test fixtures
+
+`test/fixtures/*.wiki` and `*.json` are short excerpts adapted from Wiktionnaire
+and Wiktionary (CC BY-SA 4.0). See `test/fixtures/README.md`.

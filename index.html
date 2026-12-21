@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://archive.org https://*.archive.org https://tube-langues-vivantes.apps.education.fr; media-src 'self' blob: https://upload.wikimedia.org https://api.dictionaryapi.dev; connect-src 'self' https://fr.wiktionary.org https://api.dictionaryapi.dev https://api.gdeltproject.org https://sepiasearch.org; frame-src https://archive.org https://tube-langues-vivantes.apps.education.fr; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types dites-le; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dites-le · prononciation anglaise</title>
+<meta name="description" content="Dictionnaire de prononciation anglaise pour francophones : voix humaines, alphabet phonétique, sens en français, exemples et courtes vidéos.">
+<meta name="theme-color" content="#13242e">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" id="home">Dites<span>-le</span></a>
+  <span class="tag">La prononciation anglaise, pour les francophones</span>
+</header>
+
+<main>
+  <section class="band" id="band">
+    <h1 class="lead" id="lead">Entendez-le, comprenez-le,<br>dites-le.</h1>
+    <form id="search" role="search" autocomplete="off" novalidate>
+      <label for="q" class="sr">Mot anglais</label>
+      <div class="combo">
+        <input id="q" name="q" type="search" placeholder="Un mot anglais…" maxlength="48"
+          spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg">
+        <ul id="sugg" role="listbox" aria-label="Suggestions" hidden></ul>
+      </div>
+      <button type="submit" id="go">Chercher</button>
+    </form>
+
+    <div id="start">
+      <p class="hint">Mots piégeux pour les francophones</p>
+      <div class="chips" id="chips">
+        <button type="button" data-w="think">think</button>
+        <button type="button" data-w="the">the</button>
+        <button type="button" data-w="world">world</button>
+        <button type="button" data-w="hour">hour</button>
+        <button type="button" data-w="comfortable">comfortable</button>
+        <button type="button" data-w="vegetable">vegetable</button>
+        <button type="button" data-w="women">women</button>
+        <button type="button" data-w="through">through</button>
+        <button type="button" data-w="sheep">sheep</button>
+        <button type="button" data-w="ship">ship</button>
+        <button type="button" data-w="Wednesday">Wednesday</button>
+        <button type="button" data-w="island">island</button>
+        <button type="button" data-w="squirrel">squirrel</button>
+        <button type="button" data-w="determine">determine</button>
+        <button type="button" data-w="hotel">hotel</button>
+        <button type="button" data-w="walked">walked</button>
+      </div>
+      <div id="recent-wrap" hidden>
+        <p class="hint">Vos derniers mots</p>
+        <div class="chips" id="recent"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="result" aria-live="polite"></section>
+</main>
+
+<footer class="foot">
+  <p>Données ouvertes : <a href="https://fr.wiktionary.org" rel="noopener noreferrer">Wiktionnaire</a> et
+  <a href="https://en.wiktionary.org" rel="noopener noreferrer">Wiktionary</a> (CC BY-SA),
+  enregistrements de <a href="https://commons.wikimedia.org" rel="noopener noreferrer">Wikimedia Commons</a> et
+  <a href="https://lingualibre.org" rel="noopener noreferrer">Lingua Libre</a>,
+  <a href="https://github.com/cmusphinx/cmudict" rel="noopener noreferrer">CMUdict</a>,
+  vidéos via <a href="https://invidious.io" rel="noopener noreferrer">Invidious</a>, sans publicité.
+  Filtrage des pubs et traqueurs : <a href="https://github.com/ghostery/adblocker" rel="noopener noreferrer">Ghostery adblocker</a> avec EasyList.</p>
+  <p>Aucun compte, aucun cookie, aucun suivi. Votre voix enregistrée reste sur votre appareil.</p>
+</footer>
+</body>
+</html>
