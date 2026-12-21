@@ -1,7 +1,7 @@
 // Service worker: makes Dites-le installable and opens instantly, even offline.
 // Only the app's own files are cached. Dictionary lookups (/api/) always go to
 // the network, so results are never stale and nothing personal is stored.
-const VERSION = 'dites-le-v5';
+const VERSION = 'dites-le-v6';
 // Paths are relative to where the app is hosted (/ or /dites-le/ on GitHub Pages).
 const BASE = new URL('./', self.location).pathname;
 const SHELL = ['', 'app.js', 'api.js', 'dom.js', 'verbs.js', 'verbs.json', 'style.css', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'].map((p) => BASE + p);
@@ -23,7 +23,9 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith(BASE + 'api/')) return;
   // Network first (always the latest version when online), cache when offline.
   e.respondWith(
-    fetch(e.request).then((res) => {
+    // Revalidate with the server (cheap 304s) so a new version shows up at once,
+    // instead of waiting for the browser's 10-minute HTTP cache on GitHub Pages.
+    (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })).then((res) => {
       if (res.ok && (SHELL.includes(url.pathname) || url.pathname === BASE + 'words.csv' || url.pathname.startsWith(BASE + 'shared/'))) {
         const copy = res.clone();
         caches.open(VERSION).then((c) => c.put(e.request, copy));
