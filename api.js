@@ -23,10 +23,10 @@ class HttpError extends Error {
   constructor(status) { super(`HTTP ${status}`); this.status = status; }
 }
 
-async function getJson(url, signal, maxChars = 3_000_000) {
+async function getJson(url, signal, maxChars = 3_000_000, ms = 10_000) {
   const u = new URL(url);
   if (u.protocol !== 'https:' || !API_HOSTS.has(u.hostname)) throw new HttpError(400);
-  const timeout = AbortSignal.timeout(10_000);
+  const timeout = AbortSignal.timeout(ms);
   const res = await fetch(u, {
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     credentials: 'omit',
@@ -130,7 +130,7 @@ export const api = {
   async videos(word) {
     const { map } = await withTimeout(loadDict(), 3000, { map: new Map() });
     const ipa = map.get(word.toLowerCase())?.ipa;
-    const clips = getJson(gdeltUrl(word), null, 1_500_000).then((d) => parseGdeltClips(d, word)).catch(() => []);
+    const clips = getJson(gdeltUrl(word), null, 1_500_000, 5000).then((d) => parseGdeltClips(d, word)).catch(() => []);
     const lessons = Promise.all(topicsFor(word, ipa ? [ipa] : []).map((t) =>
       getJson(sepiaUrl(t), null, 2_000_000).then((d) => parseSepia(d, t, PEERTUBE_HOSTS)).catch(() => []))).then((r) => {
       const seen = new Set();
