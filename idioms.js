@@ -119,9 +119,10 @@ function idiomCard(it) {
       h('p', { class: 'fr' }, it.ex.fr)),
     it.tip ? h('p', { class: 'itip' }, h('strong', {}, 'Prononciation : '), it.tip) : null,
     it.note ? h('p', { class: 'itip' }, h('strong', {}, 'À savoir : '), it.note) : null);
+  const tvSlot = h('div', {});
   const tail = h('div', { class: 'itail' },
     h('h3', {}, 'À la télévision'),
-    ctx.tvBlock(it.search[0]),
+    tvSlot,
     h('p', { class: 'row ilinks' }, links.map((l, i) => [i ? ' · ' : '', l]), ' ', knowBtn));
   body.append(tail);
 
@@ -137,6 +138,7 @@ function idiomCard(it) {
       body.insertBefore(ctx.humanSentences(it.search, {
         level: 'h3', limit: 4, phrase: true, match: it.match, avoid: it.avoid, what: 'cette expression',
       }), tail);
+      tvSlot.replaceWith(ctx.tvBlock(it.search[0]));
     }
   });
   return card;

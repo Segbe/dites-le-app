@@ -109,6 +109,8 @@ export function parseArchiveTv(data, word, wrapThumb = (u) => u) {
       embed: `https://archive.org/embed/${encodeURIComponent(id)}?start=${start}&end=${end}`,
       page: `https://archive.org/details/${encodeURIComponent(id)}/start/${start}/end/${end}`,
       thumb: /^\/download\/[A-Za-z0-9_.\/-]{1,300}\.jpg$/.test(img) ? wrapThumb(`https://archive.org${img}`) : '',
+      // Some recent broadcasts have no frame grabs yet: the programme's own picture.
+      thumb2: wrapThumb(`https://archive.org/services/img/${encodeURIComponent(id)}`),
     });
     if (out.length >= 6) break;
   }

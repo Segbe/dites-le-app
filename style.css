@@ -247,3 +247,5 @@ details.en ol { margin-top: 6px; }
 .opt:disabled { cursor: default; opacity: 1; }
 .opt.right { border-color: var(--t-b); background: color-mix(in srgb, var(--t-b) 14%, var(--card)); font-weight: 700; }
 .opt.wrong { border-color: var(--t-ps); background: color-mix(in srgb, var(--t-ps) 12%, var(--card)); }
+.thumb[aria-current="true"] .pic { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tvblock .player:empty { display: none; }

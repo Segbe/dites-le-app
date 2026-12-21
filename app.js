@@ -181,8 +181,14 @@ function highlight(text, word) {
 }
 
 function videoCard(v, word, onPlay) {
-  const src = v.thumb ? api.imgSrc(v.thumb) : '';
-  const img = src ? h('img', { src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }) : null;
+  const srcs = [v.thumb, v.thumb2].filter(Boolean).map((t) => api.imgSrc(t)).filter(Boolean);
+  const img = srcs.length ? h('img', { src: srcs[0], alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }) : null;
+  // Missing frame grab: try the programme's picture, then show the plain tile.
+  img?.addEventListener('error', () => {
+    const next = srcs.indexOf(img.getAttribute('src')) + 1;
+    if (next > 0 && next < srcs.length) img.src = srcs[next];
+    else img.remove();
+  });
   const meta = v.source === 'tv'
     ? [v.author, fmtDate(v.date), fmtTime(v.seconds)]
     : [v.author, fmtTime(v.seconds), v.licence];
@@ -192,7 +198,11 @@ function videoCard(v, word, onPlay) {
       ? h('span', { class: 't cap', lang: 'en' }, '« ', highlight(v.snippet, word), ' »')
       : h('span', { class: 't', lang: 'en' }, v.title),
     h('span', { class: 'a' }, meta.filter(Boolean).join(' · ')));
-  b.addEventListener('click', () => onPlay(v));
+  b.addEventListener('click', () => {
+    for (const x of b.parentElement?.querySelectorAll('.thumb') || []) x.removeAttribute('aria-current');
+    b.setAttribute('aria-current', 'true');
+    onPlay(v);
+  });
   return b;
 }
 
@@ -207,7 +217,7 @@ function youtubeEmbed(origin, kind, id) {
   return u.href;
 }
 
-function showPlayer(stage, { src, title, page, pageLabel, referrer }) {
+function showPlayer(stage, { src, title, page, pageLabel, referrer, scroll = true }) {
   if (!safeHttps(src)) return;
   stopAudio();
   const frame = h('iframe', {
@@ -221,7 +231,18 @@ function showPlayer(stage, { src, title, page, pageLabel, referrer }) {
   const pageUrl = safeHttps(page);
   if (pageUrl) row.append(h('a', { href: pageUrl, rel: 'noopener noreferrer', class: 'note' }, pageLabel));
   stage.replaceChildren(frame, row);
-  frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (scroll) frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/** A row of TV clips; the first one is shown in the player straight away. */
+function tvReel(clips, phrase, stage) {
+  const play = (c, scroll = true) => showPlayer(stage, {
+    src: c.embed, title: c.title, page: c.page, pageLabel: 'Voir l’émission sur Internet Archive', scroll,
+  });
+  const reel = h('div', { class: 'reel' }, clips.map((v) => videoCard(v, phrase, play)));
+  reel.firstElementChild?.setAttribute('aria-current', 'true');
+  play(clips[0], false);
+  return reel;
 }
 
 /** TV clips where a phrase is said, with the in-page player (idioms module). */
@@ -229,23 +250,18 @@ function tvBlock(phrase) {
   const box = h('div', { class: 'tvblock' });
   const stage = h('div', { class: 'player' });
   const search = h('a', { href: `https://archive.org/details/tv?q=${encodeURIComponent(`"${phrase.toLowerCase()}"`)}`, rel: 'noopener noreferrer' }, 'chercher sur Internet Archive');
-  const btn = h('button', { type: 'button', class: 'ghost' }, 'Voir des extraits télévisés');
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    btn.textContent = 'Recherche des extraits…';
+  box.append(h('p', { class: 'note' }, 'Recherche d’extraits télévisés…'), h('div', { class: 'skel' }));
+  (async () => {
     const clips = await (api.tvClips ? api.tvClips(phrase) : Promise.resolve(null)).catch(() => null);
     if (!clips?.length) {
       box.replaceChildren(h('p', { class: 'note' }, clips ? 'Pas d’extrait télévisé trouvé pour cette expression. Vous pouvez ' : 'La recherche d’extraits ne répond pas. Vous pouvez ', search, '.'));
       return;
     }
     box.replaceChildren(
-      h('p', { class: 'note' }, 'Une minute d’émission autour de l’expression (Internet Archive). Écoutez le passage cité.'),
-      h('div', { class: 'reel' }, clips.map((v) => videoCard(v, phrase, (c) => showPlayer(stage, {
-        src: c.embed, title: c.title, page: c.page, pageLabel: 'Voir l’émission sur Internet Archive',
-      })))),
-      stage);
-  });
-  box.append(btn);
+      h('p', { class: 'note' }, 'Une minute d’émission autour de l’expression (Internet Archive). Écoutez le passage cité, ou choisissez un autre extrait.'),
+      stage,
+      tvReel(clips, phrase, stage));
+  })();
   return box;
 }
 
@@ -262,10 +278,9 @@ async function loadVideos(word, box) {
   } else {
     parts.push(
       h('h3', {}, 'Le mot en contexte'),
-      h('p', { class: 'note' }, 'De vraies personnes le disent à la télévision : une minute d’émission autour du mot (Internet Archive). Écoutez le passage cité.'),
-      h('div', { class: 'reel' }, clips.map((v) => videoCard(v, word, (c) => showPlayer(stage, {
-        src: c.embed, title: c.title, page: c.page, pageLabel: 'Voir l’émission sur Internet Archive',
-      })))));
+      h('p', { class: 'note' }, 'De vraies personnes le disent à la télévision : une minute d’émission autour du mot (Internet Archive). Écoutez le passage cité, ou choisissez un autre extrait.'),
+      stage,
+      tvReel(clips, word, stage));
   }
 
   const lessons = data?.lessons || [];
@@ -290,7 +305,8 @@ async function loadVideos(word, box) {
   }
 
   if (parts.length === 1) parts.push(h('p', { class: 'note' }, 'Aucune vidéo trouvée pour ce mot. '));
-  parts.push(stage, h('p', { class: 'note' }, youglish));
+  if (!stage.isConnected && !parts.includes(stage)) parts.push(stage);
+  parts.push(h('p', { class: 'note' }, youglish));
   if (box.isConnected) box.replaceChildren(...parts);
 }
 
