@@ -219,3 +219,31 @@ details.en ol { margin-top: 6px; }
 .hs .form-btn.synth.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .say.busy { opacity: .55; }
 .say.on { text-decoration: underline; }
+
+/* ------------------------------------------------------------ Expressions */
+.icard > summary .ien { font-size: 19px; font-weight: 700; }
+.ibody { display: grid; gap: 12px; }
+.ilisten { align-items: center; gap: 12px; }
+.stress { font-size: 20px; letter-spacing: .01em; }
+.stress b { color: var(--accent); font-weight: 800; }
+.idl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.idl dt { color: var(--muted); font-size: 14px; padding-top: 2px; }
+.idl dd { margin: 0; }
+.iex { border-inline-start: 3px solid var(--sea); padding-inline-start: 12px; }
+.iex p { margin: 0 0 4px; }
+.iex .en b, .quiz .en b { color: var(--accent); }
+.iex .fr { color: var(--muted); font-size: 15px; }
+.itip { margin: 0; font-size: 15px; }
+.itail { display: grid; gap: 8px; }
+.itail h3 { margin: 4px 0 0; font-size: 17px; }
+.ilinks { align-items: center; gap: 6px 10px; font-size: 15px; }
+.ghost.small { min-height: 40px; padding: 6px 14px; font-size: 15px; }
+.tvblock { display: grid; gap: 10px; }
+.qbig { margin: 0; font-size: clamp(22px, 5vw, 30px); font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.blank { display: inline-block; min-width: 4em; border-bottom: 3px solid var(--accent); color: transparent; }
+.opts { display: grid; gap: 10px; }
+.opt { text-align: start; min-height: 52px; padding: 12px 16px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font: inherit; font-size: 17px; color: var(--ink); }
+.opt:hover:not(:disabled) { border-color: var(--ink); }
+.opt:disabled { cursor: default; opacity: 1; }
+.opt.right { border-color: var(--t-b); background: color-mix(in srgb, var(--t-b) 14%, var(--card)); font-weight: 700; }
+.opt.wrong { border-color: var(--t-ps); background: color-mix(in srgb, var(--t-ps) 12%, var(--card)); }

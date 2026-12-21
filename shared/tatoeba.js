@@ -19,11 +19,23 @@ function url(q, limit) {
   return `${API}?${p}`;
 }
 
-/** Sentences containing any of the given forms, with a French translation and a human recording. */
-export function tatoebaWordsUrl(forms, limit = 8) {
+/** Search terms: exact words (=word), or whole phrases ("spill the beans") when phrase is set. */
+export function tatoebaQuery(forms, phrase = false) {
+  if (phrase) {
+    const list = [...new Set(forms.map(words).filter((f) => /^[a-z][a-z' -]{1,60}$/.test(f)))].slice(0, 4);
+    return list.map((f) => `"${f}"`).join(' | ');
+  }
   const list = [...new Set(forms.map(words).filter((f) => /^[a-z][a-z'-]*$/.test(f)))].slice(0, 4);
-  const p = new URL(url(list.map((f) => `=${f}`).join(' | '), limit));
-  p.searchParams.set('trans:lang', 'fra');
+  return list.map((f) => `=${f}`).join(' | ');
+}
+
+/** Sentences containing any of the given forms, with a French translation and a human recording. */
+export function tatoebaWordsUrl(forms, limit = 8, { phrase = false } = {}) {
+  // Phrase searches also return literal uses ("I ate a piece of cake"): ask for
+  // more, the app keeps only real uses of the idiom.
+  const p = new URL(url(tatoebaQuery(forms, phrase), phrase ? 30 : limit));
+  // Words: only sentences translated into French. Idioms are rarer: keep them all.
+  if (!phrase) p.searchParams.set('trans:lang', 'fra');
   return p.href;
 }
 

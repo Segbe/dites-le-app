@@ -8,6 +8,7 @@
 import { api } from './api.js';
 import { h, $ } from './dom.js';
 import { mountVerbs } from './verbs.js';
+import { mountIdioms } from './idioms.js';
 import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
 import { humanSentences, sayButton } from './sentences.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
@@ -223,6 +224,31 @@ function showPlayer(stage, { src, title, page, pageLabel, referrer }) {
   frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+/** TV clips where a phrase is said, with the in-page player (idioms module). */
+function tvBlock(phrase) {
+  const box = h('div', { class: 'tvblock' });
+  const stage = h('div', { class: 'player' });
+  const search = h('a', { href: `https://archive.org/details/tv?q=${encodeURIComponent(`"${phrase.toLowerCase()}"`)}`, rel: 'noopener noreferrer' }, 'chercher sur Internet Archive');
+  const btn = h('button', { type: 'button', class: 'ghost' }, 'Voir des extraits télévisés');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = 'Recherche des extraits…';
+    const clips = await (api.tvClips ? api.tvClips(phrase) : Promise.resolve(null)).catch(() => null);
+    if (!clips?.length) {
+      box.replaceChildren(h('p', { class: 'note' }, clips ? 'Pas d’extrait télévisé trouvé pour cette expression. Vous pouvez ' : 'La recherche d’extraits ne répond pas. Vous pouvez ', search, '.'));
+      return;
+    }
+    box.replaceChildren(
+      h('p', { class: 'note' }, 'Une minute d’émission autour de l’expression (Internet Archive). Écoutez le passage cité.'),
+      h('div', { class: 'reel' }, clips.map((v) => videoCard(v, phrase, (c) => showPlayer(stage, {
+        src: c.embed, title: c.title, page: c.page, pageLabel: 'Voir l’émission sur Internet Archive',
+      })))),
+      stage);
+  });
+  box.append(btn);
+  return box;
+}
+
 async function loadVideos(word, box) {
   const data = await api.videos(word).catch(() => null);
   const youglish = h('a', { href: `https://youglish.com/pronounce/${encodeURIComponent(word)}/english`, rel: 'noopener noreferrer' }, 'Plus d’exemples sur YouGlish');
@@ -318,16 +344,16 @@ function go(raw) {
 }
 
 // ---------------------------------------------------------------- modules
-// Two modules share the page: "Prononciation" (dictionary) and
-// "Verbes irréguliers" (?m=verbes).
+// Three modules share the page: "Prononciation" (dictionary), "Verbes
+// irréguliers" (?m=verbes) and "Expressions" (?m=expressions).
 function showModule(name) {
-  const verbs = name === 'verbs';
-  $('band').hidden = verbs;
-  $('result').hidden = verbs;
-  $('verbs').hidden = !verbs;
-  $('m-pron').removeAttribute('aria-current');
-  $('m-verbs').removeAttribute('aria-current');
-  $(verbs ? 'm-verbs' : 'm-pron').setAttribute('aria-current', 'page');
+  const pron = name === 'pron';
+  $('band').hidden = !pron;
+  $('result').hidden = !pron;
+  $('verbs').hidden = name !== 'verbs';
+  $('idioms').hidden = name !== 'idioms';
+  for (const id of ['m-pron', 'm-verbs', 'm-idioms']) $(id).removeAttribute('aria-current');
+  $({ pron: 'm-pron', verbs: 'm-verbs', idioms: 'm-idioms' }[name]).setAttribute('aria-current', 'page');
 }
 
 /** Play a word with a human recording when the dictionary has one, else the device voice. */
@@ -341,8 +367,20 @@ async function playWord(word, btn) {
 }
 
 let verbsMounted = false;
+let idiomsMounted = false;
 function route() {
   const params = new URLSearchParams(location.search);
+  if (params.get('m') === 'expressions') {
+    stopAudio();
+    hideSugg();
+    showModule('idioms');
+    document.title = 'Expressions idiomatiques · Dites-le';
+    if (!idiomsMounted) {
+      idiomsMounted = true;
+      mountIdioms($('idioms'), { playWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, humanSentences, sayButton });
+    }
+    return;
+  }
   if (params.get('m') === 'verbes') {
     stopAudio();
     hideSugg();
@@ -421,6 +459,7 @@ $('search').addEventListener('submit', (e) => { e.preventDefault(); go($('q').va
 $('home').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
 $('m-pron').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
 $('m-verbs').addEventListener('click', (e) => { e.preventDefault(); if (new URLSearchParams(location.search).get('m') !== 'verbes') history.pushState({}, '', '?m=verbes'); route(); window.scrollTo({ top: 0 }); });
+$('m-idioms').addEventListener('click', (e) => { e.preventDefault(); if (new URLSearchParams(location.search).get('m') !== 'expressions') history.pushState({}, '', '?m=expressions'); route(); window.scrollTo({ top: 0 }); });
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('button[data-w]');
   if (b) go(b.dataset.w);

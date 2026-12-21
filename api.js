@@ -154,10 +154,10 @@ export const api = {
   },
 
   /** Real sentences recorded by people (Tatoeba) containing any of these forms. */
-  async sentences(forms) {
-    const key = forms.join('|').toLowerCase();
+  async sentences(forms, { phrase = false } = {}) {
+    const key = `${phrase ? 'p' : 'w'}:${forms.join('|').toLowerCase()}`;
     if (!sentenceCache.has(key)) {
-      sentenceCache.set(key, getJson(tatoebaWordsUrl(forms), null, 1_500_000, 8000).then(parseTatoeba).catch(() => {
+      sentenceCache.set(key, getJson(tatoebaWordsUrl(forms, 8, { phrase }), null, 2_000_000, 8000).then(parseTatoeba).catch(() => {
         sentenceCache.delete(key);
         return [];
       }));
@@ -166,13 +166,25 @@ export const api = {
   },
 
   /** Written sentences (Tatoeba without recording, Wikipedia), read by the device's voice. */
-  async moreSentences(forms) {
-    const key = `m:${forms.join('|').toLowerCase()}`;
+  async moreSentences(forms, { phrase = false } = {}) {
+    const key = `m${phrase ? 'p' : ''}:${forms.join('|').toLowerCase()}`;
     if (!sentenceCache.has(key)) {
       sentenceCache.set(key, Promise.all([
-        getJson(tatoebaTextUrl(forms), null, 1_500_000, 8000).then(parseTatoebaText).catch(() => []),
+        getJson(tatoebaTextUrl(forms, 10, { phrase }), null, 2_000_000, 8000).then(parseTatoebaText).catch(() => []),
         getJson(wikipediaUrl(forms), null, 1_500_000, 8000).then((d) => parseWikipedia(d, forms)).catch(() => []),
-      ]).then(([t, w]) => mixSentences([t, w], forms, 10)));
+      ]).then(([t, w]) => mixSentences([t, w], forms, phrase ? 30 : 10, { filter: !phrase })));
+    }
+    return sentenceCache.get(key);
+  },
+
+  /** TV news clips (Internet Archive) where a phrase is said. */
+  async tvClips(phrase) {
+    const key = `tv:${phrase.toLowerCase()}`;
+    if (!sentenceCache.has(key)) {
+      sentenceCache.set(key, getJson(archiveTvUrl(phrase), null, 3_000_000, 8000).then((d) => parseArchiveTv(d, phrase)).catch(() => {
+        sentenceCache.delete(key);
+        return null;
+      }));
     }
     return sentenceCache.get(key);
   },

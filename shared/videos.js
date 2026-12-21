@@ -54,11 +54,16 @@ export function archiveTvUrl(word, hits = 30) {
   return `https://archive.org/services/search/beta/page_production/?${p}`;
 }
 
-/** Caption excerpt centred on the word: about `span` words each side. */
+/**
+ * Caption excerpt centred on the match: about `span` words each side. The
+ * search marks matched words with {{{…}}}; the first mark is the centre
+ * (works for phrases and conjugated forms too).
+ */
 function excerptAround(text, wordRe, span = 14) {
-  const t = clean(String(text).replace(/\{\{\{|\}\}\}/g, ''), 4000);
-  const words = t.split(' ');
-  const i = words.findIndex((w) => wordRe.test(w.replace(/^[^\w']+|[^\w']+$/g, '')));
+  const marked = clean(String(text), 4000).split(' ');
+  let i = marked.findIndex((w) => w.includes('{{{'));
+  const words = marked.map((w) => w.replace(/\{\{\{|\}\}\}/g, ''));
+  if (i < 0) i = words.findIndex((w) => wordRe.test(w.replace(/^[^\w']+|[^\w']+$/g, '')));
   if (i < 0) return '';
   const a = Math.max(0, i - span);
   const b = Math.min(words.length, i + span + 1);
@@ -84,7 +89,8 @@ export function parseArchiveTv(data, word, wrapThumb = (u) => u) {
     if (!Number.isInteger(start) || start < 0 || start > 400000) continue;
     const raw = (Array.isArray(hit.highlight?.text) ? hit.highlight.text : []).join(' ');
     let snippet = excerptAround(raw, wordRe);
-    if (!snippet || !anyRe.test(snippet) || SENSITIVE.test(raw)) continue;
+    // A single word must appear as such; a phrase may be conjugated (marked by the search).
+    if (!snippet || (!w.includes(' ') && !anyRe.test(snippet)) || SENSITIVE.test(raw)) continue;
     snippet = snippet.charAt(0).toUpperCase() + snippet.slice(1);
     seenShows.add(id);
     const end = start + 60;

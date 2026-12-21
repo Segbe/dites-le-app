@@ -32,35 +32,53 @@ export function sayButton(text) {
   return b;
 }
 
-function highlight(text, forms) {
-  const alts = forms.map((f) => f.replace(/[^a-zA-Z' -]/g, '')).filter(Boolean).sort((a, b) => b.length - a.length);
-  if (!alts.length) return text;
-  const re = new RegExp(`\\b(${alts.join('|')})\\b`, 'i');
+/** Highlight the word (or idiom, with a ready-made regular expression). */
+function highlight(text, forms, re = null) {
+  if (!re) {
+    const alts = forms.map((f) => f.replace(/[^a-zA-Z' -]/g, '')).filter(Boolean).sort((a, b) => b.length - a.length);
+    if (!alts.length) return text;
+    re = new RegExp(`\\b(${alts.join('|')})\\b`, 'i');
+  }
   return text.split(re).map((part, i) => (i % 2 ? h('b', {}, part) : part));
+}
+
+/**
+ * For idioms: a test that keeps real uses only ("spilled the beans", not "I ate
+ * a piece of cake"), and the regular expression that highlights them.
+ */
+function idiomFilter(match, avoid) {
+  const res = (match || []).map((m) => { try { return new RegExp(`\\b(?:${m})\\b`, 'i'); } catch { return null; } }).filter(Boolean);
+  if (!res.length) return null;
+  const bad = new Set(avoid || []);
+  const hl = new RegExp(`\\b((?:${match.join(')|(?:')}))\\b`, 'i');
+  return {
+    hl,
+    ok: (t) => res.some((re) => re.test(t)) && !String(t).toLowerCase().split(/[^a-z']+/).some((w) => bad.has(w)),
+  };
 }
 
 const plainKey = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-function humanItem(s, forms) {
+function humanItem(s, forms, re) {
   const play = h('button', { type: 'button', class: 'form-btn', 'aria-label': 'Écouter (voix humaine)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
   play.addEventListener('click', () => playUrl(api.sentenceSources(s), play));
   const page = https(s.page);
   return h('li', {}, play,
     h('span', { class: 'hs-t' },
-      h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms)),
+      h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms, re)),
       s.fr ? h('span', { class: 'fr' }, s.fr) : null,
       h('span', { class: 'credit' }, h('span', { class: 'tag human-tag' }, 'voix humaine'), ` ${s.audio.author || 'anonyme'} · ${s.audio.license}`,
         page ? [' · ', h('a', { href: page, rel: 'noopener noreferrer' }, 'Tatoeba')] : ' · Tatoeba')));
 }
 
-function writtenItem(s, forms) {
+function writtenItem(s, forms, re) {
   const play = h('button', { type: 'button', class: 'form-btn synth', 'aria-label': 'Écouter (voix de synthèse)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
   play.addEventListener('click', () => speak(s.en, 'en-GB', play));
   const page = https(s.page);
   const src = page ? h('a', { href: page, rel: 'noopener noreferrer' }, s.source) : s.source;
   return h('li', {}, play,
     h('span', { class: 'hs-t' },
-      h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms)),
+      h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms, re)),
       s.fr ? h('span', { class: 'fr' }, s.fr) : null,
       h('span', { class: 'credit' }, h('span', { class: 'tag' }, 'voix de synthèse'), ' ', s.credit ? `${s.credit} · ` : '', src, ` · ${s.license}`)));
 }
@@ -70,18 +88,22 @@ function writtenItem(s, forms) {
  * people first (Tatoeba); when there aren't enough, written sentences
  * (Wiktionary quotations, Tatoeba, Wikipedia) read by the device's voice.
  * @param {string[]} forms   word or verb forms to look for
- * @param {{level?: string, limit?: number, extra?: object[]}} [opts]
+ * @param {{level?: string, limit?: number, extra?: object[], phrase?: boolean, match?: string[], avoid?: string[], what?: string}} [opts]
  *        extra: written sentences already at hand (Wiktionary quotations)
+ *        phrase, match, avoid: idiom mode (search whole phrases, keep real uses)
  */
-export function humanSentences(forms, { level = 'h2', limit = 6, extra = [] } = {}) {
+export function humanSentences(forms, { level = 'h2', limit = 6, extra = [], phrase = false, match = null, avoid = null, what = 'ce mot' } = {}) {
   const box = h('section', { class: `human${level === 'h2' ? ' card' : ''}` },
-    h(level, {}, 'Phrases avec ce mot'),
+    h(level, {}, `Phrases avec ${what}`),
     h('div', { class: 'skel' }));
+  const filter = phrase ? idiomFilter(match, avoid) : null;
+  const keep = (s) => !filter || filter.ok(s.en);
+  const re = filter?.hl || null;
   (async () => {
-    const human = (await api.sentences(forms).catch(() => [])).slice(0, limit);
+    const human = (await api.sentences(forms, { phrase }).catch(() => [])).filter(keep).slice(0, limit);
     let written = [];
     if (human.length < limit) {
-      const more = api.moreSentences ? await api.moreSentences(forms).catch(() => []) : [];
+      const more = api.moreSentences ? (await api.moreSentences(forms, { phrase }).catch(() => [])).filter(keep) : [];
       const seen = new Set(human.map((s) => plainKey(s.en)));
       // Mix: alternate Wiktionary quotations with the other written sources.
       const a = [...extra];
@@ -94,14 +116,14 @@ export function humanSentences(forms, { level = 'h2', limit = 6, extra = [] } = 
         }
       }
     }
-    const title = written.length ? 'Phrases avec ce mot' : 'Phrases dites par de vraies personnes';
+    const title = written.length ? `Phrases avec ${what}` : 'Phrases dites par de vraies personnes';
     if (!human.length && !written.length) {
       box.replaceChildren(h(level, {}, title), h('p', { class: 'note' }, 'Aucune phrase trouvée pour l’instant.'));
       return;
     }
     box.replaceChildren(
       h(level, {}, title),
-      h('ul', { class: 'hs' }, human.map((s) => humanItem(s, forms)), written.map((s) => writtenItem(s, forms))),
+      h('ul', { class: 'hs' }, human.map((s) => humanItem(s, forms, re)), written.map((s) => writtenItem(s, forms, re))),
       h('p', { class: 'note' }, written.length
         ? (human.length
           ? 'D’abord de vraies voix (Tatoeba), puis des phrases écrites (Wiktionary, Tatoeba, Wikipédia) lues par la voix de votre appareil.'

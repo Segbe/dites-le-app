@@ -7,7 +7,7 @@
 // Shared by the server and the browser-only editions.
 
 const plain = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim();
-const okForm = (f) => /^[a-z][a-z'-]{0,40}$/.test(f);
+const okForm = (f) => /^[a-z][a-z' -]{0,60}$/.test(f);
 export const cleanForms = (forms) => [...new Set(forms.map(plain).filter(okForm))].slice(0, 4);
 
 const clean = (s, max = 300) => (typeof s === 'string' ? s.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -19,9 +19,10 @@ export function containsForm(text, forms) {
 }
 
 // --------------------------------------------------------------- Tatoeba
-export function tatoebaTextUrl(forms, limit = 10) {
+export function tatoebaTextUrl(forms, limit = 10, { phrase = false } = {}) {
   const list = cleanForms(forms);
-  const p = new URLSearchParams({ lang: 'eng', q: list.map((f) => `=${f}`).join(' | '), sort: 'words', limit: String(limit) });
+  const q = phrase ? list.map((f) => `"${f}"`).join(' | ') : list.map((f) => `=${f}`).join(' | ');
+  const p = new URLSearchParams({ lang: 'eng', q, sort: 'words', limit: String(phrase ? 30 : limit) });
   p.set('showtrans:lang', 'fra');
   return `https://api.tatoeba.org/v1/sentences?${p}`;
 }
@@ -80,8 +81,11 @@ export function parseWikipedia(data, forms) {
   return out;
 }
 
-/** Merge sources, dropping duplicates and anything without the word. */
-export function mixSentences(groups, forms, limit = 8) {
+/**
+ * Merge sources, dropping duplicates and anything without the word. With
+ * filter off (idioms: conjugated forms), the app does its own filtering.
+ */
+export function mixSentences(groups, forms, limit = 8, { filter = true } = {}) {
   const list = cleanForms(forms);
   const seen = new Set();
   const out = [];
@@ -92,7 +96,7 @@ export function mixSentences(groups, forms, limit = 8) {
       const s = q.shift();
       if (!s || out.length >= limit) continue;
       const key = plain(s.en);
-      if (!key || seen.has(key) || !containsForm(s.en, list)) continue;
+      if (!key || seen.has(key) || (filter && !containsForm(s.en, list))) continue;
       seen.add(key);
       out.push(s);
     }
