@@ -1,0 +1,358 @@
+// Module "Verbes irréguliers": the interactive version of the Irregular Verbs
+// study pack (116 verbs, 9 sound groups, 5 examples each).
+//
+//  • Apprendre: the groups and verb cards, examples with their French
+//    translation, and one tap to hear any form (human voice when one exists).
+//  • S'entraîner: (1) type the past simple and past participle;
+//    (2) translate the French sentences, say which form you used, and compare
+//    with the model answer. Progress stays on this device.
+import { h } from './dom.js';
+
+const TAG = {
+  B: { short: 'base', long: 'forme de base', cls: 't-b' },
+  PS: { short: 'prétérit', long: 'prétérit (past simple)', cls: 't-ps' },
+  PP: { short: 'p. passé', long: 'participe passé', cls: 't-pp' },
+  E: { short: 'expr.', long: 'expression', cls: 't-e' },
+};
+const STORE = 'dl.verbs.v1';
+
+let data = null;
+let ctx = null; // { playWord(word, btn), speak(text), openWord(word) }
+let root = null;
+const state = { view: 'learn', group: 1, practiceGroup: 0, mode: 'forms', run: null };
+
+// ---------------------------------------------------------------- helpers
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function loadProgress() {
+  try { return JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch { return {}; }
+}
+function saveProgress(p) {
+  try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ }
+}
+function recordForms(inf, ok) {
+  const p = loadProgress();
+  p.forms ??= {};
+  p.forms[inf] = ok ? 1 : 0;
+  saveProgress(p);
+}
+
+/** "was / were" → ['was','were'] · "read /red/" → ['read'] · "got (UK) / gotten (US)" → ['got','gotten'] */
+export function variants(form) {
+  return form
+    .replace(/\s*\/[^/\s]+\/\s*/g, ' ') // IPA such as /red/
+    .split(/\s*\/\s*/)
+    .map((x) => x.replace(/\((UK|US)\)/g, '').trim().toLowerCase())
+    .filter(Boolean);
+}
+/** Text shown for a form, keeping IPA and (UK)/(US) notes. */
+const formLabel = (form) => form;
+
+const norm = (s) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z' -]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Every answer token must be a valid form, and at least one is required. */
+export function checkForm(answer, form) {
+  const ok = variants(form);
+  const tokens = norm(answer).split(/\s*(?:\bor\b|\bou\b|,|\/|\s)\s*/).filter(Boolean);
+  return tokens.length > 0 && tokens.every((t) => ok.includes(t));
+}
+
+/** The starred verb forms of a model answer: "I *am* … *is*" → ['am','is']. */
+export const starred = (en) => [...en.matchAll(/\*([^*]+)\*/g)].map((m) => norm(m[1]));
+
+/** Does a free translation contain every starred verb form (as whole words)? */
+export function usesForms(answer, en) {
+  const a = ` ${norm(answer)} `;
+  return starred(en).every((f) => a.includes(` ${f} `));
+}
+
+/** English sentence with the *starred* form highlighted (text nodes only). */
+function sentence(en, cls) {
+  return en.split(/\*([^*]+)\*/).map((part, i) => (i % 2 ? h('b', { class: `hl ${cls}` }, part) : part));
+}
+/** Group explanation with *word* in italics. */
+const rich = (t) => t.split(/\*([^*]+)\*/).map((part, i) => (i % 2 ? h('i', {}, part) : part));
+
+function pill(tag) {
+  return h('span', { class: `pill ${TAG[tag].cls}`, title: TAG[tag].long }, TAG[tag].short);
+}
+
+function listenButton(word, label) {
+  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${word} »` },
+    h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label ?? word);
+  b.addEventListener('click', () => ctx.playWord(word, b));
+  return b;
+}
+
+/** Buttons for each variant of a form ("was / were" → 2 buttons). */
+function formButtons(form) {
+  const ipa = form.match(/\/[^/\s]+\//)?.[0];
+  return h('span', { class: 'forms-of' },
+    variants(form).map((w, i) => [i ? h('span', { class: 'sep' }, ' / ') : null, listenButton(w)]),
+    ipa ? h('span', { class: 'ipa-note' }, ` ${ipa}`) : null,
+    /\((UK|US)\)/.test(form) ? h('span', { class: 'ipa-note' }, ' ', form.match(/\((UK|US)\)/g).join(' ')) : null);
+}
+
+// ------------------------------------------------------------------ views
+function tabs() {
+  const mk = (view, label) => {
+    const b = h('button', { type: 'button', class: 'seg', 'aria-pressed': String(state.view === view) }, label);
+    b.addEventListener('click', () => { state.view = view; state.run = null; render(); });
+    return b;
+  };
+  return h('div', { class: 'segs', role: 'group', 'aria-label': 'Section' }, mk('learn', 'Apprendre'), mk('practice', 'S’entraîner'));
+}
+
+function groupChips(current, onPick, withAll = false) {
+  const chips = data.groups.map((g) => {
+    const b = h('button', { type: 'button', class: 'gchip', 'aria-pressed': String(current === g.n) },
+      h('span', { class: 'gnum' }, String(g.n)), g.title);
+    b.addEventListener('click', () => onPick(g.n));
+    return b;
+  });
+  if (withAll) {
+    const all = h('button', { type: 'button', class: 'gchip', 'aria-pressed': String(current === 0) }, 'Tous les verbes');
+    all.addEventListener('click', () => onPick(0));
+    chips.unshift(all);
+  }
+  return h('div', { class: 'gchips' }, chips);
+}
+
+function verbCard(v, mastered) {
+  const examples = h('ol', { class: 'vex' }, v.ex.map((e) => {
+    const say = h('button', { type: 'button', class: 'say', 'aria-label': 'Écouter la phrase' }, 'écouter');
+    say.addEventListener('click', () => ctx.speak(e.en.replace(/\*/g, '')));
+    return h('li', {}, pill(e.tag),
+      h('span', { class: 'vex-t' }, h('span', { class: 'en', lang: 'en' }, sentence(e.en, TAG[e.tag].cls), ' ', say), h('span', { class: 'fr' }, e.fr)));
+  }));
+  const more = h('button', { type: 'button', class: 'link-btn' }, 'Prononciation détaillée et sens →');
+  more.addEventListener('click', () => ctx.openWord(v.inf));
+  const body = h('div', { class: 'vbody' }, examples, more);
+  const card = h('details', { class: 'vcard' },
+    h('summary', {},
+      h('span', { class: 'v3' },
+        h('span', { class: 'vinf', lang: 'en' }, v.inf),
+        h('span', { class: 'arrow', 'aria-hidden': 'true' }, '→'), h('span', { lang: 'en' }, formLabel(v.ps)),
+        h('span', { class: 'arrow', 'aria-hidden': 'true' }, '→'), h('span', { lang: 'en' }, formLabel(v.pp))),
+      h('span', { class: 'vfr' }, v.fr, mastered ? h('span', { class: 'ok-badge', title: 'Formes réussies à l’entraînement' }, ' ✓') : null)),
+    h('div', { class: 'vlisten' }, h('span', { class: 'note' }, 'Écouter : '),
+      listenButton(v.inf), h('span', { class: 'arrow' }, '→'), formButtons(v.ps), h('span', { class: 'arrow' }, '→'), formButtons(v.pp)),
+    body);
+  return card;
+}
+
+function learnView() {
+  const g = data.groups[state.group - 1];
+  const progress = loadProgress().forms || {};
+  return [
+    groupChips(state.group, (n) => { state.group = n; render(); }),
+    h('section', { class: 'ghead card' },
+      h('p', { class: 'gkicker' }, `Famille ${g.n} sur ${data.groups.length} · ${g.verbs.length} verbes`),
+      h('h2', {}, g.title),
+      h('p', { class: 'gpattern', lang: 'en' }, g.pattern),
+      h('p', {}, rich(g.desc))),
+    h('div', { class: 'vlist' }, g.verbs.map((name) => verbCard(data.data[name], progress[name] === 1))),
+    h('div', { class: 'row gnav' },
+      state.group > 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.group--; render(); scrollTop(); } }, '← Famille précédente') : null,
+      state.group < data.groups.length ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.group++; render(); scrollTop(); } }, 'Famille suivante →') : null),
+  ];
+}
+
+// ---------------------------------------------------------------- practice
+function practiceVerbs() {
+  return state.practiceGroup ? data.groups[state.practiceGroup - 1].verbs : data.groups.flatMap((g) => g.verbs);
+}
+
+function startRun(mode, items) {
+  state.mode = mode;
+  state.run = { mode, items, i: 0, score: 0, done: 0, wrong: [], answered: false };
+  render();
+}
+
+function practiceSetup() {
+  const verbs = practiceVerbs();
+  const formsBtn = h('button', { type: 'button', class: 'choice' },
+    h('strong', {}, 'Les formes'), h('span', {}, `Écrivez le prétérit et le participe passé de ${Math.min(verbs.length, 20)} verbes.`));
+  formsBtn.addEventListener('click', () => startRun('forms', shuffle([...verbs]).slice(0, 20)));
+  const trBtn = h('button', { type: 'button', class: 'choice' },
+    h('strong', {}, 'Traduction'), h('span', {}, 'Traduisez 10 phrases du français vers l’anglais et indiquez la forme du verbe utilisée.'));
+  trBtn.addEventListener('click', () => {
+    const ex = verbs.flatMap((name) => data.data[name].ex.map((e) => ({ ...e, inf: name })));
+    startRun('translate', shuffle(ex).slice(0, 10));
+  });
+  return [
+    h('p', { class: 'note' }, 'Choisissez une famille (ou tous les verbes), puis un exercice.'),
+    groupChips(state.practiceGroup, (n) => { state.practiceGroup = n; render(); }, true),
+    h('div', { class: 'choices' }, formsBtn, trBtn),
+  ];
+}
+
+function progressBar(run) {
+  const pct = Math.round((run.done / run.items.length) * 100);
+  return h('div', { class: 'pbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(run.items.length), 'aria-valuenow': String(run.done) },
+    h('span', { class: 'pfill', style: null, 'data-pct': String(pct) }),
+    h('span', { class: 'plabel' }, `${run.done} / ${run.items.length} · ${run.score} juste${run.score > 1 ? 's' : ''}`));
+}
+
+function nextButton(run) {
+  const last = run.i >= run.items.length - 1;
+  const b = h('button', { type: 'button', class: 'primary' }, last ? 'Voir le résultat' : 'Suivant →');
+  b.addEventListener('click', () => { run.i++; run.answered = false; render(); root.querySelector('input, textarea')?.focus(); });
+  return b;
+}
+
+function formsQuestion(run) {
+  const v = data.data[run.items[run.i]];
+  const ps = h('input', { id: 'q-ps', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'en', placeholder: 'prétérit' });
+  const pp = h('input', { id: 'q-pp', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'en', placeholder: 'participe passé' });
+  const out = h('div', { class: 'feedback', 'aria-live': 'polite' });
+  const check = h('button', { type: 'submit', class: 'primary' }, 'Vérifier');
+  const form = h('form', { class: 'quiz card', novalidate: true },
+    h('p', { class: 'qfr' }, v.fr),
+    h('p', { class: 'v3 big' }, h('span', { class: 'vinf', lang: 'en' }, v.inf), h('span', { class: 'arrow' }, '→'), ps, h('span', { class: 'arrow' }, '→'), pp),
+    h('div', { class: 'row' }, check),
+    out);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (run.answered) return;
+    run.answered = true;
+    const okPs = checkForm(ps.value, v.ps);
+    const okPp = checkForm(pp.value, v.pp);
+    ps.classList.add(okPs ? 'right' : 'wrong');
+    pp.classList.add(okPp ? 'right' : 'wrong');
+    ps.readOnly = pp.readOnly = true;
+    const ok = okPs && okPp;
+    run.done++;
+    if (ok) run.score++; else run.wrong.push(v.inf);
+    recordForms(v.inf, ok);
+    out.replaceChildren(
+      h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bravo !' : 'Pas tout à fait.'),
+      h('p', { class: 'v3' }, listenButton(v.inf), h('span', { class: 'arrow' }, '→'), formButtons(v.ps), h('span', { class: 'arrow' }, '→'), formButtons(v.pp)),
+      h('p', { class: 'note' }, `Famille : ${data.groups.find((g) => g.verbs.includes(v.inf)).pattern}`),
+      nextButton(run));
+    check.remove();
+    updateBar();
+  });
+  return form;
+}
+
+function translateQuestion(run) {
+  const e = run.items[run.i];
+  const v = data.data[e.inf];
+  const answer = h('textarea', { id: 'q-en', rows: '3', lang: 'en', autocapitalize: 'sentences', spellcheck: 'false', placeholder: 'Votre traduction en anglais…' });
+  let picked = null;
+  const tagBtns = Object.entries(TAG).map(([k, t]) => {
+    const b = h('button', { type: 'button', class: `pill-btn ${t.cls}`, 'aria-pressed': 'false' }, t.long);
+    b.addEventListener('click', () => {
+      if (run.answered) return;
+      picked = k;
+      tagBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    });
+    return b;
+  });
+  const out = h('div', { class: 'feedback', 'aria-live': 'polite' });
+  const check = h('button', { type: 'submit', class: 'primary' }, 'Vérifier');
+  const form = h('form', { class: 'quiz card', novalidate: true },
+    h('p', { class: 'qverb' }, 'Verbe : ', h('strong', { lang: 'en' }, v.inf), ` (${v.fr})`),
+    h('p', { class: 'qsentence' }, e.fr),
+    h('label', { for: 'q-en', class: 'sr' }, 'Traduction en anglais'),
+    answer,
+    h('p', { class: 'note' }, 'Quelle forme du verbe avez-vous utilisée ?'),
+    h('div', { class: 'pill-row' }, tagBtns),
+    h('div', { class: 'row' }, check),
+    out);
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (run.answered) return;
+    if (!answer.value.trim()) { answer.focus(); return; }
+    run.answered = true;
+    answer.readOnly = true;
+    const formOk = usesForms(answer.value, e.en);
+    const tagOk = picked === e.tag;
+    const ok = formOk && tagOk;
+    run.done++;
+    if (ok) run.score++; else run.wrong.push(e);
+    const say = h('button', { type: 'button', class: 'say' }, 'écouter');
+    say.addEventListener('click', () => ctx.speak(e.en.replace(/\*/g, '')));
+    out.replaceChildren(
+      h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bien joué !' : 'À revoir.'),
+      h('ul', { class: 'checks' },
+        h('li', { class: formOk ? 'good' : 'bad' }, formOk ? 'Bonne forme du verbe : ' : 'Forme attendue : ', h('strong', { lang: 'en' }, starred(e.en).join(' … '))),
+        h('li', { class: tagOk ? 'good' : 'bad' }, tagOk ? 'Bon choix : ' : 'C’était : ', pill(e.tag), ' ', TAG[e.tag].long)),
+      h('p', { class: 'model' }, h('span', { class: 'note' }, 'Traduction modèle : '), h('span', { lang: 'en' }, sentence(e.en, TAG[e.tag].cls)), ' ', say),
+      h('p', { class: 'note' }, 'D’autres traductions peuvent être justes : seule la forme du verbe est vérifiée.'),
+      nextButton(run));
+    check.remove();
+    updateBar();
+  });
+  return form;
+}
+
+function updateBar() {
+  const bar = root.querySelector('.pbar');
+  if (bar && state.run) bar.replaceWith(progressBar(state.run));
+  paintBars();
+}
+function paintBars() {
+  for (const f of root.querySelectorAll('.pfill')) f.style.width = `${f.dataset.pct}%`;
+}
+
+function results(run) {
+  const again = h('button', { type: 'button', class: 'primary' }, 'Recommencer');
+  again.addEventListener('click', () => {
+    const items = run.mode === 'forms' ? shuffle([...run.items]) : shuffle([...run.items]);
+    startRun(run.mode, items);
+  });
+  const retry = run.wrong.length ? h('button', { type: 'button', class: 'ghost' }, `Revoir mes ${run.wrong.length} erreur${run.wrong.length > 1 ? 's' : ''}`) : null;
+  retry?.addEventListener('click', () => startRun(run.mode, shuffle([...run.wrong])));
+  const back = h('button', { type: 'button', class: 'ghost' }, 'Choisir un autre exercice');
+  back.addEventListener('click', () => { state.run = null; render(); });
+  const pct = Math.round((run.score / run.items.length) * 100);
+  return h('section', { class: 'card result' },
+    h('p', { class: 'big-score' }, `${run.score} / ${run.items.length}`),
+    h('p', {}, pct === 100 ? 'Parfait !' : pct >= 70 ? 'Très bien, continuez !' : 'Continuez à vous entraîner : revoyez la famille dans « Apprendre ».'),
+    run.mode === 'forms' && run.wrong.length
+      ? h('p', { class: 'note' }, 'À revoir : ', run.wrong.map((n, i) => [i ? ', ' : '', h('strong', { lang: 'en' }, n)]))
+      : null,
+    h('div', { class: 'row' }, again, retry, back));
+}
+
+function practiceView() {
+  const run = state.run;
+  if (!run) return practiceSetup();
+  if (run.i >= run.items.length) return [results(run)];
+  return [
+    progressBar(run),
+    run.mode === 'forms' ? formsQuestion(run) : translateQuestion(run),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Arrêter l’exercice')),
+  ];
+}
+
+const scrollTop = () => root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+function render() {
+  if (!root) return;
+  const intro = h('div', { class: 'vhead' },
+    h('h1', { class: 'vtitle' }, 'Verbes irréguliers'),
+    h('p', { class: 'note' }, `${data.verbs} verbes rangés en ${data.groups.length} familles de sons, ${data.examples} exemples traduits.`),
+    tabs());
+  root.replaceChildren(intro, ...(state.view === 'learn' ? learnView() : practiceView()));
+  paintBars();
+}
+
+export async function mountVerbs(el, context) {
+  root = el;
+  ctx = context;
+  if (!data) {
+    root.replaceChildren(h('div', { class: 'skel big' }), h('div', { class: 'skel' }));
+    try {
+      const res = await fetch('verbs.json');
+      if (!res.ok) throw new Error(String(res.status));
+      data = await res.json();
+    } catch {
+      root.replaceChildren(h('p', { class: 'msg' }, 'Impossible de charger les verbes. Vérifiez votre connexion.'));
+      return;
+    }
+  }
+  render();
+}

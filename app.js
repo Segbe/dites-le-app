@@ -6,24 +6,10 @@
 // /api/ routes; the GitHub Pages edition swaps in site/api.js, which calls the
 // open dictionaries directly from the browser.
 import { api } from './api.js';
-const $ = (id) => document.getElementById(id);
+import { h, $ } from './dom.js';
+import { mountVerbs } from './verbs.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
 const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
-
-function h(tag, props, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (v == null || v === false) continue;
-    if (k === 'class') el.className = v;
-    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v === true ? '' : String(v));
-  }
-  for (const kid of kids.flat(Infinity)) {
-    if (kid == null || kid === false) continue;
-    el.append(kid instanceof Node ? kid : String(kid));
-  }
-  return el;
-}
 
 const safeHttps = (u) => {
   try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; }
@@ -380,8 +366,45 @@ function go(raw) {
   lookup(word);
 }
 
+// ---------------------------------------------------------------- modules
+// Two modules share the page: "Prononciation" (dictionary) and
+// "Verbes irréguliers" (?m=verbes).
+function showModule(name) {
+  const verbs = name === 'verbs';
+  $('band').hidden = verbs;
+  $('result').hidden = verbs;
+  $('verbs').hidden = !verbs;
+  $('m-pron').removeAttribute('aria-current');
+  $('m-verbs').removeAttribute('aria-current');
+  $(verbs ? 'm-verbs' : 'm-pron').setAttribute('aria-current', 'page');
+}
+
+/** Play a word with a human recording when the dictionary has one, else the device voice. */
+async function playWord(word, btn) {
+  try {
+    const r = await api.word(word);
+    const a = r.ok ? r.data?.audio?.[0] : null;
+    if (a) return playUrl(api.audioSources(a), btn);
+  } catch { /* fall back to speech */ }
+  speak(word);
+}
+
+let verbsMounted = false;
 function route() {
-  const w = new URLSearchParams(location.search).get('w');
+  const params = new URLSearchParams(location.search);
+  if (params.get('m') === 'verbes') {
+    stopAudio();
+    hideSugg();
+    showModule('verbs');
+    document.title = 'Verbes irréguliers · Dites-le';
+    if (!verbsMounted) {
+      verbsMounted = true;
+      mountVerbs($('verbs'), { playWord, speak, openWord: (w) => go(w) });
+    }
+    return;
+  }
+  showModule('pron');
+  const w = params.get('w');
   if (w && WORD_RE.test(w)) lookup(w);
   else {
     stopAudio();
@@ -445,6 +468,8 @@ $('q').addEventListener('blur', () => setTimeout(hideSugg, 100));
 
 $('search').addEventListener('submit', (e) => { e.preventDefault(); go($('q').value); });
 $('home').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
+$('m-pron').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
+$('m-verbs').addEventListener('click', (e) => { e.preventDefault(); if (new URLSearchParams(location.search).get('m') !== 'verbes') history.pushState({}, '', '?m=verbes'); route(); window.scrollTo({ top: 0 }); });
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('button[data-w]');
   if (b) go(b.dataset.w);
