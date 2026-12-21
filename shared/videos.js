@@ -1,5 +1,6 @@
 // Video search helpers shared by the server and the browser-only edition:
-// TV news clips (Internet Archive via GDELT) and PeerTube pronunciation lessons.
+// TV news clips (Internet Archive's caption search, GDELT as backup) and
+// PeerTube pronunciation lessons.
 import { tipsFor } from './phonetics.js';
 
 export const DEFAULT_PEERTUBE = ['https://tube-langues-vivantes.apps.education.fr'];
@@ -40,6 +41,68 @@ export function parseGdeltClips(data, word, wrapThumb = (u) => u) {
       embed: `https://archive.org/embed/${encodeURIComponent(id)}?start=${start}&end=${end}`,
       page: `https://archive.org/details/${encodeURIComponent(id)}#start/${start}/end/${end}`,
       thumb: /^https:\/\/archive\.org\/download\//.test(thumb) ? wrapThumb(thumb) : '',
+    });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+// The Internet Archive's own caption search (the one behind archive.org/details/tv).
+// Primary source: GDELT's TV API has been unreliable.
+export function archiveTvUrl(word, hits = 30) {
+  const p = new URLSearchParams({ service_backend: 'tvs', user_query: `"${word.toLowerCase().replace(/"/g, '')}"`, hits_per_page: String(hits) });
+  return `https://archive.org/services/search/beta/page_production/?${p}`;
+}
+
+/** Caption excerpt centred on the word: about `span` words each side. */
+function excerptAround(text, wordRe, span = 14) {
+  const t = clean(String(text).replace(/\{\{\{|\}\}\}/g, ''), 4000);
+  const words = t.split(' ');
+  const i = words.findIndex((w) => wordRe.test(w.replace(/^[^\w']+|[^\w']+$/g, '')));
+  if (i < 0) return '';
+  const a = Math.max(0, i - span);
+  const b = Math.min(words.length, i + span + 1);
+  let out = words.slice(a, b).join(' ');
+  if (a > 0) out = `… ${out}`;
+  if (b < words.length) out = `${out} …`;
+  return out.slice(0, 300);
+}
+
+export function parseArchiveTv(data, word, wrapThumb = (u) => u) {
+  const w = word.replace(/[^a-zA-Z' -]/g, '');
+  const wordRe = new RegExp(`^${w.replace(/ /g, '\\s+')}$`, 'i');
+  const anyRe = new RegExp(`\\b${w.replace(/ /g, '\\s+')}\\b`, 'i');
+  const hits = data?.response?.body?.hits?.hits;
+  const seenShows = new Set();
+  const out = [];
+  for (const hit of Array.isArray(hits) ? hits : []) {
+    const f = hit?.fields || {};
+    const id = String(f.identifier || '');
+    if (hit?.hit_type !== 'tv_clip' || !IA_ID.test(id) || seenShows.has(id)) continue;
+    if (!(Array.isArray(f.language) ? f.language : []).includes('eng')) continue; // English broadcasts only
+    const start = Number(f.start);
+    if (!Number.isInteger(start) || start < 0 || start > 400000) continue;
+    const raw = (Array.isArray(hit.highlight?.text) ? hit.highlight.text : []).join(' ');
+    let snippet = excerptAround(raw, wordRe);
+    if (!snippet || !anyRe.test(snippet) || SENSITIVE.test(raw)) continue;
+    snippet = snippet.charAt(0).toUpperCase() + snippet.slice(1);
+    seenShows.add(id);
+    const end = start + 60;
+    const img = String(f.__img__ || '');
+    const date = typeof f.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(f.date) ? f.date.slice(0, 10) : '';
+    const title = clean(String(f.title || '').split(' : ')[0], 80);
+    const creator = clean((Array.isArray(f.creator) ? f.creator[0] : f.creator) || '', 40);
+    out.push({
+      source: 'tv',
+      id,
+      title: title || 'Journal télévisé',
+      author: creator,
+      date,
+      snippet,
+      seconds: 60,
+      embed: `https://archive.org/embed/${encodeURIComponent(id)}?start=${start}&end=${end}`,
+      page: `https://archive.org/details/${encodeURIComponent(id)}/start/${start}/end/${end}`,
+      thumb: /^\/download\/[A-Za-z0-9_.\/-]{1,300}\.jpg$/.test(img) ? wrapThumb(`https://archive.org${img}`) : '',
     });
     if (out.length >= 6) break;
   }

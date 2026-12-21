@@ -7,11 +7,11 @@ import { parseWiktionnaire, wiktionnaireUrl, pageContent } from './shared/wiktio
 import { parseFreeDict, freeDictUrl } from './shared/freedict.js';
 import { buildEntry, titleCandidates } from './shared/entry.js';
 import { enWiktionaryMultiUrl, enTitles, parseEnWiktionary } from './shared/enwiktionary.js';
-import { parseGdeltClips, parseSepia, gdeltUrl, sepiaUrl, topicsFor, DEFAULT_PEERTUBE } from './shared/videos.js';
+import { parseGdeltClips, parseArchiveTv, parseSepia, gdeltUrl, archiveTvUrl, sepiaUrl, topicsFor, DEFAULT_PEERTUBE } from './shared/videos.js';
 import { parseTatoeba, findExact, tatoebaWordsUrl, tatoebaExactUrl } from './shared/tatoeba.js';
 import { tatoebaTextUrl, parseTatoebaText, wikipediaUrl, parseWikipedia, mixSentences } from './shared/textsentences.js';
 
-const API_HOSTS = new Set(['fr.wiktionary.org', 'en.wiktionary.org', 'api.dictionaryapi.dev', 'api.gdeltproject.org', 'sepiasearch.org', 'api.tatoeba.org', 'en.wikipedia.org']);
+const API_HOSTS = new Set(['fr.wiktionary.org', 'en.wiktionary.org', 'api.dictionaryapi.dev', 'archive.org', 'api.gdeltproject.org', 'sepiasearch.org', 'api.tatoeba.org', 'en.wikipedia.org']);
 const AUDIO_HOSTS = new Set(['upload.wikimedia.org', 'api.dictionaryapi.dev', 'api.tatoeba.org']);
 const PEERTUBE_HOSTS = new Set(DEFAULT_PEERTUBE.map((o) => new URL(o).hostname));
 const IMG_HOST = (h) => h === 'archive.org' || h.endsWith('.archive.org') || PEERTUBE_HOSTS.has(h);
@@ -142,7 +142,9 @@ export const api = {
   async videos(word) {
     const { map } = await withTimeout(loadDict(), 3000, { map: new Map() });
     const ipa = map.get(word.toLowerCase())?.ipa;
-    const clips = getJson(gdeltUrl(word), null, 1_500_000, 5000).then((d) => parseGdeltClips(d, word)).catch(() => []);
+    // The Internet Archive's own caption search first, GDELT as a backup.
+    const clips = getJson(archiveTvUrl(word), null, 3_000_000, 8000).then((d) => parseArchiveTv(d, word)).catch(() => [])
+      .then((c) => (c.length ? c : getJson(gdeltUrl(word), null, 1_500_000, 5000).then((d) => parseGdeltClips(d, word)).catch(() => [])));
     const lessons = Promise.all(topicsFor(word, ipa ? [ipa] : []).map((t) =>
       getJson(sepiaUrl(t), null, 2_000_000).then((d) => parseSepia(d, t, PEERTUBE_HOSTS)).catch(() => []))).then((r) => {
       const seen = new Set();

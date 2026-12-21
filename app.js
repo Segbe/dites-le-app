@@ -236,7 +236,7 @@ async function loadVideos(word, box) {
   } else {
     parts.push(
       h('h3', {}, 'Le mot en contexte'),
-      h('p', { class: 'note' }, 'De vraies personnes le disent à la télévision : extraits de journaux télévisés américains, Internet Archive.'),
+      h('p', { class: 'note' }, 'De vraies personnes le disent à la télévision : une minute d’émission autour du mot (Internet Archive). Écoutez le passage cité.'),
       h('div', { class: 'reel' }, clips.map((v) => videoCard(v, word, (c) => showPlayer(stage, {
         src: c.embed, title: c.title, page: c.page, pageLabel: 'Voir l’émission sur Internet Archive',
       })))));

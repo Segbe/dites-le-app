@@ -1,7 +1,7 @@
 // Service worker: makes Dites-le installable and opens instantly, even offline.
 // Only the app's own files are cached. Dictionary lookups (/api/) always go to
 // the network, so results are never stale and nothing personal is stored.
-const VERSION = 'dites-le-v9';
+const VERSION = 'dites-le-v10';
 // Paths are relative to where the app is hosted (/ or /dites-le/ on GitHub Pages).
 const BASE = new URL('./', self.location).pathname;
 const SHELL = ['', 'app.js', 'api.js', 'dom.js', 'audio.js', 'sentences.js', 'verbs.js', 'verbs.json', 'style.css', 'icon.svg', 'icon-192.png', 'manifest.webmanifest'].map((p) => BASE + p);
