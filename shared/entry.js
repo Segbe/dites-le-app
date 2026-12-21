@@ -16,16 +16,19 @@ const ACCENT_ORDER = { uk: 0, us: 1, au: 2, ca: 3, ie: 4, nz: 5 };
  * Audio entries keep `urls` (candidate files, MP3 first); the caller turns
  * them into what its client needs.
  */
-export function buildEntry({ word, wiki, free, cmu, wikiFailed = false, freeFailed = false, allowUrl = () => true }) {
+export function buildEntry({ word, wiki, free, enw = null, cmu, wikiFailed = false, freeFailed = false, enwFailed = false, allowUrl = () => true }) {
   const ipa = [];
   const pushIpa = (text, accent, source) => {
     const t = String(text).replace(/^[\\/[]|[\\/\]]$/g, '').trim();
     if (!t || ipa.some((x) => x.text === t)) return;
     ipa.push({ text: t, accent: accent || '', label: accent ? ACCENT_FR[accent] || '' : '', source });
   };
+  // English Wiktionary first: its transcriptions are tagged by accent (UK/US…).
+  for (const p of enw?.ipa || []) pushIpa(p.text, p.accent, 'Wiktionary');
   for (const p of free?.ipa || []) pushIpa(p.text, p.accent, 'Wiktionary');
   for (const p of wiki?.ipa || []) pushIpa(p.text, accentFromFile('', p.label).accent, 'Wiktionnaire');
   if (cmu && !ipa.length) pushIpa(cmu, 'us', 'CMUdict');
+  ipa.sort((a, b) => (ACCENT_ORDER[a.accent] ?? 9) - (ACCENT_ORDER[b.accent] ?? 9));
 
   const audio = [];
   const seen = new Set();
@@ -37,8 +40,19 @@ export function buildEntry({ word, wiki, free, cmu, wikiFailed = false, freeFail
     const page = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(a.file.trim().replace(/ /g, '_'))}`;
     audio.push({ ...info, source: a.file.startsWith('LL-') ? 'Lingua Libre' : 'Wikimedia Commons', urls, page, license: '' });
   }
-  for (const a of free?.audio || []) {
-    if (seen.has(a.url)) continue;
+  for (const a of enw?.audio || []) {
+    const urls = commonsAudioUrls(a.file);
+    if (!urls || seen.has(urls.at(-1))) continue;
+    seen.add(urls.at(-1));
+    const info = accentFromFile(a.file, a.accent ? ACCENT_FR[a.accent] : '');
+    const accent = a.accent || info.accent;
+    const page = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(a.file.trim().replace(/ /g, '_'))}`;
+    audio.push({ ...info, accent, label: ACCENT_FR[accent] || info.label, source: a.file.startsWith('LL-') ? 'Lingua Libre' : 'Wikimedia Commons', urls, page, license: '' });
+  }
+  // The Free Dictionary API republishes English Wiktionary's recordings under
+  // other names (and some links are dead), so it is only a fallback.
+  for (const a of enw?.audio?.length ? [] : free?.audio || []) {
+    if (seen.has(a.url) || [...seen].some((u) => u.endsWith('/' + a.url.split('/').pop()))) continue;
     seen.add(a.url);
     audio.push({ accent: a.accent, label: ACCENT_FR[a.accent] || 'Anglais', source: 'Wikimedia Commons', urls: [a.url], page: a.page, license: a.license });
   }
@@ -49,14 +63,14 @@ export function buildEntry({ word, wiki, free, cmu, wikiFailed = false, freeFail
     .map((a) => ({ label: a.label, accent: a.accent, speaker: a.speaker || '', source: a.source, page: a.page || '', license: a.license || '', urls: a.urls }));
 
   const fr = wiki?.senses || [];
-  const en = free?.meanings || [];
+  const en = free?.meanings?.length ? free.meanings : enw?.meanings || [];
   if (!fr.length && !en.length && !ipa.length && !audioOut.length) {
-    return { found: false, upstreamDown: wikiFailed && freeFailed, word };
+    return { found: false, upstreamDown: wikiFailed && freeFailed && enwFailed, word };
   }
   return {
     found: true,
-    partial: wikiFailed || freeFailed,
-    word: wiki?.title || word,
+    partial: wikiFailed || freeFailed || enwFailed,
+    word: wiki?.title || enw?.title || word,
     ipa: ipa.slice(0, 6),
     audio: audioOut,
     tips: tipsFor(word, ipa.map((x) => x.text)),
@@ -64,11 +78,14 @@ export function buildEntry({ word, wiki, free, cmu, wikiFailed = false, freeFail
     en,
     sources: [
       ...(wiki ? [{ name: 'Wiktionnaire', url: `https://fr.wiktionary.org/wiki/${encodeURIComponent(wiki.title)}`, license: 'CC BY-SA 4.0' }] : []),
-      ...(free ? [{ name: 'Wiktionary (Free Dictionary API)', url: `https://en.wiktionary.org/wiki/${encodeURIComponent(word.toLowerCase())}`, license: 'CC BY-SA 4.0' }] : []),
+      ...(enw || free ? [{ name: 'Wiktionary', url: `https://en.wiktionary.org/wiki/${encodeURIComponent(enw?.title || word.toLowerCase())}`, license: 'CC BY-SA 4.0' }] : []),
       ...(ipa.some((x) => x.source === 'CMUdict') ? [{ name: 'CMU Pronouncing Dictionary', url: 'https://github.com/cmusphinx/cmudict', license: 'BSD' }] : []),
     ],
   };
 }
 
 /** Wiktionnaire titles are case-sensitive: try the word as typed, then lower case. */
-export const titleCandidates = (word) => (word.toLowerCase() !== word ? [word, word.toLowerCase()] : [word]);
+export const titleCandidates = (word) => {
+  const lower = word.toLowerCase();
+  return [...new Set([word, lower, lower[0].toUpperCase() + lower.slice(1)])];
+};

@@ -6,10 +6,12 @@
 import { parseWiktionnaire, wiktionnaireUrl, pageContent } from './shared/wiktionnaire.js';
 import { parseFreeDict, freeDictUrl } from './shared/freedict.js';
 import { buildEntry, titleCandidates } from './shared/entry.js';
+import { enWiktionaryMultiUrl, enTitles, parseEnWiktionary } from './shared/enwiktionary.js';
 import { parseGdeltClips, parseSepia, gdeltUrl, sepiaUrl, topicsFor, DEFAULT_PEERTUBE } from './shared/videos.js';
+import { parseTatoeba, findExact, tatoebaWordsUrl, tatoebaExactUrl } from './shared/tatoeba.js';
 
-const API_HOSTS = new Set(['fr.wiktionary.org', 'api.dictionaryapi.dev', 'api.gdeltproject.org', 'sepiasearch.org']);
-const AUDIO_HOSTS = new Set(['upload.wikimedia.org', 'api.dictionaryapi.dev']);
+const API_HOSTS = new Set(['fr.wiktionary.org', 'en.wiktionary.org', 'api.dictionaryapi.dev', 'api.gdeltproject.org', 'sepiasearch.org', 'api.tatoeba.org']);
+const AUDIO_HOSTS = new Set(['upload.wikimedia.org', 'api.dictionaryapi.dev', 'api.tatoeba.org']);
 const PEERTUBE_HOSTS = new Set(DEFAULT_PEERTUBE.map((o) => new URL(o).hostname));
 const IMG_HOST = (h) => h === 'archive.org' || h.endsWith('.archive.org') || PEERTUBE_HOSTS.has(h);
 
@@ -85,6 +87,11 @@ async function wiktionnaire(word, signal) {
   return null;
 }
 
+async function enWiktionary(word, signal) {
+  const titles = enTitles(word);
+  return parseEnWiktionary(await getJson(enWiktionaryMultiUrl(titles), signal, 3_000_000), titles);
+}
+
 async function freeDictionary(word, signal) {
   try {
     return parseFreeDict(await getJson(freeDictUrl(word), signal, 1_500_000));
@@ -95,6 +102,8 @@ async function freeDictionary(word, signal) {
 }
 
 const wordCache = new Map();
+const sentenceCache = new Map();
+const exactCache = new Map();
 
 export const api = {
   edition: 'static',
@@ -102,13 +111,15 @@ export const api = {
   async word(word, signal) {
     const key = word.toLowerCase();
     if (wordCache.has(key)) return wordCache.get(key);
-    const [wk, fd] = await Promise.allSettled([wiktionnaire(word, signal), freeDictionary(word, signal)]);
+    const [wk, fd, ew] = await Promise.allSettled([wiktionnaire(word, signal), freeDictionary(word, signal), enWiktionary(word, signal)]);
     if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
     const { map } = await withTimeout(loadDict(), 3000, { map: new Map() });
     const entry = buildEntry({
       word,
       wiki: wk.status === 'fulfilled' ? wk.value : null,
       free: fd.status === 'fulfilled' ? fd.value : null,
+      enw: ew.status === 'fulfilled' ? ew.value : null,
+      enwFailed: ew.status === 'rejected',
       cmu: map.get(key)?.ipa || null,
       wikiFailed: wk.status === 'rejected',
       freeFailed: fd.status === 'rejected',
@@ -138,6 +149,33 @@ export const api = {
     });
     return { clips: await clips, lessons: await lessons, youtube: null };
   },
+
+  /** Real sentences recorded by people (Tatoeba) containing any of these forms. */
+  async sentences(forms) {
+    const key = forms.join('|').toLowerCase();
+    if (!sentenceCache.has(key)) {
+      sentenceCache.set(key, getJson(tatoebaWordsUrl(forms), null, 1_500_000, 8000).then(parseTatoeba).catch(() => {
+        sentenceCache.delete(key);
+        return [];
+      }));
+    }
+    return sentenceCache.get(key);
+  },
+
+  /** A human recording of exactly this sentence, or null. */
+  async sentenceAudio(text) {
+    const key = text.toLowerCase();
+    if (!exactCache.has(key)) {
+      exactCache.set(key, getJson(tatoebaExactUrl(text), null, 1_000_000, 5000).then((d) => findExact(d, text)).catch(() => {
+        exactCache.delete(key);
+        return null;
+      }));
+    }
+    return exactCache.get(key);
+  },
+
+  /** Playable URLs for a Tatoeba recording. */
+  sentenceSources: (s) => (s?.audio?.url && /^https:\/\/api\.tatoeba\.org\/v1\/audios\/\d+\/file$/.test(s.audio.url) ? [s.audio.url] : []),
 
   audioSources: (a) => (a.urls || []).filter((u) => {
     try { const x = new URL(u); return x.protocol === 'https:' && AUDIO_HOSTS.has(x.hostname); } catch { return false; }

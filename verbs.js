@@ -7,6 +7,7 @@
 //    (2) translate the French sentences, say which form you used, and compare
 //    with the model answer. Progress stays on this device.
 import { h } from './dom.js';
+import { sayButton, humanSentences } from './sentences.js';
 
 const TAG = {
   B: { short: 'base', long: 'forme de base', cls: 't-b' },
@@ -120,14 +121,16 @@ function groupChips(current, onPick, withAll = false) {
 
 function verbCard(v, mastered) {
   const examples = h('ol', { class: 'vex' }, v.ex.map((e) => {
-    const say = h('button', { type: 'button', class: 'say', 'aria-label': 'Écouter la phrase' }, 'écouter');
-    say.addEventListener('click', () => ctx.speak(e.en.replace(/\*/g, '')));
+    const say = sayButton(e.en.replace(/\*/g, ''));
     return h('li', {}, pill(e.tag),
       h('span', { class: 'vex-t' }, h('span', { class: 'en', lang: 'en' }, sentence(e.en, TAG[e.tag].cls), ' ', say), h('span', { class: 'fr' }, e.fr)));
   }));
   const more = h('button', { type: 'button', class: 'link-btn' }, 'Prononciation détaillée et sens →');
   more.addEventListener('click', () => ctx.openWord(v.inf));
   const body = h('div', { class: 'vbody' }, examples, more);
+  // Real recorded sentences with these forms, loaded the first time the card opens.
+  let loaded = false;
+  const forms = [...new Set([v.inf, ...variants(v.ps), ...variants(v.pp)])];
   const card = h('details', { class: 'vcard' },
     h('summary', {},
       h('span', { class: 'v3' },
@@ -138,6 +141,12 @@ function verbCard(v, mastered) {
     h('div', { class: 'vlisten' }, h('span', { class: 'note' }, 'Écouter : '),
       listenButton(v.inf), h('span', { class: 'arrow' }, '→'), formButtons(v.ps), h('span', { class: 'arrow' }, '→'), formButtons(v.pp)),
     body);
+  card.addEventListener('toggle', () => {
+    if (card.open && !loaded) {
+      loaded = true;
+      body.insertBefore(humanSentences(forms, { level: 'h3', limit: 5 }), more);
+    }
+  });
   return card;
 }
 
@@ -272,8 +281,7 @@ function translateQuestion(run) {
     const ok = formOk && tagOk;
     run.done++;
     if (ok) run.score++; else run.wrong.push(e);
-    const say = h('button', { type: 'button', class: 'say' }, 'écouter');
-    say.addEventListener('click', () => ctx.speak(e.en.replace(/\*/g, '')));
+    const say = sayButton(e.en.replace(/\*/g, ''));
     out.replaceChildren(
       h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bien joué !' : 'À revoir.'),
       h('ul', { class: 'checks' },

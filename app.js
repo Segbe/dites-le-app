@@ -8,6 +8,8 @@
 import { api } from './api.js';
 import { h, $ } from './dom.js';
 import { mountVerbs } from './verbs.js';
+import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
+import { humanSentences, sayButton } from './sentences.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
 const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
 
@@ -33,55 +35,6 @@ function renderRecent() {
 }
 
 // ------------------------------------------------------------------- audio
-const player = new Audio();
-player.preload = 'auto';
-let slow = false;
-let playingBtn = null;
-
-function stopAudio() {
-  player.pause();
-  playingBtn?.classList.remove('on');
-  playingBtn = null;
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-}
-player.addEventListener('ended', () => { playingBtn?.classList.remove('on'); playingBtn = null; });
-let pending = [];
-player.addEventListener('error', () => {
-  // Try the next candidate file (e.g. the original Ogg after the MP3 copy).
-  if (pending.length) {
-    player.src = pending.shift();
-    player.play().catch(() => {});
-    return;
-  }
-  if (playingBtn) { playingBtn.classList.remove('on'); const s = playingBtn.querySelector('small'); if (s) s.textContent = 'indisponible'; }
-  playingBtn = null;
-});
-
-async function playUrl(urls, btn) {
-  if (playingBtn === btn && !player.paused) return stopAudio();
-  stopAudio();
-  const list = (Array.isArray(urls) ? urls : [urls]).filter(Boolean);
-  if (!list.length) return;
-  pending = list.slice(1);
-  player.src = list[0];
-  player.playbackRate = slow ? 0.7 : 1;
-  player.preservesPitch = true;
-  playingBtn = btn;
-  btn?.classList.add('on');
-  try { await player.play(); } catch (e) { if (e?.name !== 'NotSupportedError' || !pending.length) { btn?.classList.remove('on'); playingBtn = null; } }
-}
-
-function speak(text, lang = 'en-GB') {
-  if (!('speechSynthesis' in window)) return;
-  stopAudio();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  u.rate = slow ? 0.6 : 0.9;
-  const voice = speechSynthesis.getVoices().find((v) => v.lang === lang) || speechSynthesis.getVoices().find((v) => v.lang?.startsWith('en'));
-  if (voice) u.voice = voice;
-  speechSynthesis.speak(u);
-}
-
 // ---------------------------------------------------------- record yourself
 let recorder = null;
 let myVoiceUrl = null;
@@ -140,11 +93,10 @@ function renderEntry(d) {
     btn.addEventListener('click', () => speak(d.word));
     listen.append(btn);
   }
-  const slowBtn = h('button', { type: 'button', class: 'ghost', 'aria-pressed': String(slow) }, 'Lent');
+  const slowBtn = h('button', { type: 'button', class: 'ghost', 'aria-pressed': String(isSlow()) }, 'Lent');
   slowBtn.addEventListener('click', () => {
-    slow = !slow;
-    slowBtn.setAttribute('aria-pressed', String(slow));
-    player.playbackRate = slow ? 0.7 : 1;
+    setSlow(!isSlow());
+    slowBtn.setAttribute('aria-pressed', String(isSlow()));
   });
   listen.append(slowBtn);
   const rec = recordButton();
@@ -169,8 +121,7 @@ function renderEntry(d) {
   ) : null;
 
   const exampleList = (examples) => examples.length ? h('ul', { class: 'ex' }, examples.map((ex) => {
-    const say = h('button', { type: 'button', class: 'say', title: 'Écouter la phrase (voix de synthèse)', 'aria-label': 'Écouter la phrase' }, 'écouter');
-    say.addEventListener('click', () => speak(ex.en));
+    const say = sayButton(ex.en);
     return h('li', {}, h('i', { lang: 'en' }, ex.en, say), ex.fr ? h('span', {}, ex.fr) : null);
   })) : null;
 
@@ -208,7 +159,7 @@ function renderEntry(d) {
 
   const article = h('article', { class: 'entry' },
     head,
-    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, tips, videos), h('div', {}, fr, en || null)),
+    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, tips, videos), h('div', { class: 'stackc' }, fr, humanSentences([d.word]), en || null)),
     sources,
   );
   $('result').replaceChildren(article);

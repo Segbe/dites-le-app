@@ -102,7 +102,7 @@ export function parseSepia(data, topic, hosts, wrapThumb = (u) => u) {
       author: clean(v.channel?.displayName || v.account?.displayName, 60),
       seconds,
       licence: /unknown|inconnu/i.test(v.licence?.label || '') ? '' : clean(v.licence?.label, 40),
-      embed: `https://${embed.hostname}/videos/embed/${m[1]}?title=0&warningTitle=0&peertubeLink=0&p2p=0`,
+      embed: `https://${embed.hostname}/videos/embed/${m[1]}?title=0&warningTitle=0&peertubeLink=0&p2p=0&autoplay=1`,
       page: `https://${embed.hostname}/w/${m[1]}`,
       thumb,
     });

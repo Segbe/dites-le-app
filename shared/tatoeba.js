@@ -1,0 +1,75 @@
+// Tatoeba (tatoeba.org): open collection of example sentences, many recorded
+// by real people, with French translations. Sentences are CC BY 2.0 FR; each
+// recording has its own licence and author, which the app always shows.
+// Shared by the server and the browser-only editions.
+
+const API = 'https://api.tatoeba.org/v1/sentences';
+
+/** Words and apostrophes only: safe inside a search query. */
+const words = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Normalised form used to compare two sentences. */
+export const sameSentence = (a, b) => words(a).replace(/-/g, ' ') === words(b).replace(/-/g, ' ');
+
+function url(q, limit) {
+  const p = new URLSearchParams({
+    lang: 'eng', q, has_audio: 'yes', sort: 'words', limit: String(limit), include: 'audios',
+  });
+  p.set('showtrans:lang', 'fra');
+  return `${API}?${p}`;
+}
+
+/** Sentences containing any of the given forms, with a French translation and a human recording. */
+export function tatoebaWordsUrl(forms, limit = 8) {
+  const list = [...new Set(forms.map(words).filter((f) => /^[a-z][a-z'-]*$/.test(f)))].slice(0, 4);
+  const p = new URL(url(list.map((f) => `=${f}`).join(' | '), limit));
+  p.searchParams.set('trans:lang', 'fra');
+  return p.href;
+}
+
+/** Look for this exact sentence (to read an example with a human voice). */
+export function tatoebaExactUrl(sentence) {
+  const w = words(sentence).replace(/'/g, ' ').replace(/-/g, ' ').trim();
+  return url(`"${w}"`, 10);
+}
+
+/** Recording file. (The API's own download_url field points to a path that returns 404.) */
+export const tatoebaAudioUrl = (id) => `https://api.tatoeba.org/v1/audios/${Number(id)}/file`;
+
+function pickAudio(audios) {
+  for (const a of Array.isArray(audios) ? audios : []) {
+    const license = typeof a?.license === 'string' ? a.license.trim() : '';
+    // No licence means the author doesn't allow reuse outside Tatoeba.
+    if (!Number.isInteger(a?.id) || !license || /PROBLEM/i.test(license)) continue;
+    const credit = typeof a.attribution_url === 'string' && /^https?:\/\//.test(a.attribution_url) ? a.attribution_url : '';
+    return { url: tatoebaAudioUrl(a.id), author: String(a.author || '').slice(0, 60), license: license.slice(0, 40), credit };
+  }
+  return null;
+}
+
+const clean = (s, max = 300) => (typeof s === 'string' ? s.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+/** Parse a search response into sentences that have a reusable human recording. */
+export function parseTatoeba(data) {
+  const out = [];
+  for (const s of Array.isArray(data?.data) ? data.data : []) {
+    if (!Number.isInteger(s?.id) || s.lang !== 'eng' || s.is_unapproved) continue;
+    const audio = pickAudio(s.audios);
+    if (!audio) continue;
+    const trans = (Array.isArray(s.translations) ? s.translations : []).filter((t) => t?.lang === 'fra' && !t.is_unapproved);
+    const fr = (trans.find((t) => t.is_direct) || trans[0])?.text;
+    out.push({
+      id: s.id,
+      en: clean(s.text),
+      fr: clean(fr),
+      audio,
+      page: `https://tatoeba.org/fr/sentences/show/${s.id}`,
+    });
+  }
+  return out;
+}
+
+/** The recording of exactly this sentence, if Tatoeba has one. */
+export function findExact(data, sentence) {
+  return parseTatoeba(data).find((s) => sameSentence(s.en, sentence)) || null;
+}
