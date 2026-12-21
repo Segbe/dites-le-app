@@ -91,15 +91,16 @@ function writtenItem(s, forms, re) {
  * @param {{level?: string, limit?: number, extra?: object[], phrase?: boolean, match?: string[], avoid?: string[], what?: string}} [opts]
  *        extra: written sentences already at hand (Wiktionary quotations)
  *        phrase, match, avoid: idiom mode (search whole phrases, keep real uses)
+ * loadSentences fetches (and caches) the list, so the app can fetch it ahead
+ * of time while you scroll; humanSentences displays it.
  */
-export function humanSentences(forms, { level = 'h2', limit = 6, extra = [], phrase = false, match = null, avoid = null, what = 'ce mot' } = {}) {
-  const box = h('section', { class: `human${level === 'h2' ? ' card' : ''}` },
-    h(level, {}, `Phrases avec ${what}`),
-    h('div', { class: 'skel' }));
+const loaded = new Map();
+export function loadSentences(forms, { limit = 6, extra = [], phrase = false, match = null, avoid = null } = {}) {
+  const key = JSON.stringify([forms, limit, phrase, match, avoid, extra.length]);
+  if (loaded.has(key)) return loaded.get(key);
   const filter = phrase ? idiomFilter(match, avoid) : null;
   const keep = (s) => !filter || filter.ok(s.en);
-  const re = filter?.hl || null;
-  (async () => {
+  const p = (async () => {
     let human;
     if (phrase && api.phraseSearch) {
       // Idioms: fast search, keep real uses, then fetch those recordings.
@@ -109,7 +110,7 @@ export function humanSentences(forms, { level = 'h2', limit = 6, extra = [], phr
     } else {
       human = (await api.sentences(forms, { phrase }).catch(() => [])).filter(keep).slice(0, limit);
     }
-    let written = [];
+    const written = [];
     if (human.length < limit) {
       const more = api.moreSentences ? (await api.moreSentences(forms, { phrase }).catch(() => [])).filter(keep) : [];
       const seen = new Set(human.map((s) => plainKey(s.en)));
@@ -124,6 +125,20 @@ export function humanSentences(forms, { level = 'h2', limit = 6, extra = [], phr
         }
       }
     }
+    return { human, written, re: filter?.hl || null };
+  })();
+  loaded.set(key, p);
+  p.catch(() => loaded.delete(key));
+  return p;
+}
+
+export function humanSentences(forms, opts = {}) {
+  const { level = 'h2', what = 'ce mot' } = opts;
+  const box = h('section', { class: `human${level === 'h2' ? ' card' : ''}` },
+    h(level, {}, `Phrases avec ${what}`),
+    h('div', { class: 'skel' }));
+  (async () => {
+    const { human, written, re } = await loadSentences(forms, opts);
     const title = written.length ? `Phrases avec ${what}` : 'Phrases dites par de vraies personnes';
     if (!human.length && !written.length) {
       box.replaceChildren(h(level, {}, title), h('p', { class: 'note' }, 'Aucune phrase trouvée pour l’instant.'));

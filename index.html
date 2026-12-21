@@ -20,13 +20,13 @@
   <a class="brand" href="./" id="home">Dites<span>-le</span></a>
   <span class="tag">La prononciation anglaise, pour les francophones</span>
   <nav class="modules" aria-label="Modules">
-    <a href="./" id="m-pron" aria-current="page">Prononciation</a>
-    <a href="?m=verbes" id="m-verbs">Verbes irréguliers</a>
-    <a href="?m=expressions" id="m-idioms">Expressions</a>
+    <a href="./" id="m-pron" aria-current="page"><span class="mi" aria-hidden="true">Aa</span><span>Prononciation</span></a>
+    <a href="?m=verbes" id="m-verbs"><span class="mi" aria-hidden="true">→</span><span class="long">Verbes irréguliers</span><span class="short">Verbes</span></a>
+    <a href="?m=expressions" id="m-idioms"><span class="mi" aria-hidden="true">“ ”</span><span>Expressions</span></a>
   </nav>
 </header>
 
-<main>
+<main id="main">
   <section class="band" id="band">
     <h1 class="lead" id="lead">Entendez-le, comprenez-le,<br>dites-le.</h1>
     <form id="search" role="search" autocomplete="off" novalidate>
@@ -71,6 +71,7 @@
   <section id="verbs" class="verbs" hidden></section>
   <section id="idioms" class="verbs idioms" hidden></section>
 </main>
+<button type="button" id="totop" class="totop" aria-label="Revenir en haut de la page" hidden>↑</button>
 
 <footer class="foot">
   <p>Données ouvertes : <a href="https://fr.wiktionary.org" rel="noopener noreferrer">Wiktionnaire</a> et

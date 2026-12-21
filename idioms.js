@@ -8,13 +8,15 @@
 //    French one? (3) complete the idiom in a sentence. Progress stays on this
 //    device.
 import { h } from './dom.js';
+import { watchCards } from './prefetch.js';
 
 const STORE = 'dl.idioms.v1';
 let data = null;
 let byId = null;
 let ctx = null; // { playWord, speak, openWord, canOpen, tvBlock, humanSentences, sayButton }
 let root = null;
-const state = { view: 'learn', theme: null, practiceTheme: '', run: null };
+const state = { view: 'learn', theme: null, practiceTheme: '', run: null, query: '' };
+let stopWatch = () => {};
 
 // ---------------------------------------------------------------- helpers
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -57,6 +59,12 @@ function listenButton(it, label = 'Écouter') {
   b.addEventListener('click', () => ctx.speak(spoken(it), 'en-GB', b));
   return b;
 }
+
+/** Sentence options for an idiom: the same for display and prefetch (same cache). */
+const sentOpts = (it) => ({ level: 'h3', limit: 4, phrase: true, match: it.match, avoid: it.avoid, what: 'cette expression' });
+
+/** Plain text for searching: lower case, no accents. */
+const fold = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, "'");
 
 const wikiUrl = (host, title) => `https://${host}/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
 
@@ -127,21 +135,48 @@ function idiomCard(it) {
   body.append(tail);
 
   let loaded = false;
-  const card = h('details', { class: 'vcard icard', id: `i-${it.id}` },
+  const nav = h('div', { class: 'cardnav' });
+  body.append(nav);
+  // One card open at a time: opening another folds this one.
+  const card = h('details', { class: 'vcard icard', id: `i-${it.id}`, name: 'idiom' },
     h('summary', {},
       h('span', { class: 'ien', lang: 'en' }, it.en),
       h('span', { class: 'vfr' }, it.equiv, badge)),
     body);
   card.addEventListener('toggle', () => {
-    if (card.open && !loaded) {
+    if (!card.open) return;
+    // The card folded above may have pulled this one up: bring its title back.
+    requestAnimationFrame(() => { if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' }); });
+    if (!loaded) {
       loaded = true;
-      body.insertBefore(ctx.humanSentences(it.search, {
-        level: 'h3', limit: 4, phrase: true, match: it.match, avoid: it.avoid, what: 'cette expression',
-      }), tail);
+      body.insertBefore(ctx.humanSentences(it.search, sentOpts(it)), tail);
       tvSlot.replaceWith(ctx.tvBlock(it.search[0]));
     }
   });
+  // Loaded in the background when the card comes near the screen.
+  card.prefetch = () => Promise.all([ctx.loadSentences(it.search, sentOpts(it)), ctx.prefetchTv(it.search[0])]);
+  card.nav = nav;
   return card;
+}
+
+/** "← previous" and "next →" inside each open card, and the next theme at the end. */
+function linkCards(cards, after) {
+  cards.forEach((card, i) => {
+    const btn = (target, label) => {
+      const b = h('button', { type: 'button', class: 'ghost small' }, label);
+      b.addEventListener('click', () => { target.open = true; target.querySelector('summary')?.focus({ preventScroll: true }); });
+      return b;
+    };
+    const prev = cards[i - 1];
+    const next = cards[i + 1];
+    card.nav.replaceChildren(
+      prev ? btn(prev, `← ${prev.querySelector('.ien').textContent}`) : h('span'),
+      next ? btn(next, `${next.querySelector('.ien').textContent} →`) : after?.() || h('span'));
+  });
+}
+
+function matches(it, q) {
+  return [it.en, it.equiv, it.sens, it.lit].some((t) => fold(t).includes(q));
 }
 
 function learnView() {
@@ -149,16 +184,40 @@ function learnView() {
   const n = data.themes.indexOf(t);
   const known = loadProgress().known || {};
   const done = t.ids.filter((id) => known[id]).length;
+  const list = h('div', { class: 'vlist' });
+  const count = h('p', { class: 'found', 'aria-live': 'polite' });
+  const head = h('section', { class: 'ghead card' },
+    h('p', { class: 'gkicker' }, `Thème ${n + 1} sur ${data.themes.length} · ${t.ids.length} expressions${done ? ` · ${done} connue${done > 1 ? 's' : ''}` : ''}`),
+    h('h2', {}, t.title),
+    h('p', {}, t.desc));
+  const gnav = h('div', { class: 'row gnav' },
+    n > 0 ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.theme = data.themes[n - 1].id; render(); scrollTop(); } }, '← Thème précédent') : null,
+    n < data.themes.length - 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.theme = data.themes[n + 1].id; render(); scrollTop(); } }, 'Thème suivant →') : null);
+  const nextTheme = () => (n < data.themes.length - 1
+    ? h('button', { type: 'button', class: 'ghost small', onclick: () => { state.theme = data.themes[n + 1].id; render(); scrollTop(); } }, `Thème suivant : ${data.themes[n + 1].title} →`)
+    : null);
+
+  const fill = () => {
+    const q = fold(state.query.trim());
+    const items = q ? data.idioms.filter((it) => matches(it, q)) : t.ids.map((id) => byId.get(id));
+    const cards = items.map((it) => idiomCard(it));
+    list.replaceChildren(...cards);
+    linkCards(cards, q ? null : nextTheme);
+    head.hidden = gnav.hidden = Boolean(q);
+    count.textContent = q ? (items.length ? `${items.length} expression${items.length > 1 ? 's' : ''} trouvée${items.length > 1 ? 's' : ''}` : 'Aucune expression ne correspond.') : '';
+    stopWatch();
+    stopWatch = () => {};
+    requestAnimationFrame(() => { if (cards[0]?.isConnected) { stopWatch(); stopWatch = watchCards(cards); } });
+    if (cards.length === 1 && q) cards[0].open = true;
+  };
+  const input = h('input', { type: 'search', placeholder: 'Chercher une expression (anglais ou français)…', 'aria-label': 'Chercher une expression', value: state.query, enterkeyhint: 'search', autocomplete: 'off', spellcheck: 'false' });
+  let timer;
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { state.query = input.value; fill(); }, 150); });
+  fill();
   return [
-    themeChips(t.id, (id) => { state.theme = id; render(); }),
-    h('section', { class: 'ghead card' },
-      h('p', { class: 'gkicker' }, `Thème ${n + 1} sur ${data.themes.length} · ${t.ids.length} expressions${done ? ` · ${done} connue${done > 1 ? 's' : ''}` : ''}`),
-      h('h2', {}, t.title),
-      h('p', {}, t.desc)),
-    h('div', { class: 'vlist' }, t.ids.map((id) => idiomCard(byId.get(id)))),
-    h('div', { class: 'row gnav' },
-      n > 0 ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.theme = data.themes[n - 1].id; render(); scrollTop(); } }, '← Thème précédent') : null,
-      n < data.themes.length - 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.theme = data.themes[n + 1].id; render(); scrollTop(); } }, 'Thème suivant →') : null),
+    h('div', { class: 'finder' }, input),
+    h('div', { class: 'stickybar' }, themeChips(t.id, (id) => { state.theme = id; state.query = ''; render(); })),
+    count, head, list, gnav,
   ];
 }
 
@@ -214,7 +273,7 @@ function practiceSetup() {
   const n = Math.min(items.length, 10);
   return [
     h('p', { class: 'note' }, 'Choisissez un thème (ou toutes les expressions), puis un exercice de 10 questions.'),
-    themeChips(state.practiceTheme, (id) => { state.practiceTheme = id; render(); }, true),
+    h('div', { class: 'stickybar' }, themeChips(state.practiceTheme, (id) => { state.practiceTheme = id; render(); }, true)),
     h('div', { class: 'choices' }, Object.entries(MODES).map(([mode, m]) => {
       const b = h('button', { type: 'button', class: 'choice' }, h('strong', {}, m.title), h('span', {}, m.desc));
       b.addEventListener('click', () => startRun(mode, shuffle([...items]).slice(0, n)));
@@ -323,6 +382,7 @@ function render() {
     h('h1', { class: 'vtitle' }, 'Expressions'),
     h('p', { class: 'note' }, `${data.count} expressions idiomatiques courantes, en ${data.themes.length} thèmes. Pour chacune : le sens, l’équivalent français, l’accent, et de vraies personnes qui la disent.${known ? ` Vous en connaissez ${known}.` : ''}`),
     tabs());
+  if (state.view !== 'learn') { stopWatch(); stopWatch = () => {}; }
   root.replaceChildren(intro, ...(state.view === 'learn' ? learnView() : practiceView()));
   paintBars();
 }

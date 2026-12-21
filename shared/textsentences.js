@@ -10,7 +10,7 @@ const plain = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/
 const okForm = (f) => /^[a-z][a-z' -]{0,60}$/.test(f);
 export const cleanForms = (forms) => [...new Set(forms.map(plain).filter(okForm))].slice(0, 4);
 
-const clean = (s, max = 300) => (typeof s === 'string' ? s.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const clean = (s, max = 300) => (typeof s === 'string' ? s.replace(/<\/?[a-z][^>]{0,40}>/gi, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /** Does the sentence contain one of the forms as a whole word? */
 export function containsForm(text, forms) {

@@ -78,7 +78,8 @@ function pickAudio(audios) {
   return null;
 }
 
-const clean = (s, max = 300) => (typeof s === 'string' ? s.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+// Some sentences carry markup ("<b>Ring</b> me back"): drop tags, then any stray < >.
+const clean = (s, max = 300) => (typeof s === 'string' ? s.replace(/<\/?[a-z][^>]{0,40}>/gi, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /** Parse a search response into sentences that have a reusable human recording. */
 export function parseTatoeba(data) {

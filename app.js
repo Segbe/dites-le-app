@@ -9,8 +9,10 @@ import { api } from './api.js';
 import { h, $ } from './dom.js';
 import { mountVerbs } from './verbs.js';
 import { mountIdioms } from './idioms.js';
+import { pronMenu, mountPronPractice } from './pronpractice.js';
 import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
-import { humanSentences, sayButton } from './sentences.js';
+import { humanSentences, sayButton, loadSentences } from './sentences.js';
+import { preloadImages } from './prefetch.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
 const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
 
@@ -245,6 +247,24 @@ function tvReel(clips, phrase, stage) {
   return reel;
 }
 
+/** TV clips for a phrase, fetched once (the static edition caches, the server sets HTTP caching). */
+const tvCache = new Map();
+function tvClips(phrase) {
+  const key = phrase.toLowerCase();
+  if (!tvCache.has(key)) {
+    const p = (api.tvClips ? api.tvClips(phrase) : Promise.resolve(null)).catch(() => null);
+    tvCache.set(key, p);
+    p.then((c) => { if (!c) tvCache.delete(key); });
+  }
+  return tvCache.get(key);
+}
+
+/** Load a phrase's clips and their first pictures before the card is opened. */
+async function prefetchTv(phrase) {
+  const clips = await tvClips(phrase);
+  if (clips?.length) preloadImages(clips.map((c) => (c.thumb ? api.imgSrc(c.thumb) : '')));
+}
+
 /** TV clips where a phrase is said, with the in-page player (idioms module). */
 function tvBlock(phrase) {
   const box = h('div', { class: 'tvblock' });
@@ -252,7 +272,7 @@ function tvBlock(phrase) {
   const search = h('a', { href: `https://archive.org/details/tv?q=${encodeURIComponent(`"${phrase.toLowerCase()}"`)}`, rel: 'noopener noreferrer' }, 'chercher sur Internet Archive');
   box.append(h('p', { class: 'note' }, 'Recherche d’extraits télévisés…'), h('div', { class: 'skel' }));
   (async () => {
-    const clips = await (api.tvClips ? api.tvClips(phrase) : Promise.resolve(null)).catch(() => null);
+    const clips = await tvClips(phrase);
     if (!clips?.length) {
       box.replaceChildren(h('p', { class: 'note' }, clips ? 'Pas d’extrait télévisé trouvé pour cette expression. Vous pouvez ' : 'La recherche d’extraits ne répond pas. Vous pouvez ', search, '.'));
       return;
@@ -393,7 +413,7 @@ function route() {
     document.title = 'Expressions idiomatiques · Dites-le';
     if (!idiomsMounted) {
       idiomsMounted = true;
-      mountIdioms($('idioms'), { playWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, humanSentences, sayButton });
+      mountIdioms($('idioms'), { playWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, prefetchTv, humanSentences, loadSentences, sayButton });
     }
     return;
   }
@@ -409,12 +429,21 @@ function route() {
     return;
   }
   showModule('pron');
+  const ex = params.get('ex');
+  if (ex) {
+    stopAudio();
+    hideSugg();
+    $('band').classList.add('compact');
+    document.title = 'S’entraîner · Dites-le';
+    mountPronPractice($('result'), ex, { playWord, speak, openWord: (w2) => go(w2), back: () => { history.pushState({}, '', location.pathname); route(); window.scrollTo({ top: 0 }); } });
+    return;
+  }
   const w = params.get('w');
   if (w && WORD_RE.test(w)) lookup(w);
   else {
     stopAudio();
     $('band').classList.remove('compact');
-    $('result').replaceChildren();
+    $('result').replaceChildren(pronMenu((k) => { history.pushState({}, '', `?ex=${k}`); route(); window.scrollTo({ top: 0 }); }));
     $('q').value = '';
     document.title = 'Dites-le · prononciation anglaise';
     renderRecent();
@@ -484,6 +513,18 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); }
 });
 window.addEventListener('popstate', route);
+
+// Back to top: appears once the page has been scrolled a long way.
+{
+  const top = $('totop');
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { top.hidden = window.scrollY < 900; ticking = false; });
+  }, { passive: true });
+  top.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+}
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 route();
 
