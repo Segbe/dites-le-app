@@ -100,7 +100,14 @@ export function humanSentences(forms, { level = 'h2', limit = 6, extra = [], phr
   const keep = (s) => !filter || filter.ok(s.en);
   const re = filter?.hl || null;
   (async () => {
-    const human = (await api.sentences(forms, { phrase }).catch(() => [])).filter(keep).slice(0, limit);
+    let human;
+    if (phrase && api.phraseSearch) {
+      // Idioms: fast search, keep real uses, then fetch those recordings.
+      const found = (await api.phraseSearch(forms).catch(() => [])).filter(keep).slice(0, limit);
+      human = (await Promise.all(found.map((x) => api.sentenceById(x.id).catch(() => null)))).filter(Boolean);
+    } else {
+      human = (await api.sentences(forms, { phrase }).catch(() => [])).filter(keep).slice(0, limit);
+    }
     let written = [];
     if (human.length < limit) {
       const more = api.moreSentences ? (await api.moreSentences(forms, { phrase }).catch(() => [])).filter(keep) : [];

@@ -8,7 +8,7 @@ import { parseFreeDict, freeDictUrl } from './shared/freedict.js';
 import { buildEntry, titleCandidates } from './shared/entry.js';
 import { enWiktionaryMultiUrl, enTitles, parseEnWiktionary } from './shared/enwiktionary.js';
 import { parseGdeltClips, parseArchiveTv, parseSepia, gdeltUrl, archiveTvUrl, sepiaUrl, topicsFor, DEFAULT_PEERTUBE } from './shared/videos.js';
-import { parseTatoeba, findExact, tatoebaWordsUrl, tatoebaExactUrl } from './shared/tatoeba.js';
+import { parseTatoeba, findExact, tatoebaWordsUrl, tatoebaExactUrl, tatoebaSentenceUrl, parseTatoebaOne, parseTatoebaIds } from './shared/tatoeba.js';
 import { tatoebaTextUrl, parseTatoebaText, wikipediaUrl, parseWikipedia, mixSentences } from './shared/textsentences.js';
 
 const API_HOSTS = new Set(['fr.wiktionary.org', 'en.wiktionary.org', 'api.dictionaryapi.dev', 'archive.org', 'api.gdeltproject.org', 'sepiasearch.org', 'api.tatoeba.org', 'en.wikipedia.org']);
@@ -171,8 +171,33 @@ export const api = {
     if (!sentenceCache.has(key)) {
       sentenceCache.set(key, Promise.all([
         getJson(tatoebaTextUrl(forms, 10, { phrase }), null, 2_000_000, 8000).then(parseTatoebaText).catch(() => []),
-        getJson(wikipediaUrl(forms), null, 1_500_000, 8000).then((d) => parseWikipedia(d, forms)).catch(() => []),
+        // Wikipedia names things after idioms (a record, a game): words only.
+        phrase ? [] : getJson(wikipediaUrl(forms), null, 1_500_000, 8000).then((d) => parseWikipedia(d, forms)).catch(() => []),
       ]).then(([t, w]) => mixSentences([t, w], forms, phrase ? 30 : 10, { filter: !phrase })));
+    }
+    return sentenceCache.get(key);
+  },
+
+  /** Recorded sentences containing a phrase: ids and text only (fast search). */
+  async phraseSearch(phrases) {
+    const key = `ps:${phrases.join('|').toLowerCase()}`;
+    if (!sentenceCache.has(key)) {
+      sentenceCache.set(key, getJson(tatoebaWordsUrl(phrases, 8, { phrase: true }), null, 2_000_000, 10000).then(parseTatoebaIds).catch(() => {
+        sentenceCache.delete(key);
+        return [];
+      }));
+    }
+    return sentenceCache.get(key);
+  },
+
+  /** One sentence with its recording (or null). */
+  async sentenceById(id) {
+    const key = `id:${Number(id)}`;
+    if (!sentenceCache.has(key)) {
+      sentenceCache.set(key, getJson(tatoebaSentenceUrl(id), null, 500_000, 8000).then(parseTatoebaOne).catch(() => {
+        sentenceCache.delete(key);
+        return null;
+      }));
     }
     return sentenceCache.get(key);
   },

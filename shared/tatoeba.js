@@ -36,7 +36,26 @@ export function tatoebaWordsUrl(forms, limit = 8, { phrase = false } = {}) {
   const p = new URL(url(tatoebaQuery(forms, phrase), phrase ? 30 : limit));
   // Words: only sentences translated into French. Idioms are rarer: keep them all.
   if (!phrase) p.searchParams.set('trans:lang', 'fra');
+  // A phrase search that also asks for the recordings takes Tatoeba a minute or
+  // more: search first, then fetch the few sentences kept (tatoebaSentenceUrl).
+  if (phrase) p.searchParams.delete('include');
   return p.href;
+}
+
+/** One sentence with its recordings and French translations. */
+export const tatoebaSentenceUrl = (id) => `${API}/${Number(id)}?include=audios&showtrans%3Alang=fra`;
+
+/** Result of tatoebaSentenceUrl → the sentence with a reusable recording, or null. */
+export const parseTatoebaOne = (data) => parseTatoeba({ data: data?.data ? [data.data] : [] })[0] || null;
+
+/** Result of a phrase search (no recordings yet): ids, English, French. */
+export function parseTatoebaIds(data) {
+  const out = [];
+  for (const s of Array.isArray(data?.data) ? data.data : []) {
+    if (!Number.isInteger(s?.id) || s.lang !== 'eng' || s.is_unapproved) continue;
+    out.push({ id: s.id, en: clean(s.text) });
+  }
+  return out;
 }
 
 /** Look for this exact sentence (to read an example with a human voice). */
