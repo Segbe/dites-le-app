@@ -104,7 +104,7 @@ export function toPlainText(src) {
   s = s.replace(/'''|''/g, '');
   s = s.replace(/<[^>]+>/g, '');
   s = s.replace(/&[a-z#0-9]+;/gi, (e) => ENTITIES[e] ?? ' ');
-  s = s.replace(/\s+/g, ' ').replace(/\s+([.,;:!?)])/g, '$1').replace(/\(\s*\)/g, '').trim();
+  s = s.replace(/\s+/g, ' ').replace(/\s+([.,)])/g, '$1').replace(/\(\s*\)/g, '').trim();
   // Merge consecutive labels: "(Figuré) (Familier)" → "(Figuré, familier)"
   s = s.replace(/\)\s*\(/g, ', ');
   return s;

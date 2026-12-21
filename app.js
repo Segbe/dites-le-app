@@ -293,7 +293,10 @@ async function loadVideos(word, box) {
   const parts = [h('h2', {}, 'Vidéos')];
 
   const clips = data?.clips || [];
-  if (clips.length) {
+  const tvSearch = h('a', { href: `https://archive.org/details/tv?q=${encodeURIComponent(`"${word.toLowerCase()}"`)}`, rel: 'noopener noreferrer' }, 'Extraits de journaux télévisés sur Internet Archive');
+  if (!clips.length) {
+    parts.push(h('h3', {}, 'Le mot en contexte'), h('p', { class: 'note' }, 'Écoutez-le dans de vrais journaux télévisés : ', tvSearch, '.'));
+  } else {
     parts.push(
       h('h3', {}, 'Le mot en contexte'),
       h('p', { class: 'note' }, 'De vraies personnes le disent à la télévision : extraits de journaux télévisés américains, Internet Archive.'),

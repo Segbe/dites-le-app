@@ -46,6 +46,9 @@ export function parseGdeltClips(data, word, wrapThumb = (u) => u) {
   return out;
 }
 
+/** Search the Internet Archive's TV News Archive directly (fallback link). */
+export const archiveTvSearchUrl = (word) => `https://archive.org/details/tv?q=${encodeURIComponent(`"${word.toLowerCase()}"`)}`;
+
 export function gdeltUrl(word) {
   const q = new URLSearchParams({
     query: `"${word.toLowerCase()}" market:"National"`,
@@ -60,8 +63,8 @@ const SOUND_QUERIES = [
   { sounds: ['θ', 'ð'], label: 'th', q: 'English pronunciation th', re: /\bth\b|θ|ð|"th"/i },
   { sounds: ['r'], label: 'r', q: 'English pronunciation r', re: /\/r\/|\br\b|\br sound/i },
   { sounds: ['h', 'h muet'], label: 'h', q: 'English pronunciation h', re: /\/h\/|\bh\b|silent h/i },
-  { sounds: ['ɪ', 'iː'], label: 'ɪ / iː', q: 'English pronunciation short long vowels', re: /ɪ|iː|vowel/i },
-  { sounds: ['æ', 'ʌ', 'ɜː', 'ʊ'], label: 'voyelles', q: 'English pronunciation vowel sounds', re: /vowel|æ|ʌ|ɜ|ʊ/i },
+  { sounds: ['ɪ', 'iː'], label: 'ɪ / iː', q: 'English pronunciation short long vowels', re: /(?<![aeɔ])ɪ|iː|ship|sheep|short.{0,20}vowel|long.{0,20}vowel/i, not: /diphthong|diphtongue/i },
+  { sounds: ['æ', 'ʌ', 'ɜː', 'ʊ'], label: 'voyelles', q: 'English pronunciation vowel sounds', re: /vowel|æ|ʌ|ɜ|(?<![aeoə])ʊ/i, not: /diphthong|diphtongue/i },
   { sounds: ['ə'], label: 'ə', q: 'English pronunciation schwa', re: /schwa|ə/i },
   { sounds: ['aɪ', 'eɪ', 'ɔɪ', 'aʊ', 'oʊ', 'əʊ'], label: 'diphtongues', q: 'English pronunciation diphthongs', re: /diphthong|diphtongue|aɪ|eɪ|aʊ|əʊ|oʊ|ɔɪ/i },
   { sounds: ['ŋ'], label: 'ŋ', q: 'English pronunciation ng', re: /ŋ|\bng\b|-ing\b/i },
@@ -83,7 +86,7 @@ export function parseSepia(data, topic, hosts, wrapThumb = (u) => u) {
     const m = embed.pathname.match(/^\/videos\/embed\/([A-Za-z0-9-]+)$/);
     if (embed.protocol !== 'https:' || !hosts.has(embed.hostname) || embed.port || !m || !PT_ID.test(m[1])) continue;
     const title = clean(v.name, 120);
-    if (!/pronunc|prononc|phonetic|sound|son\b/i.test(title) || !topic.re.test(title)) continue;
+    if (!/pronunc|prononc|phonetic|sound|son\b/i.test(title) || !topic.re.test(title) || topic.not?.test(title)) continue;
     const seconds = Number(v.duration) || 0;
     if (seconds > 20 * 60) continue;
     let thumb = '';
@@ -98,7 +101,7 @@ export function parseSepia(data, topic, hosts, wrapThumb = (u) => u) {
       title,
       author: clean(v.channel?.displayName || v.account?.displayName, 60),
       seconds,
-      licence: clean(v.licence?.label, 40),
+      licence: /unknown|inconnu/i.test(v.licence?.label || '') ? '' : clean(v.licence?.label, 40),
       embed: `https://${embed.hostname}/videos/embed/${m[1]}?title=0&warningTitle=0&peertubeLink=0&p2p=0`,
       page: `https://${embed.hostname}/w/${m[1]}`,
       thumb,

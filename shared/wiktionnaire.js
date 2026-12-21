@@ -24,6 +24,28 @@ const POS = {
 const LEMMA_RE = /(pluriel|participe|prétérit|passé|personne|comparatif|superlatif|gérondif|forme|variante)[^[]{0,80}\[\[([^\]|#]+)/i;
 
 const MAX_DEFS = 12;
+
+// Recordings from these places are usually learners, not native speakers
+// (e.g. "Haute-Loire (France) — bon niveau"). Learners need native models.
+const NON_NATIVE = /\b(France|Suisse|Belgique|Québec|Allemagne|Autriche|Espagne|Italie|Portugal|Pays-Bas|Brésil|Japon|Chine|Corée|Russie|Pologne|Roumanie|Turquie|Maroc|Algérie|Tunisie|Sénégal)\b/i;
+
+/** Join lines while a {{template}} is still open, so multi-line templates parse as one line. */
+function joinTemplates(text) {
+  const out = [];
+  let buf = '';
+  let depth = 0;
+  for (const line of text.split('\n')) {
+    buf = buf ? `${buf} ${line.trim()}` : line;
+    depth += (line.match(/\{\{/g) || []).length - (line.match(/\}\}/g) || []).length;
+    if (depth <= 0 || buf.length > 4000) {
+      out.push(buf);
+      buf = '';
+      depth = 0;
+    }
+  }
+  if (buf) out.push(buf);
+  return out;
+}
 const MAX_EXAMPLES = 3;
 
 /** Parse the English (== {{langue|en}} ==) section of a Wiktionnaire page. */
@@ -47,7 +69,7 @@ export function parseWiktionnaire(wikitext) {
     if (t && t.length < 60 && !ipa.some((x) => x.text === t)) ipa.push({ text: t, label: label || '' });
   };
 
-  for (const raw of body.split('\n')) {
+  for (const raw of joinTemplates(body)) {
     const line = raw.trimEnd();
     const heading = line.match(/^(={3,6})\s*\{\{S\|([^|}]+)((?:\|[^}]*)?)\}\}.*?\1\s*$/);
     if (heading) {
@@ -81,7 +103,8 @@ export function parseWiktionnaire(wikitext) {
         else pos.push(p);
       }
       if (named.lang && named.lang !== 'en') continue;
-      const region = toPlainText(pos[0] || '');
+      const region = toPlainText(pos[0] || '').replace(/^\((.*)\)$/, '$1');
+      if (NON_NATIVE.test(region) || /bon niveau|niveau|non natif|apprenant/i.test(line)) continue;
       const pron = named.pron || pos[1];
       if (pron) addIpa(pron, region);
       if (named.audio) audio.push({ file: named.audio, region });
