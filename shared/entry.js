@@ -76,6 +76,8 @@ export function buildEntry({ word, wiki, free, enw = null, cmu, wikiFailed = fal
     tips: tipsFor(word, ipa.map((x) => x.text)),
     fr,
     en,
+    // Wiktionary quotations: written sentences for the "phrases" list.
+    examples: (enw?.examples || []).slice(0, 8),
     sources: [
       ...(wiki ? [{ name: 'Wiktionnaire', url: `https://fr.wiktionary.org/wiki/${encodeURIComponent(wiki.title)}`, license: 'CC BY-SA 4.0' }] : []),
       ...(enw || free ? [{ name: 'Wiktionary', url: `https://en.wiktionary.org/wiki/${encodeURIComponent(enw?.title || word.toLowerCase())}`, license: 'CC BY-SA 4.0' }] : []),

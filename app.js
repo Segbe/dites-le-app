@@ -159,7 +159,7 @@ function renderEntry(d) {
 
   const article = h('article', { class: 'entry' },
     head,
-    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, tips, videos), h('div', { class: 'stackc' }, fr, humanSentences([d.word]), en || null)),
+    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, tips, videos), h('div', { class: 'stackc' }, fr, humanSentences([d.word], { extra: d.examples || [] }), en || null)),
     sources,
   );
   $('result').replaceChildren(article);

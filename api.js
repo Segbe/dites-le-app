@@ -9,8 +9,9 @@ import { buildEntry, titleCandidates } from './shared/entry.js';
 import { enWiktionaryMultiUrl, enTitles, parseEnWiktionary } from './shared/enwiktionary.js';
 import { parseGdeltClips, parseSepia, gdeltUrl, sepiaUrl, topicsFor, DEFAULT_PEERTUBE } from './shared/videos.js';
 import { parseTatoeba, findExact, tatoebaWordsUrl, tatoebaExactUrl } from './shared/tatoeba.js';
+import { tatoebaTextUrl, parseTatoebaText, wikipediaUrl, parseWikipedia, mixSentences } from './shared/textsentences.js';
 
-const API_HOSTS = new Set(['fr.wiktionary.org', 'en.wiktionary.org', 'api.dictionaryapi.dev', 'api.gdeltproject.org', 'sepiasearch.org', 'api.tatoeba.org']);
+const API_HOSTS = new Set(['fr.wiktionary.org', 'en.wiktionary.org', 'api.dictionaryapi.dev', 'api.gdeltproject.org', 'sepiasearch.org', 'api.tatoeba.org', 'en.wikipedia.org']);
 const AUDIO_HOSTS = new Set(['upload.wikimedia.org', 'api.dictionaryapi.dev', 'api.tatoeba.org']);
 const PEERTUBE_HOSTS = new Set(DEFAULT_PEERTUBE.map((o) => new URL(o).hostname));
 const IMG_HOST = (h) => h === 'archive.org' || h.endsWith('.archive.org') || PEERTUBE_HOSTS.has(h);
@@ -158,6 +159,18 @@ export const api = {
         sentenceCache.delete(key);
         return [];
       }));
+    }
+    return sentenceCache.get(key);
+  },
+
+  /** Written sentences (Tatoeba without recording, Wikipedia), read by the device's voice. */
+  async moreSentences(forms) {
+    const key = `m:${forms.join('|').toLowerCase()}`;
+    if (!sentenceCache.has(key)) {
+      sentenceCache.set(key, Promise.all([
+        getJson(tatoebaTextUrl(forms), null, 1_500_000, 8000).then(parseTatoebaText).catch(() => []),
+        getJson(wikipediaUrl(forms), null, 1_500_000, 8000).then((d) => parseWikipedia(d, forms)).catch(() => []),
+      ]).then(([t, w]) => mixSentences([t, w], forms, 10)));
     }
     return sentenceCache.get(key);
   },

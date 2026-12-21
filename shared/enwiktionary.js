@@ -179,7 +179,48 @@ export function parseEnWiktionary(data, titles) {
     if (typeof content !== 'string' || !/^==\s*English\s*==\s*$/m.test(content)) continue;
     const pron = parseEnPronunciation(content);
     const meanings = parseEnMeanings(content);
-    if (pron.ipa.length || pron.audio.length || meanings.length) return { title: page.title, ...pron, meanings };
+    if (pron.ipa.length || pron.audio.length || meanings.length) {
+      return { title: page.title, ...pron, meanings, examples: parseEnExamples(content, page.title) };
+    }
   }
   return null;
+}
+
+const QUOTE_TEMPLATES = ['quote-book', 'quote-journal', 'quote-text', 'quote-web', 'quote-av', 'quote-song', 'quote-newsgroup', 'quote-hansard', 'quote-video game', 'quote-us-patent'];
+
+/**
+ * Usage examples and quotations from the English section, for the sentence
+ * list. Only short, plain sentences are kept.
+ */
+export function parseEnExamples(wikitext, title) {
+  const body = englishSection(String(wikitext || ''));
+  const page = `https://en.wiktionary.org/wiki/${encodeURIComponent(String(title || '').replace(/ /g, '_'))}`;
+  const out = [];
+  const add = (raw, credit) => {
+    const en = toPlainText(String(raw).replace(/<br\s*\/?>/gi, ' ')).replace(/^["“]|["”]$/g, '').trim();
+    if (en.length < 15 || en.length > 240 || /[{}|[\]=<>]/.test(en) || out.some((x) => x.en === en)) return;
+    out.push({ en, fr: '', source: 'Wiktionary', license: 'CC BY-SA 4.0', page, credit: credit.slice(0, 80) });
+  };
+  let lastCredit = '';
+  for (const line of body.split('\n')) {
+    if (/^#:/.test(line)) {
+      for (const t of findTemplates(line, ['ux', 'uxi', 'usex'])) {
+        const { pos } = params(t);
+        if (pos[0] === 'en' && pos[1]) add(pos[1], '');
+      }
+    } else if (/^#\*\s*\{\{/.test(line)) {
+      lastCredit = '';
+      for (const t of findTemplates(line, QUOTE_TEMPLATES)) {
+        const { named } = params(t);
+        const credit = [toPlainText(named.author || named.by || ''), (named.year || named.date || '').match(/\d{4}/)?.[0] || ''].filter(Boolean).join(', ');
+        if (named.passage || named.text) add(named.passage || named.text, credit);
+        else lastCredit = credit || ' ';
+      }
+    } else if (/^#\*:\s*\S/.test(line) && lastCredit) {
+      add(line.replace(/^#\*:\s*/, ''), lastCredit.trim());
+      lastCredit = '';
+    }
+    if (out.length >= 12) break;
+  }
+  return out;
 }

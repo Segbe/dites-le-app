@@ -1,9 +1,11 @@
-// Sentences read by real people, from Tatoeba (tatoeba.org).
+// Example sentences: recorded by real people (Tatoeba) or written (Wiktionary,
+// Tatoeba, Wikipedia) and read by the device's voice; always labelled.
 //  • sayButton(text): "écouter" for an example sentence. It plays a human
 //    recording of that exact sentence when Tatoeba has one, otherwise the
 //    device's voice, and says which one it is.
-//  • humanSentences(forms): a list of real recorded sentences containing the
-//    word (or verb forms), with French translations and voice credits.
+//  • humanSentences(forms): sentences containing the word: real recordings
+//    first, then written sentences from other open sources when needed,
+//    with French translations, sources and voice credits.
 import { h } from './dom.js';
 import { api } from './api.js';
 import { playUrl, speak } from './audio.js';
@@ -37,35 +39,74 @@ function highlight(text, forms) {
   return text.split(re).map((part, i) => (i % 2 ? h('b', {}, part) : part));
 }
 
+const plainKey = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+function humanItem(s, forms) {
+  const play = h('button', { type: 'button', class: 'form-btn', 'aria-label': 'Écouter (voix humaine)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
+  play.addEventListener('click', () => playUrl(api.sentenceSources(s), play));
+  const page = https(s.page);
+  return h('li', {}, play,
+    h('span', { class: 'hs-t' },
+      h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms)),
+      s.fr ? h('span', { class: 'fr' }, s.fr) : null,
+      h('span', { class: 'credit' }, h('span', { class: 'tag human-tag' }, 'voix humaine'), ` ${s.audio.author || 'anonyme'} · ${s.audio.license}`,
+        page ? [' · ', h('a', { href: page, rel: 'noopener noreferrer' }, 'Tatoeba')] : ' · Tatoeba')));
+}
+
+function writtenItem(s, forms) {
+  const play = h('button', { type: 'button', class: 'form-btn synth', 'aria-label': 'Écouter (voix de synthèse)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
+  play.addEventListener('click', () => speak(s.en, 'en-GB', play));
+  const page = https(s.page);
+  const src = page ? h('a', { href: page, rel: 'noopener noreferrer' }, s.source) : s.source;
+  return h('li', {}, play,
+    h('span', { class: 'hs-t' },
+      h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms)),
+      s.fr ? h('span', { class: 'fr' }, s.fr) : null,
+      h('span', { class: 'credit' }, h('span', { class: 'tag' }, 'voix de synthèse'), ' ', s.credit ? `${s.credit} · ` : '', src, ` · ${s.license}`)));
+}
+
 /**
+ * Sentences containing the word, from several sources: recordings by real
+ * people first (Tatoeba); when there aren't enough, written sentences
+ * (Wiktionary quotations, Tatoeba, Wikipedia) read by the device's voice.
  * @param {string[]} forms   word or verb forms to look for
- * @param {{level?: string, limit?: number}} [opts]
+ * @param {{level?: string, limit?: number, extra?: object[]}} [opts]
+ *        extra: written sentences already at hand (Wiktionary quotations)
  */
-export function humanSentences(forms, { level = 'h2', limit = 6 } = {}) {
+export function humanSentences(forms, { level = 'h2', limit = 6, extra = [] } = {}) {
   const box = h('section', { class: `human${level === 'h2' ? ' card' : ''}` },
-    h(level, {}, 'Phrases dites par de vraies personnes'),
+    h(level, {}, 'Phrases avec ce mot'),
     h('div', { class: 'skel' }));
-  api.sentences(forms).then((list) => {
-    const items = list.slice(0, limit);
-    if (!items.length) {
-      box.replaceChildren(h(level, {}, 'Phrases dites par de vraies personnes'),
-        h('p', { class: 'note' }, 'Aucune phrase enregistrée trouvée pour l’instant.'));
+  (async () => {
+    const human = (await api.sentences(forms).catch(() => [])).slice(0, limit);
+    let written = [];
+    if (human.length < limit) {
+      const more = api.moreSentences ? await api.moreSentences(forms).catch(() => []) : [];
+      const seen = new Set(human.map((s) => plainKey(s.en)));
+      // Mix: alternate Wiktionary quotations with the other written sources.
+      const a = [...extra];
+      const b = [...more];
+      while ((a.length || b.length) && human.length + written.length < limit) {
+        for (const s of [a.shift(), b.shift()]) {
+          if (!s || human.length + written.length >= limit || seen.has(plainKey(s.en))) continue;
+          seen.add(plainKey(s.en));
+          written.push(s);
+        }
+      }
+    }
+    const title = written.length ? 'Phrases avec ce mot' : 'Phrases dites par de vraies personnes';
+    if (!human.length && !written.length) {
+      box.replaceChildren(h(level, {}, title), h('p', { class: 'note' }, 'Aucune phrase trouvée pour l’instant.'));
       return;
     }
     box.replaceChildren(
-      h(level, {}, 'Phrases dites par de vraies personnes'),
-      h('ul', { class: 'hs' }, items.map((s) => {
-        const play = h('button', { type: 'button', class: 'form-btn', 'aria-label': 'Écouter (voix humaine)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
-        play.addEventListener('click', () => playUrl(api.sentenceSources(s), play));
-        const page = https(s.page);
-        return h('li', {}, play,
-          h('span', { class: 'hs-t' },
-            h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms)),
-            s.fr ? h('span', { class: 'fr' }, s.fr) : null,
-            h('span', { class: 'credit' }, `Voix : ${s.audio.author || 'anonyme'} · ${s.audio.license}`,
-              page ? [' · ', h('a', { href: page, rel: 'noopener noreferrer' }, 'Tatoeba')] : ' · Tatoeba')));
-      })),
-      h('p', { class: 'note' }, 'Enregistrements de la communauté Tatoeba : de vraies voix, avec leurs auteurs et licences.'));
-  }).catch(() => box.remove());
+      h(level, {}, title),
+      h('ul', { class: 'hs' }, human.map((s) => humanItem(s, forms)), written.map((s) => writtenItem(s, forms))),
+      h('p', { class: 'note' }, written.length
+        ? (human.length
+          ? 'D’abord de vraies voix (Tatoeba), puis des phrases écrites (Wiktionary, Tatoeba, Wikipédia) lues par la voix de votre appareil.'
+          : 'Pas encore d’enregistrement humain : phrases écrites (Wiktionary, Tatoeba, Wikipédia) lues par la voix de votre appareil.')
+        : 'Enregistrements de la communauté Tatoeba : de vraies voix, avec leurs auteurs et licences.'));
+  })().catch(() => box.remove());
   return box;
 }

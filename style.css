@@ -213,5 +213,9 @@ details.en ol { margin-top: 6px; }
 .hs .en b { color: var(--accent); }
 .hs .fr { color: var(--muted); font-size: 15px; }
 .credit { font-size: 12.5px; color: var(--muted); }
+.credit .tag { display: inline-block; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line); font-weight: 600; font-size: 11.5px; line-height: 1.6; }
+.credit .human-tag { border-color: var(--accent); color: var(--accent); }
+.hs .form-btn.synth { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.hs .form-btn.synth.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .say.busy { opacity: .55; }
 .say.on { text-decoration: underline; }

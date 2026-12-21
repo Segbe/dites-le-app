@@ -18,6 +18,7 @@ them. The Docker image you build *does* contain them, so keep this file with it.
 |---|---|---|
 | Wiktionnaire (fr.wiktionary.org) | CC BY-SA 4.0 | "Sources" link to the page under each entry |
 | English Wiktionary (read directly, and via the Free Dictionary API) | CC BY-SA 4.0 | "Sources" link to the page under each entry |
+| English Wikipedia (sentences from article introductions) | CC BY-SA 4.0 | Link to the article under each sentence |
 | Tatoeba sentences and translations | CC BY 2.0 FR | Link to each sentence on Tatoeba |
 | Tatoeba audio recordings | Per recording (e.g. CC BY 4.0, CC BY-NC 4.0, CC BY-NC-ND 3.0); recordings without a licence are not used | Speaker name and licence shown under each sentence; played from Tatoeba, never copied or modified |
 | Wikimedia Commons / Lingua Libre recordings | per file, mostly CC BY-SA or CC BY | "Enregistrements" line links each recording to its file page (author + licence) |
