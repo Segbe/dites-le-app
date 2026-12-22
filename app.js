@@ -13,6 +13,7 @@ import { scriptURL } from './trust.js';
 import { sayIt } from './sayit.js';
 import { mountAtelier, isSub, watchDue, SUBS } from './atelier.js';
 import { dailyCard, progressCard, initDaily } from './daily.js';
+import { initSoundMap, openLesson } from './soundmap.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
 import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
 import { humanSentences, sayButton, loadSentences, playSentence, findRecording, within } from './sentences.js';
@@ -20,6 +21,8 @@ import { preloadImages } from './prefetch.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
 const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
 
+// Tips of the dictionary → lessons of the sounds course.
+const LESSON = { 'θ': 'th', 'ð': 'dh', h: 'h', r: 'r', 'ɪ': 'i', 'iː': 'i', 'æ': 'ae', 'ʌ': 'uh', 'ɜː': 'er', 'ə': 'schwa', 'ʊ': 'u', 'eɪ': 'ei', 'oʊ': 'ou', 'əʊ': 'ou', 'ŋ': 'ng', w: 'w', 'tʃ': 'ch', 'dʒ': 'j', finale: 'finals', '-ed': 'endings' };
 const safeHttps = (u) => {
   try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; }
 };
@@ -127,7 +130,7 @@ function renderEntry(d) {
 
   const tips = d.tips.length ? h('section', { class: 'tips card' },
     h('h2', {}, 'Conseils pour bien le dire'),
-    h('ul', {}, d.tips.map((t) => h('li', {}, h('span', { class: 'snd' }, t.sound), h('span', {}, t.text)))),
+    h('ul', {}, d.tips.map((t) => h('li', {}, h('span', { class: 'snd' }, t.sound), h('span', {}, t.text, LESSON[t.sound] ? [' ', h('button', { type: 'button', class: 'link-btn', onclick: () => openLesson(LESSON[t.sound]) }, 'La leçon →')] : null)))),
   ) : null;
 
   const exampleList = (examples) => examples.length ? h('ul', { class: 'ex' }, examples.map((ex) => {
@@ -441,6 +444,13 @@ initDaily((sub) => {
   route();
 });
 
+initSoundMap();
+document.addEventListener('dl:lesson', (e) => {
+  history.pushState({}, '', `?m=atelier&s=sounds&l=${encodeURIComponent(e.detail.id)}`);
+  route();
+  window.scrollTo({ top: 0 });
+});
+
 let atelierShown = null;
 function route() {
   const params = new URLSearchParams(location.search);
@@ -449,10 +459,11 @@ function route() {
     hideSugg();
     showModule('atelier');
     const sub = isSub(params.get('s')) ? params.get('s') : null;
+    const shown = `${sub || 'hub'}${params.get('l') ? `/${params.get('l')}` : ''}`;
     document.title = `${sub ? `${SUBS.find((x) => x.id === sub).title} · ` : ''}Atelier · Dites-le`;
     // Same workshop again (back from the dictionary…): keep where you were.
-    if (atelierShown !== (sub || 'hub') || sub === null) {
-      atelierShown = sub || 'hub';
+    if (atelierShown !== shown || sub === null || sub === 'sounds') {
+      atelierShown = shown;
       mountAtelier($('atelier'), sub, shared(), atelierNav);
     }
     return;

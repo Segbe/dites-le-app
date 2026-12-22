@@ -6,6 +6,7 @@ import { h } from './dom.js';
 import { reviewCounts, today } from './review.js';
 import { sayButton } from './sentences.js';
 import { canRecognise } from './sayit.js';
+import { loadMap, loadSounds, weakest } from './soundmap.js';
 import { backupCard, backupDue, saveCopy, snoozeBackup, protect } from './backup.js';
 
 const STORE = 'dl.daily.v1';
@@ -50,6 +51,14 @@ const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } ca
 let nav = () => {};
 let repaint = () => {};
 let sentences = null;
+/** The weakest sounds take turns, one a day; { sound, list } or null. */
+async function soundOfDay() {
+  const map = loadMap().s;
+  const ids = weakest(map, Object.keys(map)).slice(0, 3);
+  if (!ids.length) return null;
+  const s = (await loadSounds()).byId.get(ids[today() % ids.length]);
+  return s ? { title: s.title, list: s.say } : null;
+}
 async function getSentences() {
   if (!sentences) {
     const get = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
@@ -105,9 +114,10 @@ function open(step) {
 /** The three sentences, inside the card. */
 function sayPanel() {
   const box = h('div', { class: 'dsay' }, h('p', { class: 'note' }, 'Chargement…'));
-  getSentences().then((list) => {
+  Promise.all([soundOfDay().catch(() => null), getSentences()]).then(([sod, all]) => {
+    const list = sod ? sod.list : all;
     const spoken = new Set();
-    box.replaceChildren(...pickDaily(list, today()).map((s) => {
+    box.replaceChildren(sod ? h('p', { class: 'note' }, `Choisies pour vous : ${sod.title.charAt(0).toLowerCase()}${sod.title.slice(1)}.`) : '', ...pickDaily(list, today()).map((s) => {
       const tick = h('span', { class: 'dtick', 'aria-hidden': 'true' });
       const did = h('button', { type: 'button', class: 'link-btn', hidden: canRecognise() }, 'Je l’ai dite ✓');
       const row = h('div', { class: 'dsent' }, tick, h('div', {}, h('p', { lang: 'en' }, s), h('div', { class: 'row' }, sayButton(s), did)));

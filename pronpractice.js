@@ -257,6 +257,7 @@ export function pronMenu(onPick) {
   return h('section', { class: 'pmenu' },
     h('h2', {}, 'Pronunciation practice'),
     h('p', { class: 'note' }, 'Three exercises of 10 questions on the traps French speakers fall into, with real voices.'),
+    h('a', { href: '?m=atelier&s=sounds', class: 'slink' }, h('span', { class: 'ssym', 'aria-hidden': 'true' }, 'θ'), h('span', {}, h('strong', {}, 'Les sons, un par un'), h('span', {}, '20 leçons : voir la bouche, entendre, dire. Et votre carte des sons.')), h('span', { 'aria-hidden': 'true' }, '→')),
     h('div', { class: 'choices' }, Object.entries(KINDS).map(([k, m]) => {
       const b = h('button', { type: 'button', class: 'choice' }, h('strong', {}, m.title), h('span', {}, m.desc),
         best[k] ? h('span', { class: 'note' }, `Best score: ${best[k]} / 10`) : null);

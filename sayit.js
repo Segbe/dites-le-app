@@ -238,7 +238,7 @@ export function sayIt(text, { mini = false } = {}) {
       const prev = best.get(target);
       if (!prev || r.score >= prev.score) best.set(target, { score: r.score, heard });
       showScore(r.score, heard || '…');
-      if (heard) b.dispatchEvent(new CustomEvent('dl:said', { bubbles: true, detail: { score: r.score } }));
+      if (heard) b.dispatchEvent(new CustomEvent('dl:said', { bubbles: true, detail: { score: r.score, target, heard, mini } }));
     } catch (e) {
       b.style.removeProperty('--lv');
       if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') fail('Mic blocked', 'The microphone is blocked: allow it in the browser settings, then tap to try again.');
