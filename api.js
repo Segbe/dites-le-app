@@ -10,11 +10,12 @@ import { enWiktionaryMultiUrl, enTitles, parseEnWiktionary } from './shared/enwi
 import { parseGdeltClips, parseArchiveTv, parseSepia, gdeltUrl, archiveTvUrl, sepiaUrl, topicsFor, DEFAULT_PEERTUBE } from './shared/videos.js';
 import { parseTatoeba, findExact, tatoebaWordsUrl, tatoebaExactUrl, tatoebaSentenceUrl, parseTatoebaOne, parseTatoebaIds } from './shared/tatoeba.js';
 import { tatoebaTextUrl, parseTatoebaText, wikipediaUrl, parseWikipedia, mixSentences } from './shared/textsentences.js';
+import { pageImagesUrl, parsePageImages, fileInfoUrl, parseFileInfo, joinPhotos, validTitle, MAX_TITLES } from './shared/wikiphotos.js';
 
 const API_HOSTS = new Set(['fr.wiktionary.org', 'en.wiktionary.org', 'api.dictionaryapi.dev', 'archive.org', 'api.gdeltproject.org', 'sepiasearch.org', 'api.tatoeba.org', 'en.wikipedia.org']);
 const AUDIO_HOSTS = new Set(['upload.wikimedia.org', 'api.dictionaryapi.dev', 'api.tatoeba.org']);
 const PEERTUBE_HOSTS = new Set(DEFAULT_PEERTUBE.map((o) => new URL(o).hostname));
-const IMG_HOST = (h) => h === 'archive.org' || h.endsWith('.archive.org') || PEERTUBE_HOSTS.has(h);
+const IMG_HOST = (h) => h === 'archive.org' || h.endsWith('.archive.org') || h === 'upload.wikimedia.org' || PEERTUBE_HOSTS.has(h);
 
 // Clickjacking guard (GitHub Pages can't send frame-ancestors / X-Frame-Options).
 if (window.top !== window.self) {
@@ -232,6 +233,16 @@ export const api = {
   audioSources: (a) => (a.urls || []).filter((u) => {
     try { const x = new URL(u); return x.protocol === 'https:' && AUDIO_HOSTS.has(x.hostname); } catch { return false; }
   }),
+
+  /** Photos for "What is this called?": [{ title, thumb, artist, license, filePage }]. */
+  async photos(titles) {
+    const list = [...new Set(titles.filter(validTitle))].slice(0, MAX_TITLES);
+    if (!list.length) return [];
+    const images = parsePageImages(await getJson(pageImagesUrl(list), null, 500_000, 8000), list);
+    if (!images.size) return [];
+    const infos = parseFileInfo(await getJson(fileInfoUrl([...images.values()].map((v) => v.file)), null, 1_000_000, 8000));
+    return joinPhotos(list, images, infos);
+  },
 
   imgSrc(url) {
     try { const x = new URL(url); return x.protocol === 'https:' && IMG_HOST(x.hostname) ? x.href : ''; } catch { return ''; }

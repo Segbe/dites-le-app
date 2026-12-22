@@ -582,6 +582,23 @@ details.en ol { margin-top: 6px; }
   background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--w, var(--accent)) 16%, var(--card)), var(--card) 70%); }
 .pframe .pimg { width: 74%; height: 74%; filter: drop-shadow(0 8px 12px #00000026); animation: pin .35s cubic-bezier(.2, .9, .3, 1.3); }
 .pframe.small { width: 140px; }
+/* Silhouettes: a white tile so they read in dark mode too. Photos fill the frame. */
+.pframe.g { background: #fff; }
+.pframe.w { overflow: hidden; background: light-dark(#e8eef0, #0e1f28); }
+.pframe.w .pimg { width: 100%; height: 100%; object-fit: cover; filter: none; border-radius: 0; }
+.pframe.w .pimg:not([src]) { visibility: hidden; }
+.pcredit { margin: 4px 0 0; font-size: .72rem; color: var(--muted); text-align: center; overflow-wrap: anywhere; max-width: 36ch; margin-inline: auto; }
+.pcredit a { color: inherit; }
+.pmini.w, .lvpic.w { object-fit: cover; border-radius: 10px; }
+.pmini.g, .thpic.g { background: #fff; border-radius: 10px; }
+.pmenu-segs { gap: 10px; flex-wrap: wrap; }
+.thgrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
+.thcard { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.thcard:hover { border-color: var(--accent); }
+.thpic { width: 40px; height: 40px; flex: none; }
+.thtext { display: grid; gap: 2px; }
+.thtext span { font-size: .8rem; color: var(--muted); }
+.credits { margin-top: 18px; font-size: .78rem; }
 @keyframes pin { from { transform: scale(.6); opacity: 0; } }
 .ptimer { width: 100%; max-width: 420px; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .ptime { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #e11d48, #f59e0b 35%, #16a34a 70%); background-size: 420px 100%; transition-property: width; transition-timing-function: linear; }
@@ -607,3 +624,9 @@ details.en ol { margin-top: 6px; }
 .pgametop .phud { flex: 1; justify-content: flex-end; }
 .pcard { gap: 10px; padding-top: 14px; }
 @media (max-height: 760px) { .pframe { width: min(48vw, 170px); } .popt { min-height: 50px; } }
+
+/* check/photos.html (review page, not linked from the app) */
+.revgrid { display: grid; gap: 6px; grid-template-columns: repeat(8, 1fr); }
+.rev { margin: 0; font-size: 11px; line-height: 1.15; }
+.rev img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 6px; }
+.rev.none { outline: 2px solid red; min-height: 60px; }

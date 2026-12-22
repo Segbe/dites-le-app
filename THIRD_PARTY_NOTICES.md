@@ -15,6 +15,8 @@ them. The Docker image you build *does* contain them, so keep this file with it.
 | Transformers.js (@huggingface/transformers 4.3.2), `public/vendor/transformers.min.js` | **included in the repository** for "Say it". One change: the string `"Mistral3ForConditionalGeneration"` is written `"Mistral3"+"ForConditionalGeneration"` (same value), because GitHub's secret scanner mistakes it for a Mistral API key | Apache-2.0, © Hugging Face; licence text in `public/vendor/LICENSE-transformers.txt` |
 | ONNX Runtime Web 1.31.0-dev.20260914-8d85527a0, `public/vendor/ort-wasm-simd-threaded.asyncify.*` | **included in the repository**, unmodified | MIT, © Microsoft Corporation; licence text in `public/vendor/LICENSE-onnxruntime.txt` |
 | Moonshine Base speech model (`onnx-community/moonshine-base-ONNX`, from UsefulSensors/moonshine-base) | downloaded by the user's browser from Hugging Face on first use of "Say it"; not stored in the repository | MIT, © Useful Sensors |
+| Microsoft Fluent Emoji ("Color" style), `public/pics/` (from `data/pictures/svg/`) | **included in the repository** for "What is this called?"; optimised with SVGO, otherwise unmodified | MIT, © Microsoft Corporation, https://github.com/microsoft/fluentui-emoji |
+| Game-icons.net silhouettes, `public/pics/` | **included in the repository**; the black background square is removed and the white fill replaced with a colour gradient (modified) | CC BY 3.0, by the author named under each icon in the app (Delapouite, Lorc, Skoll and others; per-icon author in `data/pictures/gi-authors.json`), https://game-icons.net |
 | Test recordings in `site/check/` | synthesised with flite (via ffmpeg) for the diagnostic page | flite: BSD-style licence, © Carnegie Mellon University |
 
 ## Word banks written for this project
@@ -32,6 +34,7 @@ The idioms, faux amis, phrasal verbs, connected-speech sentences, intonation exe
 | Tatoeba audio recordings | Per recording (e.g. CC BY 4.0, CC BY-NC 4.0, CC BY-NC-ND 3.0); recordings without a licence are not used | Speaker name and licence shown under each sentence; played from Tatoeba, never copied or modified |
 | Wikimedia Commons / Lingua Libre recordings | per file, mostly CC BY-SA or CC BY | "Enregistrements" line links each recording to its file page (author + licence) |
 | Internet Archive TV News Archive clips (found via GDELT) | Internet Archive Terms of Use; short clips for research and education | Station, show and date under each clip, plus a link to the broadcast at the Archive |
+| Photos for "What is this called?" (the main free picture of an English Wikipedia article, from Wikimedia Commons) | Per file, free licences only (e.g. CC BY-SA, CC BY, public domain) | Author, licence and a link to the file page under each photo; shown as 480 px thumbnails, never copied into the repository |
 | PeerTube lessons | Each video's licence (shown under it) | Channel name, licence and a link to the video page |
 | YouTube videos (optional, off by default) | YouTube Terms of Service | Played in YouTube's own embed by default |
 
