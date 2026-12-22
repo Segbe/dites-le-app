@@ -39,11 +39,11 @@ export async function mountRoleplay(root, ctx) {
     const seg = (v, t) => { const b = btn('seg', t, () => { mode = v; menu(); }); b.setAttribute('aria-pressed', String(mode === v)); return b; };
     show(h('p', {}, 'Une vraie petite conversation : on vous parle, vous répondez avec vos mots. Pas de phrase à répéter, juste un but à atteindre.'),
       canRecognise() ? h('div', { class: 'segs', role: 'group', 'aria-label': 'How to answer' }, seg('say', 'Say it'), seg('pick', 'Tap the answer')) : null,
-      h('div', { class: 'rpgrid' }, data.scenes.map((s) => {
+      [...new Set(data.scenes.map((s) => s.group))].flatMap((g) => [h('h3', {}, g), h('div', { class: 'rpgrid' }, data.scenes.filter((s) => s.group === g).map((s) => {
         const b = btn('rpcard', null, () => { play(s); top(); });
         b.append(h('span', { class: 'rpicon', 'aria-hidden': 'true' }, s.icon), h('span', {}, h('strong', {}, s.title), h('span', { class: `glv l${s.level}` }, `${LEVELS[s.level]} · ${s.turns.length} répliques`)), stars(best[s.id] || 0));
         return b;
-      })),
+      }))]),
       h('p', { class: 'note' }, 'La réponse est jugée sur les mots importants : plusieurs façons de dire sont acceptées. Votre voix ne quitte pas l’appareil.'));
   }
 

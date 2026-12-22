@@ -22,7 +22,11 @@ export function judge(turn, heard) {
   const slip = SLIPS.find(([re]) => re.test(said));
   if (slip) return { r: 'poor', why: slip[1], model: model.x, score: model.s };
   const poor = best(turn.no, (x) => x.s);
-  if (poor.s >= 85 && poor.s > model.s) return { r: 'poor', why: poor.x.why, model: model.x, score: model.s };
+  // Blame it only if its own words (absent from the good answers) were said:
+  // "I have a meeting" is one word away from "I have a rendezvous", and fine.
+  const fine = new Set(turn.ok.flatMap(norm).concat(turn.need.flat().flatMap(norm)));
+  const faulty = norm(poor.x.s).filter((w) => !fine.has(w));
+  if (poor.s >= 85 && poor.s > model.s && faulty.every((w) => words.has(w))) return { r: 'poor', why: poor.x.why, model: model.x, score: model.s };
   const met = turn.need.filter((g) => g.includes('*') || g.some((w) => norm(w).every((t) => words.has(t))));
   const r = model.s >= 70 || met.length === turn.need.length ? 'good' : met.length ? 'almost' : 'off';
   return { r, model: model.x, score: model.s };
