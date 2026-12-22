@@ -11,7 +11,8 @@
 //   ?m=atelier&s=intonation    Intonation (tags, stress, tones)
 //   ?m=atelier&s=shadowing     Shadowing (listen, record, compare)
 //   ?m=atelier&s=revisions     Révisions (spaced repetition of every module)
-import { h } from './dom.js';
+import { h, parkFrames, unparkFrames } from './dom.js';
+import { stopListening } from './sayit.js';
 import { fauxamisBank } from './fauxamis.js';
 import { phrasalBank } from './phrasal.js';
 import { idiomsBank } from './idioms.js';
@@ -42,22 +43,24 @@ export const SUBS = [
 const byId = new Map(SUBS.map((s) => [s.id, s]));
 export const isSub = (s) => byId.has(s);
 
-let cleanup = () => {};
-
 function knownOf(store) {
   try { return Object.keys(JSON.parse(localStorage.getItem(store) || '{}').known || {}).length; } catch { return 0; }
 }
 
-/** Header of a workshop: back to the hub, title, quick links to the others. */
-function header(sub, go) {
+/** Quick links: the hub, and every workshop (the current one starts again). */
+function subnav(sub, go) {
   const due = reviewCounts().due;
-  return h('div', { class: 'ahead' },
-    h('nav', { class: 'asubnav', 'aria-label': 'Ateliers' },
+  return h('nav', { class: 'asubnav', 'aria-label': 'Ateliers' },
       h('a', { href: '?m=atelier', class: 'ahome', onclick: (e) => { e.preventDefault(); go(null); } }, '← Atelier'),
       SUBS.map((s) => h('a', {
         href: `?m=atelier&s=${s.id}`, class: `apill a-${s.id}`, 'aria-current': s.id === sub.id ? 'page' : null,
-        onclick: (e) => { e.preventDefault(); go(s.id); },
-      }, s.title, s.id === 'revisions' && due ? h('span', { class: 'abadge' }, String(due)) : null))),
+        onclick: (e) => { e.preventDefault(); go(s.id, { fresh: s.id === sub.id }); },
+      }, s.title, s.id === 'revisions' && due ? h('span', { class: 'abadge' }, String(due)) : null)));
+}
+/** Header of a workshop: quick links and title. */
+function header(sub, go) {
+  return h('div', { class: 'ahead' },
+    subnav(sub, go),
     h('h1', { class: `vtitle atitle a-${sub.id}` }, h('span', { class: 'aglyph', 'aria-hidden': 'true' }, sub.glyph), sub.title));
 }
 
@@ -91,23 +94,60 @@ function hub(root, go) {
     h('p', { class: 'note acredits' }, 'Faux amis et phrasal verbs vérifiés dans le Wiktionary ; phrases et voix de Tatoeba ; extraits télévisés de l’Internet Archive. Vos progrès restent sur cet appareil.'));
 }
 
+// Every open workshop keeps its own box: switching to another one, or to
+// another module, only parks it. id → { el, url, ctl }
+const panes = new Map();
+let front = null;
+// These start pages show numbers that change elsewhere: drawn again each time.
+const STALE = { revisions: (el) => !el.querySelector('.flash'), sounds: (el) => !!el.querySelector('.slegend') };
+
+/** The address where a workshop was left (null: not open). */
+export const paneUrl = (id) => panes.get(id)?.url || null;
+/** The front workshop moved (a lesson opened…): remember its address. */
+export function noteUrl(url) { if (front) front.url = url; }
+/** Out of sight: sounds off, clocks stopped. */
+export function parkAtelier() {
+  if (!front) return;
+  stopListening();
+  front.ctl?.pause?.();
+  parkFrames(front.el);
+}
+
 /**
- * Show the hub (sub = null) or one workshop. base: the app's shared helpers
- * (speak, playWord, openWord, sayButton…); nav(sub) changes the address.
+ * Show the hub (sub = null) or one workshop, as it was left when its address
+ * is the same; fresh: start it again; open: asked for by name, so a finished
+ * round doesn't count. base: the app's shared helpers (speak, playWord,
+ * openWord, sayButton…); nav(sub, options) changes the address.
+ * Returns true when the workshop was already there.
  */
-export async function mountAtelier(root, sub, base, nav) {
-  cleanup();
-  cleanup = () => {};
-  for (const s of SUBS) s.bank?.unmount();
-  const go = (id) => { nav(id); };
+export function mountAtelier(root, sub, base, nav, { fresh = false, open = false } = {}) {
   const s = byId.get(sub);
-  if (!s) { hub(root, go); return; }
-  const ctx = { ...base, header: () => header(s, go), done: () => {} };
-  if (s.bank) await s.bank.mount(root, ctx);
-  else {
-    const stop = await s.mount(root, ctx);
-    if (typeof stop === 'function') cleanup = stop;
+  const id = s ? s.id : 'hub';
+  const old = panes.get(id);
+  if (front && front !== old) { parkAtelier(); front.el.hidden = true; }
+  const keep = s && old && !fresh && old.url === location.search && !STALE[id]?.(old.el) && !(open && old.el.querySelector('.gresult, .presult') && !old.el.querySelector('.gresult .primary.big'));
+  if (keep) {
+    front = old;
+    old.el.hidden = false;
+    unparkFrames(old.el);
+    // The "cards due" badge may have changed meanwhile.
+    old.el.querySelector('.asubnav')?.replaceWith(subnav(s, nav));
+    return true;
   }
+  if (old) { old.ctl?.stop?.(); s?.bank?.unmount(); old.el.remove(); }
+  const pane = { el: h('div', { class: 'verbs atelier' }), url: location.search, ctl: null };
+  panes.set(id, pane);
+  front = pane;
+  root.append(pane.el);
+  if (!s) { hub(pane.el, nav); return false; }
+  const ctx = { ...base, header: () => header(s, nav), done: () => {} };
+  Promise.resolve(s.bank ? s.bank.mount(pane.el, ctx) : s.mount(pane.el, ctx)).then((ctl) => {
+    pane.ctl = typeof ctl === 'function' ? { stop: ctl, pause: ctl } : ctl;
+    if (panes.get(id) !== pane) { pane.ctl?.stop?.(); return; }
+    // Left before it was ready: start again next time.
+    if (pane.el.closest('[hidden]')) { pane.ctl?.stop?.(); panes.delete(id); pane.el.remove(); if (front === pane) front = null; }
+  });
+  return false;
 }
 
 // The idioms are reviewed from the Atelier too (their deck is registered by

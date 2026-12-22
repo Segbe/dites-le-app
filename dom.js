@@ -5,6 +5,19 @@ export const $ = (id) => document.getElementById(id);
 /** Tell the daily path that a piece of work is finished (daily.js). */
 export const stepDone = (step, n = 1, result = {}) => document.dispatchEvent(new CustomEvent('dl:step', { detail: { step, n, ...result } }));
 
+/** A workshop notes where it is in the address (not while it's parked, out of sight). */
+export function placeUrl(root, url) {
+  if (!root.isConnected || root.closest('[hidden]')) return;
+  if (location.search !== url) history.replaceState({}, '', url);
+  document.dispatchEvent(new CustomEvent('dl:url'));
+}
+
+/** Embedded videos play on when hidden: take them out, put them back later. */
+export function parkFrames(el) {
+  for (const f of el.querySelectorAll('iframe')) { const hole = h('div', { class: 'fhole' }); hole.frame = f; f.replaceWith(hole); }
+}
+export function unparkFrames(el) { for (const hole of el.querySelectorAll('.fhole')) if (hole.frame) hole.replaceWith(hole.frame); }
+
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {

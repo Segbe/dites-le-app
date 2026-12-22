@@ -4,7 +4,7 @@
 // round of small games: choose, find the mistake, put in order, sort, rewrite.
 // Across lessons: a 60-second sprint, a mistake hunt and a check-up that says
 // what to study. Missed answers go to the reviews.
-import { h, stepDone } from './dom.js';
+import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { stopAudio } from './audio.js';
@@ -187,7 +187,8 @@ function explain(e, ctx) {
 export async function mountGrammar(root, ctx) {
   let timer = 0;
   let part = null;
-  const quiet = () => { clearInterval(timer); stopAudio(); };
+  let pauseSprint = null; // while the 60 seconds are running
+  const quiet = () => { clearInterval(timer); pauseSprint = null; stopAudio(); };
   const show = (...kids) => { quiet(); root.replaceChildren(h('div', { class: 'vhead' }, ctx.header()), ...kids.flat().filter(Boolean)); };
   const top = () => window.scrollTo({ top: 0 });
 
@@ -199,7 +200,7 @@ export async function mountGrammar(root, ctx) {
 
   // ---------------------------------------------------- map of the course
   function map() {
-    if (new URLSearchParams(location.search).has('l')) history.replaceState({}, '', '?m=atelier&s=grammar');
+    placeUrl(root, '?m=atelier&s=grammar');
     const p = progress();
     const done = data.units.filter((u) => p.stars[u.id]).length;
     const next = data.units.find((u) => !p.stars[u.id]);
@@ -247,6 +248,7 @@ export async function mountGrammar(root, ctx) {
   // -------------------------------------------------------------- lesson
   function lesson(u) {
     part = u.part;
+    placeUrl(root, `?m=atelier&s=grammar&l=${u.id}`);
     const i = data.units.indexOf(u);
     const sibling = (v, text) => (v ? button('link-btn', text(v.title), () => { lesson(v); top(); }) : h('span', {}));
     const play = () => { round({ title: u.title, unit: u, list: u.ex }); top(); };
@@ -363,7 +365,8 @@ export async function mountGrammar(root, ctx) {
     let ok = 0;
     let over = false;
     const missed = [];
-    const end = Date.now() + SPRINT * 1000;
+    let end = Date.now() + SPRINT * 1000;
+    let paused = false;
     const clock = h('strong', { class: 'gclock', role: 'timer' }, String(SPRINT));
     const score = h('span', {}, '0 right');
     const fill = h('span', { class: 'pfill' });
@@ -381,7 +384,7 @@ export async function mountGrammar(root, ctx) {
       top();
     };
     const step = () => {
-      if (over) return;
+      if (over || paused) return;
       const e = list[i++ % list.length];
       box.replaceChildren(exercise(e, (good) => {
         if (over) return;
@@ -390,18 +393,27 @@ export async function mountGrammar(root, ctx) {
         setTimeout(step, good ? 450 : 1300);
       }));
     };
-    step();
-    timer = setInterval(() => {
+    const tick = () => {
       const left = Math.max(0, end - Date.now());
       clock.textContent = String(Math.ceil(left / 1000));
       fill.style.width = `${(left / SPRINT) / 10}%`;
       if (!left) { clearInterval(timer); finish(); }
-    }, 200);
+    };
+    const run = () => { paused = false; step(); clearInterval(timer); timer = setInterval(tick, 200); };
+    // Another module is open: the clock stops until the learner says go.
+    pauseSprint = () => {
+      if (over || paused) return;
+      paused = true;
+      clearInterval(timer);
+      const left = Math.max(1000, end - Date.now());
+      box.replaceChildren(h('h2', {}, 'Paused'), h('p', {}, `${Math.ceil(left / 1000)} seconds left.`), h('div', { class: 'row' }, button('primary big', 'Resume →', () => { end = Date.now() + left; run(); })));
+    };
+    run();
   }
 
   const want = units.get(new URLSearchParams(location.search).get('l'));
   if (want) lesson(want); else map();
-  return () => { quiet(); };
+  return { stop: quiet, pause: () => { stopAudio(); pauseSprint?.(); } };
 }
 
 registerDeck({

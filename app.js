@@ -6,13 +6,13 @@
 // /api/ routes; the GitHub Pages edition swaps in site/api.js, which calls the
 // open dictionaries directly from the browser.
 import { api } from './api.js';
-import { h, $ } from './dom.js';
+import { h, $, parkFrames, unparkFrames } from './dom.js';
 import { mountVerbs } from './verbs.js';
 import { mountIdioms } from './idioms.js';
 import { scriptURL } from './trust.js';
-import { sayIt } from './sayit.js';
-import { mountAtelier, isSub, watchDue, SUBS } from './atelier.js';
-import { dailyCard, progressCard, initDaily } from './daily.js';
+import { sayIt, stopListening } from './sayit.js';
+import { mountAtelier, paneUrl, noteUrl, parkAtelier, isSub, watchDue, SUBS } from './atelier.js';
+import { dailyCard, progressCard, initDaily, refreshDaily } from './daily.js';
 import { initSoundMap, openLesson } from './soundmap.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
 import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
@@ -383,10 +383,7 @@ function go(raw) {
     renderMessage('Tapez un mot anglais (lettres, apostrophe ou tiret, 48 caractères maximum).');
     return;
   }
-  hideSugg();
-  const url = `?w=${encodeURIComponent(word)}`;
-  if (location.search !== url) history.pushState({ w: word }, '', url);
-  lookup(word);
+  navigate(`?w=${encodeURIComponent(word)}`, { fresh: true });
 }
 
 // ---------------------------------------------------------------- modules
@@ -431,82 +428,92 @@ let verbsMounted = false;
 let idiomsMounted = false;
 const shared = () => ({ playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, prefetchTv, humanSentences, loadSentences, sayButton, playSentence, findRecording });
 
-function atelierNav(sub) {
-  const url = `?m=atelier${sub ? `&s=${sub}` : ''}`;
-  if (location.search !== url) history.pushState({}, '', url);
-  route();
-  window.scrollTo({ top: 0 });
+/** Go to an address of the app ('' = home); options: see route(). */
+function navigate(search, options) {
+  if (location.search !== search) history.pushState({}, '', search || location.pathname);
+  route(options);
 }
+/** The Atelier's hub (null) or a workshop, where it was left unless fresh. */
+function atelierNav(sub, { fresh = false } = {}) {
+  navigate((!fresh && sub && paneUrl(sub)) || `?m=atelier${sub ? `&s=${sub}` : ''}`, { fresh });
+}
+const goHome = () => navigate('', { fresh: true });
 
-initDaily((sub) => {
-  if (sub) { atelierNav(sub); return; }
-  history.pushState({}, '', location.pathname);
-  route();
-});
+initDaily((sub) => { if (sub) atelierNav(sub); else navigate(''); });
 
 initSoundMap();
 document.addEventListener('dl:lesson', (e) => {
-  history.pushState({}, '', `?m=atelier&s=${isSub(e.detail.sub) ? e.detail.sub : 'sounds'}&l=${encodeURIComponent(e.detail.id)}`);
-  atelierShown = null;
-  route();
-  window.scrollTo({ top: 0 });
+  navigate(`?m=atelier&s=${isSub(e.detail.sub) ? e.detail.sub : 'sounds'}&l=${encodeURIComponent(e.detail.id)}`, { open: true });
 });
 
-let atelierShown = null;
-function route() {
+// What is on screen, and where each module was left: its address, its title.
+// Switching modules parks a screen; coming back shows it as it was.
+let view = null; // { mod, key }
+const last = {};
+const scrolls = new Map();
+document.addEventListener('dl:url', () => { if (view?.mod === 'atelier') { last.atelier = { ...last.atelier, url: location.search }; noteUrl(location.search); } });
+
+const boxOf = (mod) => $(mod === 'pron' ? 'result' : mod);
+
+/**
+ * Show the screen of the current address. fresh: start it again even if it is
+ * still there; open: a lesson asked for by name; back: the browser's back or
+ * forward button.
+ */
+function route({ fresh = false, open = false, back = false } = {}) {
   const params = new URLSearchParams(location.search);
-  if (params.get('m') === 'atelier') {
-    stopAudio();
-    hideSugg();
-    showModule('atelier');
-    const sub = isSub(params.get('s')) ? params.get('s') : null;
-    const shown = `${sub || 'hub'}${params.get('l') ? `/${params.get('l')}` : ''}`;
+  const m = { atelier: 'atelier', expressions: 'idioms', verbes: 'verbs' }[params.get('m')] || 'pron';
+  const sub = m === 'atelier' && isSub(params.get('s')) ? params.get('s') : null;
+  const key = m === 'pron' ? `pron${location.search}` : m === 'atelier' ? `atelier/${sub || 'hub'}` : m;
+  if (view) {
+    scrolls.set(view.key, window.scrollY);
+    last[view.mod] = { ...last[view.mod], title: document.title };
+    if (view.mod !== m) {
+      stopListening();
+      if (view.mod === 'atelier') parkAtelier(); else parkFrames(boxOf(view.mod));
+    }
+  }
+  const same = view?.mod === m;
+  const was = last[m];
+  last[m] = { url: location.search };
+  view = { mod: m, key };
+  stopAudio();
+  hideSugg();
+  showModule(m);
+  if (!same && m !== 'atelier') unparkFrames(boxOf(m));
+  let kept = false;
+  if (m === 'atelier') {
     document.title = `${sub ? `${SUBS.find((x) => x.id === sub).title} · ` : ''}Atelier · Dites-le`;
-    // Same workshop again (back from the dictionary…): keep where you were.
-    if (atelierShown !== shown || sub === null || ['sounds', 'terms', 'roleplay'].includes(sub)) {
-      atelierShown = shown;
-      mountAtelier($('atelier'), sub, shared(), atelierNav);
-    }
-    return;
-  }
-  if (params.get('m') === 'expressions') {
-    stopAudio();
-    hideSugg();
-    showModule('idioms');
+    kept = mountAtelier($('atelier'), sub, shared(), atelierNav, { fresh, open });
+  } else if (m === 'idioms') {
     document.title = 'Expressions idiomatiques · Dites-le';
-    if (!idiomsMounted) {
-      idiomsMounted = true;
-      mountIdioms($('idioms'), shared());
-    }
-    return;
-  }
-  if (params.get('m') === 'verbes') {
-    stopAudio();
-    hideSugg();
-    showModule('verbs');
+    kept = idiomsMounted;
+    if (!idiomsMounted) { idiomsMounted = true; mountIdioms($('idioms'), shared()); }
+  } else if (m === 'verbs') {
     document.title = 'Verbes irréguliers · Dites-le';
-    if (!verbsMounted) {
-      verbsMounted = true;
-      mountVerbs($('verbs'), { playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w) });
-    }
-    return;
-  }
-  showModule('pron');
+    kept = verbsMounted;
+    if (!verbsMounted) { verbsMounted = true; mountVerbs($('verbs'), { playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w) }); }
+  } else if (!fresh && was?.url === location.search) {
+    kept = true;
+    document.title = was.title || document.title;
+    refreshDaily();
+  } else pronScreen(params);
+  window.scrollTo({ top: (kept && !fresh) || back ? scrolls.get(key) || 0 : 0 });
+}
+
+/** The first module: an exercise, a word, or the home page. */
+function pronScreen(params) {
+  lookupCtl?.abort();
   const ex = params.get('ex');
+  const w = params.get('w');
   if (ex) {
-    stopAudio();
-    hideSugg();
     $('band').classList.add('compact');
     document.title = 'S’entraîner · Dites-le';
-    mountPronPractice($('result'), ex, { playWord, speak, openWord: (w2) => go(w2), back: () => { history.pushState({}, '', location.pathname); route(); window.scrollTo({ top: 0 }); } });
-    return;
-  }
-  const w = params.get('w');
-  if (w && WORD_RE.test(w)) lookup(w);
+    mountPronPractice($('result'), ex, { playWord, speak, openWord: (w2) => go(w2), back: goHome });
+  } else if (w && WORD_RE.test(w)) lookup(w);
   else {
-    stopAudio();
     $('band').classList.remove('compact');
-    $('result').replaceChildren(dailyCard(), pronMenu((k) => { history.pushState({}, '', `?ex=${k}`); route(); window.scrollTo({ top: 0 }); }), progressCard());
+    $('result').replaceChildren(dailyCard(), pronMenu((k) => navigate(`?ex=${k}`, { fresh: true })), progressCard());
     $('q').value = '';
     document.title = 'Dites-le · prononciation anglaise';
     renderRecent();
@@ -564,12 +571,18 @@ $('q').addEventListener('keydown', (e) => {
 $('q').addEventListener('blur', () => setTimeout(hideSugg, 100));
 
 $('search').addEventListener('submit', (e) => { e.preventDefault(); go($('q').value); });
-$('home').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
-$('m-pron').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
-$('m-verbs').addEventListener('click', (e) => { e.preventDefault(); if (new URLSearchParams(location.search).get('m') !== 'verbes') history.pushState({}, '', '?m=verbes'); route(); window.scrollTo({ top: 0 }); });
-$('m-atelier').addEventListener('click', (e) => { e.preventDefault(); atelierShown = null; atelierNav(null); });
+$('home').addEventListener('click', (e) => { e.preventDefault(); goHome(); });
+// A tab brings its module back as it was left. The tab of the module on
+// screen goes to its first page.
+const TABS = { 'm-pron': ['pron', ''], 'm-verbs': ['verbs', '?m=verbes'], 'm-idioms': ['idioms', '?m=expressions'], 'm-atelier': ['atelier', '?m=atelier'] };
+for (const [id, [mod, first]] of Object.entries(TABS)) {
+  $(id).addEventListener('click', (e) => {
+    e.preventDefault();
+    if (view?.mod === mod) navigate(first, { fresh: true });
+    else navigate(last[mod]?.url ?? first);
+  });
+}
 watchDue($('due'));
-$('m-idioms').addEventListener('click', (e) => { e.preventDefault(); if (new URLSearchParams(location.search).get('m') !== 'expressions') history.pushState({}, '', '?m=expressions'); route(); window.scrollTo({ top: 0 }); });
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('button[data-w]');
   if (b) go(b.dataset.w);
@@ -577,7 +590,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); }
 });
-window.addEventListener('popstate', route);
+history.scrollRestoration = 'manual';
+window.addEventListener('popstate', () => route({ back: true }));
 
 // Back to top: appears once the page has been scrolled a long way.
 {

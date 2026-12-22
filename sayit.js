@@ -272,6 +272,9 @@ export async function prepareRecognition(onProgress) {
   try { await warmUp(); } finally { if (onProgress) progressListeners.delete(onProgress); }
 }
 
+/** Another screen is shown: stop the microphone of a "Say it" button. */
+export const stopListening = () => active?.cancel();
+
 /**
  * Listen once: records until the speaker stops or maxMs, then transcribes.
  * Returns { done: Promise<string|null>, stop() } (null: nothing was said).

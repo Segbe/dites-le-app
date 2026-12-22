@@ -1,7 +1,7 @@
 // Atelier · Role-plays: the app plays one side of a short conversation, the
 // learner answers aloud in their own words (or picks an answer). The goal is
 // given in French, never the sentence; a hint shows model answers.
-import { h, stepDone } from './dom.js';
+import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { sayButton } from './sentences.js';
@@ -35,7 +35,7 @@ export async function mountRoleplay(root, ctx) {
     return quiet;
   }
 
-  const setUrl = (id) => history.replaceState({}, '', `?m=atelier&s=roleplay${id ? `&l=${id}` : ''}`);
+  const setUrl = (id) => placeUrl(root, `?m=atelier&s=roleplay${id ? `&l=${id}` : ''}`);
 
   function menu() {
     const best = progress().best;
@@ -176,7 +176,8 @@ export async function mountRoleplay(root, ctx) {
 
   const want = data.scenes.find((s) => s.id === new URLSearchParams(location.search).get('l'));
   if (want) play(want); else menu();
-  return quiet;
+  // Parked while another module is open: the scene goes on when the learner is back.
+  return { stop: quiet, pause: () => { rec?.stop(); stopAudio(); } };
 }
 
 registerDeck({

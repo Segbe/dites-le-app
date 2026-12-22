@@ -50,6 +50,9 @@ function load() {
 }
 const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ } };
 
+/** The home page is shown again: today's numbers may have changed. */
+export const refreshDaily = () => repaint();
+
 let nav = () => {};
 let repaint = () => {};
 let bank = null; // daily.json: lessons, sentences and scenes by level

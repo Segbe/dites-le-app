@@ -12,7 +12,7 @@
 //  • Say mode: just say it; speech recognition runs on the device.
 // After each picture: the answer, its French, and its sound. Missed pictures
 // go to the reviews.
-import { h, stepDone } from './dom.js';
+import { h, stepDone, placeUrl } from './dom.js';
 import { addReview, registerDeck } from './review.js';
 import { shuffle } from './bank.js';
 import { scoreSpeech } from './score.js';
@@ -212,10 +212,17 @@ export async function mountPictures(root, ctx) {
       g.streak >= 2 ? h('span', { class: 'pstreak' }, `Streak ${g.streak}`) : null);
   }
 
+  /** The learner went to another screen in the middle of a round. */
+  function paused(g) {
+    put(root, h('div', { class: 'row pgametop' }, h('button', { type: 'button', class: 'link-btn', onclick: () => menu() }, '← Stop'), hud(g)),
+      h('section', { class: 'card gresult' }, h('h2', {}, 'Paused'), h('p', {}, 'Your round is waiting for you.'), h('div', { class: 'row gmid' }, h('button', { type: 'button', class: 'primary big', onclick: show }, 'Resume →'))));
+  }
+
   function show() {
     const g = state.game;
     if (!g) return;
     if (g.i >= g.items.length) { results(); return; }
+    if (root.closest('[hidden]')) { paused(g); return; }
     const it = g.items[g.i];
     const secs = secsOf(it);
     const timer = h('div', { class: 'ptimer' }, h('span', { class: 'ptime' }));
@@ -231,6 +238,7 @@ export async function mountPictures(root, ctx) {
     root.scrollIntoView({ block: 'start' });
     const t0 = performance.now();
     let answered = false;
+    g.open = true;
     const fill = timer.firstChild;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       fill.style.transitionDuration = `${secs}s`;
@@ -238,8 +246,9 @@ export async function mountPictures(root, ctx) {
     }));
 
     const finish = (ok, given = '', heard = '') => {
-      if (answered) return;
+      if (answered || !card.isConnected) return;
       answered = true;
+      g.open = false;
       clearTimers();
       listening?.stop();
       listening = null;
@@ -332,8 +341,14 @@ export async function mountPictures(root, ctx) {
 
   // &l=2: straight into a round of that level (the daily path).
   const want = data.levels.find((x) => String(x.level) === new URLSearchParams(location.search).get('l'));
-  if (want) { history.replaceState({}, '', '?m=atelier&s=pictures'); start({ level: want.level }); } else menu();
-  return () => { stopAll(); state.game = null; };
+  if (want) { placeUrl(root, '?m=atelier&s=pictures'); start({ level: want.level }); } else menu();
+  // Another module is open: the clock stops, and the same picture waits.
+  const pause = () => {
+    const g = state.game;
+    stopAll();
+    if (g?.open && root.querySelector('.pcard')) paused(g);
+  };
+  return { stop: () => { stopAll(); state.game = null; }, pause };
 }
 
 registerDeck({

@@ -1,7 +1,7 @@
 // Atelier · Mots de la vie: vocabulary packs for real situations (health, pay,
 // money) with ready-made sentences, a game per pack, and the role-plays that
 // use the words. Words that differ are marked UK or Australia.
-import { h, stepDone } from './dom.js';
+import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle, fold } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { sayButton } from './sentences.js';
@@ -32,7 +32,7 @@ const form = (t) => t.key.join(' … ');
 export async function mountTerms(root, ctx) {
   const top = () => window.scrollTo({ top: 0 });
   const show = (...kids) => root.replaceChildren(h('div', { class: 'vhead' }, ctx.header()), ...kids.flat().filter(Boolean));
-  const setUrl = (id) => history.replaceState({}, '', `?m=atelier&s=terms${id ? `&l=${id}` : ''}`);
+  const setUrl = (id) => placeUrl(root, `?m=atelier&s=terms${id ? `&l=${id}` : ''}`);
   const open = (s, id) => document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: s, id } }));
   show(h('p', { class: 'note' }, 'Chargement…'));
   try { await load(); } catch {

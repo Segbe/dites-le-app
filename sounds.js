@@ -1,7 +1,7 @@
 // Atelier · Les sons: 20 sounds French speakers find hard, one short lesson
 // each: see it (drawing), hear it, tell it apart, say it. The first page is
 // the learner's own sound map, filled by the lessons and by every "Say it".
-import { h, stepDone } from './dom.js';
+import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { sayButton } from './sentences.js';
@@ -24,7 +24,7 @@ export async function mountSounds(root, ctx) {
     return;
   }
   const listen = (w, label = w) => { const b = h('button', { type: 'button', class: 'form-btn', lang: 'en', 'aria-label': `Listen: ${w}` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label); b.addEventListener('click', () => ctx.playWord(w, b)); return b; };
-  const setUrl = (id) => history.replaceState({}, '', `?m=atelier&s=sounds${id ? `&l=${id}` : ''}`);
+  const setUrl = (id) => placeUrl(root, `?m=atelier&s=sounds${id ? `&l=${id}` : ''}`);
 
   // ------------------------------------------------------------ the map
   function map() {
