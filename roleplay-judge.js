@@ -1,0 +1,30 @@
+// Did the learner's answer do the job? Pure functions, no DOM.
+// A free answer is fine: it counts when it holds one word of each needed group
+// ("coffee|latte" and "please|could"), or is close to a model answer. A known
+// poor answer ("I want a coffee") is recognised first, with its reason.
+import { norm, scoreSpeech } from './score.js';
+
+// Slips that are never right, whatever the scene.
+const SLIPS = [
+  [/\bi call me\b/, 'Pour se présenter : « My name is… » ou « I’m… », jamais « I call me ».'],
+  [/\bsince (a|an|one|two|three|four|five|six|seven|eight|nine|ten|many|several)\b.*\b(hours?|days?|weeks?|months?|years?)\b/, 'Une durée prend « for » : « for six months ». « Since » va avec une date de départ.'],
+  [/\bi (am|do not|am not) agree\b(?<!do not agree)/, '« Agree » est un verbe : « I agree », « I don’t agree ».'],
+  [/\bi have (\w+ ){1,2}years( old)?$/, 'L’âge prend « be » : « I’m thirty ».'],
+  [/\bi search (the|a|an|my)\b/, '« Chercher » = « look for » : « I’m looking for… ».'],
+];
+
+export function judge(turn, heard) {
+  const words = new Set(norm(heard || ''));
+  if (!words.size) return { r: 'none' };
+  const best = (list, get) => list.map((x) => ({ x, s: scoreSpeech(get(x), heard).score })).sort((a, b) => b.s - a.s)[0];
+  const model = best(turn.ok, (x) => x);
+  const said = norm(heard).join(' ');
+  const slip = SLIPS.find(([re]) => re.test(said));
+  if (slip) return { r: 'poor', why: slip[1], model: model.x, score: model.s };
+  const poor = best(turn.no, (x) => x.s);
+  if (poor.s >= 85 && poor.s > model.s) return { r: 'poor', why: poor.x.why, model: model.x, score: model.s };
+  const met = turn.need.filter((g) => g.includes('*') || g.some((w) => norm(w).every((t) => words.has(t))));
+  const r = model.s >= 70 || met.length === turn.need.length ? 'good' : met.length ? 'almost' : 'off';
+  return { r, model: model.x, score: model.s };
+}
+export const starsOf = (good, n) => (good >= n ? 3 : good >= n * 0.75 ? 2 : good >= n * 0.5 ? 1 : 0);
