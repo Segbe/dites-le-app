@@ -21,9 +21,9 @@ const LONG = [
 const UNITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
-/** 0–9999 in words ("21" → "twenty one"); other numbers stay as digits. */
+/** 0–999,999 in words ("21" → "twenty one"); other numbers stay as digits. */
 export function numberWords(n) {
-  if (!Number.isInteger(n) || n < 0 || n > 9999) return String(n);
+  if (!Number.isInteger(n) || n < 0 || n > 999999) return String(n);
   if (n < 20) return UNITS[n];
   if (n < 100) return `${TENS[Math.floor(n / 10)]}${n % 10 ? ` ${UNITS[n % 10]}` : ''}`;
   if (n < 1000) return `${UNITS[Math.floor(n / 100)]} hundred${n % 100 ? ` ${numberWords(n % 100)}` : ''}`;
@@ -35,7 +35,7 @@ export function numberWords(n) {
 /** Words in a comparable form: lower case, no punctuation, contractions and digits spelt out. */
 export function norm(s) {
   let t = ` ${String(s).toLowerCase().replace(/[’‘`]/g, "'")
-    .replace(/(\d),(\d{3})/g, '$1$2')
+    .replace(/(\d),(\d{3})/g, '$1$2').replace(/(\d)\s?k\b/g, '$1000')
     .replace(/£\s?(\d+)/g, '$1 pounds').replace(/\$\s?(\d+)/g, '$1 dollars').replace(/€\s?(\d+)/g, '$1 euros')
     .replace(/(\d+)\s?%/g, '$1 percent')
     .replace(/(\d+)(st|nd|rd|th)\b/g, '$1')

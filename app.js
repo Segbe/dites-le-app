@@ -446,7 +446,7 @@ initDaily((sub) => {
 
 initSoundMap();
 document.addEventListener('dl:lesson', (e) => {
-  history.pushState({}, '', `?m=atelier&s=sounds&l=${encodeURIComponent(e.detail.id)}`);
+  history.pushState({}, '', `?m=atelier&s=${isSub(e.detail.sub) ? e.detail.sub : 'sounds'}&l=${encodeURIComponent(e.detail.id)}`);
   route();
   window.scrollTo({ top: 0 });
 });
@@ -462,7 +462,7 @@ function route() {
     const shown = `${sub || 'hub'}${params.get('l') ? `/${params.get('l')}` : ''}`;
     document.title = `${sub ? `${SUBS.find((x) => x.id === sub).title} · ` : ''}Atelier · Dites-le`;
     // Same workshop again (back from the dictionary…): keep where you were.
-    if (atelierShown !== shown || sub === null || sub === 'sounds') {
+    if (atelierShown !== shown || sub === null || ['sounds', 'terms', 'roleplay'].includes(sub)) {
       atelierShown = shown;
       mountAtelier($('atelier'), sub, shared(), atelierNav);
     }

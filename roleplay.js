@@ -10,6 +10,7 @@ import { stopAudio } from './audio.js';
 import { judge, starsOf } from './roleplay-judge.js';
 
 const STORE = 'dl.roleplay.v1';
+const WHERE = { UK: 'Royaume-Uni', AU: 'Australie' };
 const LEVELS = { 1: 'Basics', 2: 'Everyday', 3: 'Advanced' };
 let data = null;
 let loading = null;
@@ -34,33 +35,42 @@ export async function mountRoleplay(root, ctx) {
     return quiet;
   }
 
+  const setUrl = (id) => history.replaceState({}, '', `?m=atelier&s=roleplay${id ? `&l=${id}` : ''}`);
+
   function menu() {
     const best = progress().best;
     const seg = (v, t) => { const b = btn('seg', t, () => { mode = v; menu(); }); b.setAttribute('aria-pressed', String(mode === v)); return b; };
+    setUrl(null);
     show(h('p', {}, 'Une vraie petite conversation : on vous parle, vous répondez avec vos mots. Pas de phrase à répéter, juste un but à atteindre.'),
       canRecognise() ? h('div', { class: 'segs', role: 'group', 'aria-label': 'How to answer' }, seg('say', 'Say it'), seg('pick', 'Tap the answer')) : null,
       [...new Set(data.scenes.map((s) => s.group))].flatMap((g) => [h('h3', {}, g), h('div', { class: 'rpgrid' }, data.scenes.filter((s) => s.group === g).map((s) => {
         const b = btn('rpcard', null, () => { play(s); top(); });
-        b.append(h('span', { class: 'rpicon', 'aria-hidden': 'true' }, s.icon), h('span', {}, h('strong', {}, s.title), h('span', { class: `glv l${s.level}` }, `${LEVELS[s.level]} · ${s.turns.length} répliques`)), stars(best[s.id] || 0));
+        b.append(h('span', { class: 'rpicon', 'aria-hidden': 'true' }, s.icon), h('span', {}, h('strong', {}, s.title, s.c ? [' ', h('span', { class: `tflag ${s.c}` }, WHERE[s.c])] : null), h('span', { class: `glv l${s.level}` }, `${LEVELS[s.level]} · ${s.turns.length} répliques`)), stars(best[s.id] || 0));
         return b;
       }))]),
       h('p', { class: 'note' }, 'La réponse est jugée sur les mots importants : plusieurs façons de dire sont acceptées. Votre voix ne quitte pas l’appareil.'));
   }
 
+  const wordsOf = (s) => h('details', { class: 'rpwords' }, h('summary', {}, 'Mots utiles'),
+    s.words.map((w) => h('div', {}, h('p', {}, h('b', { lang: 'en' }, w.en), ` · ${w.fr}`), sayButton(w.en))),
+    btn('link-btn', 'Tout le thème →', () => document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: 'terms', id: s.pack } }))));
+
   function play(s) {
+    setUrl(s.id);
     let i = 0;
     let good = 0;
+    const lang = s.c === 'AU' ? 'en-AU' : 'en-GB';
     const log = h('div', { class: 'rplog' });
     const dock = h('section', { class: 'card rpdock' });
-    show(h('div', { class: 'gtop' }, btn('link-btn', '← Stop', () => { menu(); top(); }), h('strong', {}, `${s.icon} ${s.title}`), h('span', {})), h('p', { class: 'gidea' }, s.intro), log, dock);
+    show(h('div', { class: 'gtop' }, btn('link-btn', '← Stop', () => { menu(); top(); }), h('strong', {}, `${s.icon} ${s.title}`), h('span', {})), h('p', { class: 'gidea' }, s.intro), s.words ? wordsOf(s) : null, log, dock);
     const me = live;
     const here = () => me === live;
     const down = () => dock.scrollIntoView({ block: 'nearest' });
     const them = (text) => {
       const again = h('button', { type: 'button', class: 'rpplay', 'aria-label': 'Listen again' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
-      again.addEventListener('click', () => ctx.speak(text, 'en-GB', again));
+      again.addEventListener('click', () => ctx.speak(text, lang, again));
       log.append(h('div', { class: 'rpb them' }, h('small', {}, s.who), h('p', { lang: 'en' }, text), again));
-      ctx.speak(text, 'en-GB', again);
+      ctx.speak(text, lang, again);
     };
     const you = (text) => log.append(h('div', { class: 'rpb you' }, h('small', {}, 'Vous'), h('p', { lang: 'en' }, text)));
 
@@ -164,7 +174,8 @@ export async function mountRoleplay(root, ctx) {
     turn();
   }
 
-  menu();
+  const want = data.scenes.find((s) => s.id === new URLSearchParams(location.search).get('l'));
+  if (want) play(want); else menu();
   return quiet;
 }
 
