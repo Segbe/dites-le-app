@@ -4,6 +4,7 @@
 // example, real people using it.
 import { h } from './dom.js';
 import { createBank, marked, blanked, esc, wikiUrl, shuffle } from './bank.js';
+import { withSayIt } from './sayit.js';
 
 const re = (it) => new RegExp(`\\b(${it.forms.map(esc).join('|')})\\b`, 'i');
 /** First words of a meaning, for the answer buttons: "En fait, en réalité." → "en fait". */
@@ -14,7 +15,7 @@ function hearButton(ctx, word) {
   const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${word} »` },
     h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Écouter');
   b.addEventListener('click', () => ctx.playWord(word, b));
-  return b;
+  return withSayIt(b, word);
 }
 
 /** The trap at a glance: what you think / what it means / how to say what you think. */

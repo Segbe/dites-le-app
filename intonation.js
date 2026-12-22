@@ -6,6 +6,7 @@
 import { h } from './dom.js';
 import { addReview, registerDeck } from './review.js';
 import { shuffle } from './bank.js';
+import { withSayIt } from './sayit.js';
 
 let data = null;
 let loading = null;
@@ -108,7 +109,7 @@ function stressed(g, i) {
 function listen(ctx, text) {
   const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${text} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Écouter');
   b.addEventListener('click', () => ctx.playSentence(text, b));
-  return b;
+  return withSayIt(b, text);
 }
 
 function questionView(ctx, render) {

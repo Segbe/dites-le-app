@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://archive.org https://*.archive.org https://tube-langues-vivantes.apps.education.fr; media-src 'self' blob: https://upload.wikimedia.org https://api.dictionaryapi.dev https://api.tatoeba.org https://audio.tatoeba.org; connect-src 'self' https://fr.wiktionary.org https://en.wiktionary.org https://api.dictionaryapi.dev https://archive.org https://api.gdeltproject.org https://sepiasearch.org https://api.tatoeba.org https://en.wikipedia.org; frame-src https://archive.org https://tube-langues-vivantes.apps.education.fr; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types dites-le; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://archive.org https://*.archive.org https://tube-langues-vivantes.apps.education.fr; media-src 'self' blob: https://upload.wikimedia.org https://api.dictionaryapi.dev https://api.tatoeba.org https://audio.tatoeba.org; connect-src 'self' https://fr.wiktionary.org https://en.wiktionary.org https://api.dictionaryapi.dev https://archive.org https://api.gdeltproject.org https://sepiasearch.org https://api.tatoeba.org https://en.wikipedia.org https://huggingface.co https://*.hf.co; frame-src https://archive.org https://tube-langues-vivantes.apps.education.fr; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types dites-le; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dites-le · prononciation anglaise</title>
 <meta name="description" content="Dictionnaire de prononciation anglaise pour francophones : voix humaines, alphabet phonétique, sens en français, exemples et courtes vidéos.">
@@ -87,6 +87,7 @@
   <p>Verbes irréguliers : fiches et exercices du dossier « Irregular verbs » (116 verbes, 9 familles de sons).</p>
   <p>Expressions : 100 expressions idiomatiques courantes, vérifiées dans le Wiktionary, avec des phrases dites par de vraies personnes (Tatoeba) et des extraits télévisés (Internet Archive).</p>
   <p>Atelier : 72 faux amis et 100 phrasal verbs vérifiés dans le Wiktionary, 63 phrases de parler naturel, exercices d’intonation, shadowing avec les voix de Tatoeba et révisions espacées.</p>
+  <p>Say it : reconnaissance vocale <a href="https://github.com/usefulsensors/moonshine">Moonshine</a> (MIT) sur votre appareil, avec <a href="https://github.com/huggingface/transformers.js">Transformers.js</a> ; le modèle vient de Hugging Face, votre voix ne quitte jamais le téléphone.</p>
   <p>Aucun compte, aucun cookie, aucun suivi. Votre voix enregistrée reste sur votre appareil.</p>
 </footer>
 </body>

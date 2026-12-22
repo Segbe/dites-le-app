@@ -9,6 +9,7 @@
 import { h } from './dom.js';
 import { api } from './api.js';
 import { playUrl, speak } from './audio.js';
+import { sayIt, withSayIt } from './sayit.js';
 
 const https = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
 
@@ -45,7 +46,7 @@ export function sayButton(text) {
       ? `Voix : ${found.audio.author} (${found.audio.license}), via Tatoeba`
       : 'Pas d’enregistrement humain de cette phrase : voix de synthèse de l’appareil';
   });
-  return b;
+  return withSayIt(b, text);
 }
 
 /** Highlight the word (or idiom, with a ready-made regular expression). */
@@ -79,7 +80,7 @@ function humanItem(s, forms, re) {
   const play = h('button', { type: 'button', class: 'form-btn', 'aria-label': 'Écouter (voix humaine)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
   play.addEventListener('click', () => playUrl(api.sentenceSources(s), play));
   const page = https(s.page);
-  return h('li', {}, play,
+  return h('li', {}, h('span', { class: 'hs-btns' }, play, sayIt(s.en, { mini: true })),
     h('span', { class: 'hs-t' },
       h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms, re)),
       s.fr ? h('span', { class: 'fr' }, s.fr) : null,
@@ -92,7 +93,7 @@ function writtenItem(s, forms, re) {
   play.addEventListener('click', () => speak(s.en, 'en-GB', play));
   const page = https(s.page);
   const src = page ? h('a', { href: page, rel: 'noopener noreferrer' }, s.source) : s.source;
-  return h('li', {}, play,
+  return h('li', {}, h('span', { class: 'hs-btns' }, play, sayIt(s.en, { mini: true })),
     h('span', { class: 'hs-t' },
       h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms, re)),
       s.fr ? h('span', { class: 'fr' }, s.fr) : null,

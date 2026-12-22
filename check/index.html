@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https://archive.org https://*.archive.org https://tube-langues-vivantes.apps.education.fr; media-src 'self' blob: https://upload.wikimedia.org https://api.dictionaryapi.dev https://api.tatoeba.org https://audio.tatoeba.org; connect-src 'self' https://fr.wiktionary.org https://en.wiktionary.org https://api.dictionaryapi.dev https://archive.org https://api.gdeltproject.org https://sepiasearch.org https://api.tatoeba.org https://en.wikipedia.org https://huggingface.co https://*.hf.co; frame-src https://archive.org https://tube-langues-vivantes.apps.education.fr; worker-src 'self'; manifest-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types dites-le; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Diagnostic « Say it » · Dites-le</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main id="main" class="check">
+  <h1>Diagnostic de la reconnaissance vocale</h1>
+  <p>Cette page fait tourner le modèle de « Say it » (Moonshine Base, sur votre appareil) sur trois enregistrements de test. Le premier lancement télécharge le modèle (≈ 90 Mo).</p>
+  <p><button type="button" id="go" class="primary">Lancer le test</button></p>
+  <div id="out" aria-live="polite"></div>
+  <p><a href="../">← Retour à Dites-le</a></p>
+</main>
+<script type="module" src="stt-check.js"></script>
+</body>
+</html>

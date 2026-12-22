@@ -487,3 +487,64 @@ details.en ol { margin-top: 6px; }
 .rv[aria-pressed="true"] { border-color: var(--w, var(--accent)); background: transparent; color: var(--w, var(--accent)); }
 .qbig .form-btn { font-size: 15px; font-weight: 700; letter-spacing: 0; }
 @media (max-width: 560px) { .opt.tone { grid-template-columns: 2.4em minmax(0, 1fr); justify-items: start; text-align: start; } .atile { min-height: 160px; } }
+
+/* ============================================================== Say it */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sayrow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; vertical-align: middle; }
+.hs-btns { display: grid; gap: 6px; justify-items: center; }
+.sayit {
+  --c: var(--ink); --bg: var(--card);
+  position: relative; display: inline-grid; grid-template-columns: auto auto; grid-template-areas: "ic main" "ic sub";
+  align-items: center; column-gap: 8px; min-height: 40px; max-width: 100%; padding: 5px 14px 5px 8px;
+  border: 1.5px solid color-mix(in srgb, var(--c) 55%, var(--line)); border-radius: 999px; background: var(--bg); color: var(--c);
+  font: inherit; font-size: 15px; font-weight: 700; line-height: 1.15; text-align: start; vertical-align: middle; cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease, transform .1s ease;
+}
+.sayit:active { transform: scale(.97); }
+.si-ic { grid-area: ic; position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--c) 14%, transparent); }
+.si-ic::before { content: ""; width: 16px; height: 16px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 15a4 4 0 0 0 4-4V6a4 4 0 1 0-8 0v5a4 4 0 0 0 4 4Zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.93V20H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.07A7 7 0 0 0 19 11Z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 15a4 4 0 0 0 4-4V6a4 4 0 1 0-8 0v5a4 4 0 0 0 4 4Zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.93V20H8a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2h-3v-2.07A7 7 0 0 0 19 11Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.si-main { grid-area: main; white-space: nowrap; }
+.si-main b { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+.si-sub { grid-area: sub; font-size: 12.5px; font-weight: 600; font-style: italic; opacity: .85; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-sub:empty { display: none; }
+.sayit:not(:has(.si-sub:not(:empty))) { grid-template-areas: "ic main"; }
+.sayit.big { min-height: 52px; padding: 6px 20px 6px 10px; font-size: 17px; }
+.sayit.big .si-ic { width: 36px; height: 36px; }
+.sayit.big .si-ic::before { width: 20px; height: 20px; }
+
+/* states */
+.sayit[data-state="idle"] { --c: var(--accent); }
+.sayit[data-state="confirm"] { --c: var(--accent); --bg: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.sayit[data-state="listening"] { --c: #fff; --bg: #dc2626; border-color: #dc2626; }
+.sayit[data-state="listening"] .si-ic { background: #ffffff33; box-shadow: 0 0 0 calc(var(--lv, 0) * 10px) #ffffff40; transition: box-shadow .05s linear; }
+.sayit[data-state="loading"] { --c: var(--ink); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, var(--card)) var(--p, 0%), var(--card) var(--p, 0%)); }
+.sayit[data-state="thinking"] .si-ic { animation: si-think 1s ease-in-out infinite; }
+@keyframes si-think { 50% { transform: scale(.82); opacity: .6; } }
+.sayit[data-state="error"] { --c: var(--muted); border-style: dashed; }
+.sayit.t-ex { --c: #15803d; --bg: color-mix(in srgb, #16a34a 12%, var(--card)); }
+.sayit.t-gr { --c: #0f766e; --bg: color-mix(in srgb, #14b8a6 12%, var(--card)); }
+.sayit.t-go { --c: #1d4ed8; --bg: color-mix(in srgb, #3b82f6 12%, var(--card)); }
+.sayit.t-al { --c: #b45309; --bg: color-mix(in srgb, #f59e0b 14%, var(--card)); }
+.sayit.t-re { --c: #be123c; --bg: color-mix(in srgb, #e11d48 11%, var(--card)); }
+@media (prefers-color-scheme: dark) {
+  .sayit.t-ex { --c: #4ade80; } .sayit.t-gr { --c: #2dd4bf; } .sayit.t-go { --c: #60a5fa; }
+  .sayit.t-al { --c: #fbbf24; } .sayit.t-re { --c: #fb7185; }
+}
+.sayit.t-ex .si-ic::before, .sayit.t-gr .si-ic::before { -webkit-mask: none; mask: none; content: "✓"; background: none; width: auto; height: auto; font-weight: 800; font-size: 15px; line-height: 1; }
+.sayit.t-al .si-ic::before, .sayit.t-re .si-ic::before, .sayit.t-go .si-ic::before { -webkit-mask: none; mask: none; content: "↻"; background: none; width: auto; height: auto; font-weight: 800; font-size: 16px; line-height: 1; }
+
+/* mini: round, icon only, then the score */
+.sayit.mini { grid-template-columns: auto; grid-template-areas: "ic"; min-height: 34px; width: 34px; padding: 0; border-radius: 50%; place-items: center; justify-content: center; }
+.sayit.mini .si-ic { width: 30px; height: 30px; background: transparent; }
+.sayit.mini .si-ic::before { width: 15px; height: 15px; }
+.sayit.mini .si-main, .sayit.mini .si-sub { display: none; }
+.sayit.mini[data-state="result"] .si-ic { display: none; }
+.sayit.mini[data-state="result"] .si-main { display: block; grid-area: ic; font-size: 13px; font-weight: 800; }
+.sayit.mini[data-state="confirm"] { width: auto; border-radius: 999px; padding: 0 12px; }
+.sayit.mini[data-state="confirm"] .si-main { display: block; grid-area: ic; font-size: 13px; }
+.sayit.mini[data-state="confirm"] .si-ic { display: none; }
+.sayit.mini[data-state="loading"] { background: conic-gradient(var(--accent) var(--p, 0%), var(--card) var(--p, 0%)); }
+.qbig .sayit { font-size: 15px; letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) { .sayit, .sayit .si-ic { transition: none; animation: none !important; } }

@@ -9,6 +9,8 @@ import { api } from './api.js';
 import { h, $ } from './dom.js';
 import { mountVerbs } from './verbs.js';
 import { mountIdioms } from './idioms.js';
+import { scriptURL } from './trust.js';
+import { sayIt } from './sayit.js';
 import { mountAtelier, isSub, watchDue, SUBS } from './atelier.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
 import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
@@ -97,6 +99,9 @@ function renderEntry(d) {
     btn.addEventListener('click', () => speak(d.word));
     listen.append(btn);
   }
+  // "Say it": the learner says the word, the button shows the score.
+  const say = sayIt(d.word);
+  if (say) { say.classList.add('big'); listen.append(say); }
   const slowBtn = h('button', { type: 'button', class: 'ghost', 'aria-pressed': String(isSlow()) }, 'Lent');
   slowBtn.addEventListener('click', () => {
     setSlow(!isSlow());
@@ -557,16 +562,9 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
 route();
 
 // Installable app (Android "Add to home screen" / Play Store). The Trusted
-// Types policy accepts exactly one script URL: our own service worker.
+// Types policy (trust.js) accepts our service worker and the speech worker only.
 if ('serviceWorker' in navigator) {
   try {
-    const tt = window.trustedTypes?.createPolicy('dites-le', {
-      createScriptURL: (u) => {
-        const url = new URL(u, location.href);
-        if (url.origin !== location.origin || !url.pathname.endsWith('/sw.js')) throw new TypeError('blocked');
-        return url.href;
-      },
-    });
-    navigator.serviceWorker.register(tt ? tt.createScriptURL('./sw.js') : './sw.js').catch(() => {});
+    navigator.serviceWorker.register(scriptURL('./sw.js')).catch(() => {});
   } catch { /* the app works without it */ }
 }

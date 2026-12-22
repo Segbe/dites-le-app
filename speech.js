@@ -7,6 +7,8 @@ import { h } from './dom.js';
 import { watchCards } from './prefetch.js';
 import { addReview, registerDeck, reviewToggle } from './review.js';
 import { shuffle } from './bank.js';
+import { norm } from './score.js';
+import { sayIt } from './sayit.js';
 
 let data = null;
 let loading = null;
@@ -21,20 +23,8 @@ function load() {
 }
 
 // --------------------------------------------------- answer checking
-const LONG = [
-  [/\bgonna\b/g, 'going to'], [/\bwanna\b/g, 'want to'], [/\bgotta\b/g, 'got to'], [/\bkinda\b/g, 'kind of'],
-  [/\boutta\b/g, 'out of'], [/\blemme\b/g, 'let me'], [/\bgimme\b/g, 'give me'], [/\bdunno\b/g, "don't know"],
-  [/\bwhatcha\b/g, 'what are you'], [/\bd'you\b/g, 'do you'], [/\bya\b/g, 'you'],
-  [/\bcan't\b/g, 'cannot'], [/\bwon't\b/g, 'will not'], [/\bshan't\b/g, 'shall not'], [/\blet's\b/g, 'let us'],
-  [/n't\b/g, ' not'], [/'m\b/g, ' am'], [/'re\b/g, ' are'], [/'ve\b/g, ' have'], [/'ll\b/g, ' will'], [/'d\b/g, ' would'],
-  [/\b(it|that|what|where|there|he|she|who|here|how)'s\b/g, '$1 is'], [/\bcan not\b/g, 'cannot'], [/\bi have got to\b/g, 'i got to'],
-];
-/** Words in a comparable form: lower case, no punctuation, contractions spelt out. */
-export function norm(s) {
-  let t = ` ${String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, ' ')} `;
-  for (const [re, by] of LONG) t = t.replace(re, by);
-  return t.replace(/'/g, '').split(/\s+/).filter(Boolean);
-}
+// Same word rules as "Say it" (score.js): contractions, gonna, digits…
+export { norm };
 
 /** Which expected words were typed (longest common subsequence). */
 export function diff(expected, typed) {
@@ -139,7 +129,7 @@ function dictQuestion(ctx, render) {
     out.replaceChildren(
       h('p', { class: d.right ? 'good' : 'bad' }, d.right ? 'Parfait !' : given.trim() ? `${d.ok.filter(Boolean).length} mot${d.ok.filter(Boolean).length > 1 ? 's' : ''} sur ${d.words.length}.` : 'La voici :'),
       h('p', { class: 'dwords', lang: 'en' }, d.words.map((w, i) => h('span', { class: d.ok[i] ? 'w ok' : 'w miss' }, w))),
-      h('p', { class: 'spwritten', lang: 'en' }, it.en),
+      h('p', { class: 'spwritten', lang: 'en' }, it.en, ' ', sayIt(it.en)),
       heardLine(it),
       h('p', { class: 'spnote' }, it.note),
       nextB);
@@ -212,7 +202,7 @@ registerDeck({
     play.addEventListener('click', () => ctx.playSentence(it.en, play));
     return {
       front: [h('p', { class: 'fq' }, 'Qu’entendez-vous ?'), h('div', { class: 'row' }, play)],
-      back: [h('p', { class: 'spwritten', lang: 'en' }, it.en), heardLine(it), h('p', { class: 'spnote' }, it.note)],
+      back: [h('p', { class: 'spwritten', lang: 'en' }, it.en, ' ', sayIt(it.en)), heardLine(it), h('p', { class: 'spnote' }, it.note)],
     };
   },
 });

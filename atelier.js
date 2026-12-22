@@ -14,6 +14,7 @@ import { mountSpeech } from './speech.js';
 import { mountIntonation } from './intonation.js';
 import { mountShadowing } from './shadowing.js';
 import { mountReview, reviewCounts, onReviewChange, registerDeck } from './review.js';
+import { withSayIt } from './sayit.js';
 
 export const SUBS = [
   { id: 'fauxamis', title: 'Faux amis', glyph: '≠', desc: 'Actually n’est pas « actuellement ». Les pièges qui trompent les francophones.', bank: fauxamisBank, store: 'dl.fauxamis.v1', unit: 'mots' },
@@ -112,7 +113,7 @@ registerDeck({
     const say = (text) => {
       const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${text} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
       b.addEventListener('click', () => ctx.playWord(text.split(' / ')[0], b));
-      return b;
+      return withSayIt(b, text.split(' / ')[0], { mini: true });
     };
     return {
       front: [h('p', { class: 'fq' }, 'Prétérit et participe passé ?'), h('p', { class: 'qbig', lang: 'en' }, v.inf, ' ', say(v.inf)), h('p', { class: 'fr' }, v.fr)],

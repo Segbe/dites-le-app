@@ -5,6 +5,7 @@ import { h } from './dom.js';
 import { api } from './api.js';
 import { playUrl, stopAudio, isSlow, setSlow } from './audio.js';
 import { loadSentences } from './sentences.js';
+import { sayIt } from './sayit.js';
 
 let themes = null;
 const state = { theme: null, list: null, i: 0, hide: false };
@@ -105,7 +106,7 @@ function player(root, ctx, render) {
     h('section', { class: 'card shcard' },
       h('ol', { class: 'steps' }, h('li', {}, 'Écoutez'), h('li', {}, 'Répétez en même temps ou juste après'), h('li', {}, 'Comparez')),
       text,
-      h('div', { class: 'row' }, play, slow, hide),
+      h('div', { class: 'row' }, play, sayIt(s.en), slow, hide),
       recorderButtons(s.en),
       h('p', { class: 'credit' }, h('span', { class: 'tag human-tag' }, 'voix humaine'), ` ${s.audio.author || 'anonyme'} · ${s.audio.license} · Tatoeba`)),
     h('div', { class: 'row gnav' }, prev, next),

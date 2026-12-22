@@ -7,6 +7,7 @@
 //    the idiom. Missed answers go to the reviews.
 import { h } from './dom.js';
 import { createBank, marked, matcher, stressLine, blanked, esc, wikiUrl } from './bank.js';
+import { withSayIt } from './sayit.js';
 
 const re = (it) => matcher(it.match);
 const spoken = (it) => it.say.toLowerCase();
@@ -15,7 +16,7 @@ export function listenButton(ctx, text, label = 'Écouter') {
   const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${text} »` },
     h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label);
   b.addEventListener('click', () => ctx.speak(text, 'en-GB', b));
-  return b;
+  return withSayIt(b, text);
 }
 
 const example = (it, ctx) => h('div', { class: 'iex' },

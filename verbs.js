@@ -10,6 +10,7 @@ import { h } from './dom.js';
 import { sayButton, humanSentences, loadSentences } from './sentences.js';
 import { watchCards } from './prefetch.js';
 import { addReview, reviewToggle } from './review.js';
+import { withSayIt } from './sayit.js';
 
 const TAG = {
   B: { short: 'base', long: 'forme de base', cls: 't-b' },
@@ -87,7 +88,7 @@ function listenButton(word, label) {
   const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${word} »` },
     h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label ?? word);
   b.addEventListener('click', () => ctx.playWord(word, b));
-  return b;
+  return withSayIt(b, word, { mini: true });
 }
 
 /** Buttons for each variant of a form ("was / were" → 2 buttons). */

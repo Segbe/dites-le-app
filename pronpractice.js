@@ -6,6 +6,7 @@
 //  • accent: tap the stressed syllable (PHOtograph, phoTOgrapher).
 //  • muettes: tap the silent letter (Knife, isLand).
 import { h } from './dom.js';
+import { withSayIt } from './sayit.js';
 import { api } from './api.js';
 
 const STORE = 'dl.pron.v1';
@@ -144,10 +145,11 @@ const wordOf = (kind, q) => (kind === 'paires' ? q.target : q.w);
 
 let ctx = null; // { playWord(word, btn), speak(text, lang, btn), openWord(word) }
 
-function listen(word, label, { speakOnly = false } = {}) {
+function listen(word, label, { speakOnly = false, practice = true } = {}) {
   const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${word} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label);
   b.addEventListener('click', () => (speakOnly ? ctx.speak(word, 'en-GB', b) : ctx.playWord(word, b)));
-  return b;
+  // "Say it" too, except on the question itself (its score would give the answer away).
+  return practice ? withSayIt(b, word) : b;
 }
 
 function wordLink(word) {
@@ -172,7 +174,7 @@ function question(kind, run, done) {
   };
 
   if (kind === 'paires') {
-    const play = listen(q.target, 'Écouter');
+    const play = listen(q.target, 'Écouter', { practice: false });
     play.classList.add('big-play');
     const opts = shuffle([...q.pair]).map((w) => {
       const b = h('button', { type: 'button', class: 'opt pairopt', lang: 'en' }, w);

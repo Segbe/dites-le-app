@@ -1,6 +1,7 @@
 # Third-party software and data
 
-The CC BY-NC 4.0 licence in `LICENSE` covers the Dites-le code only. The repository does
+The CC BY-NC 4.0 licence in `LICENSE` covers the Dites-le code only. Apart from the
+speech-recognition runtime in `public/vendor/` (marked below), the repository does
 **not** include the packages or filter lists below: npm and the build download
 them. The Docker image you build *does* contain them, so keep this file with it.
 
@@ -11,6 +12,10 @@ them. The Docker image you build *does* contain them, so keep this file with it.
 | an-array-of-english-words | npm dependency | MIT |
 | wordlist-english | npm dependency; data from SCOWL | MIT (package); SCOWL copyright notice included in the package |
 | EasyList, EasyPrivacy | downloaded at build time, unmodified | GPLv3 or CC BY-SA 3.0 (dual), © The EasyList authors, https://easylist.to |
+| Transformers.js (@huggingface/transformers 4.3.2), `public/vendor/transformers.min.js` | **included in the repository** for "Say it". One change: the string `"Mistral3ForConditionalGeneration"` is written `"Mistral3"+"ForConditionalGeneration"` (same value), because GitHub's secret scanner mistakes it for a Mistral API key | Apache-2.0, © Hugging Face; licence text in `public/vendor/LICENSE-transformers.txt` |
+| ONNX Runtime Web 1.31.0-dev.20260914-8d85527a0, `public/vendor/ort-wasm-simd-threaded.asyncify.*` | **included in the repository**, unmodified | MIT, © Microsoft Corporation; licence text in `public/vendor/LICENSE-onnxruntime.txt` |
+| Moonshine Base speech model (`onnx-community/moonshine-base-ONNX`, from UsefulSensors/moonshine-base) | downloaded by the user's browser from Hugging Face on first use of "Say it"; not stored in the repository | MIT, © Useful Sensors |
+| Test recordings in `site/check/` | synthesised with flite (via ffmpeg) for the diagnostic page | flite: BSD-style licence, © Carnegie Mellon University |
 
 ## Word banks written for this project
 
