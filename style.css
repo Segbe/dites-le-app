@@ -686,3 +686,8 @@ details.en ol { margin-top: 6px; }
 .gmiss { padding: 10px 0; border-top: 1px solid var(--line); } .gmiss p { margin: 0; }
 .gafter { scroll-margin-bottom: 96px; }
 .blank.filled { min-width: 0; }
+/* Narrow phones: a wide row of tabs scrolls, it never widens the page. */
+.verbs, .vhead { grid-template-columns: minmax(0, 1fr); }
+.segs { overflow-x: auto; scrollbar-width: none; }
+.seg { flex: none; }
+@media (max-width: 420px) { .seg { padding-inline: 13px; font-size: 15px; } }
