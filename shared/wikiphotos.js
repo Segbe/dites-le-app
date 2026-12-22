@@ -3,10 +3,13 @@
 // Two requests per batch of up to 20 articles:
 //   1. pageImagesUrl(titles)  → which file illustrates each article
 //   2. fileInfoUrl(files)     → author, licence and a 480 px thumbnail
-// Used by the server (/api/photos) and by the GitHub Pages edition.
+// Run once, at build time, by check/harvest.html (the app itself never calls
+// the API): the result is stored in data/pictures/photo-meta.tsv, and the app
+// only loads the thumbnail from upload.wikimedia.org (Pages edition) or
+// through /api/pic (server edition).
 
 const API = 'https://en.wikipedia.org/w/api.php';
-export const MAX_TITLES = 20;
+export const MAX_TITLES = 50;
 const clean = (t) => String(t).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
 
 function url(params) {
@@ -42,7 +45,7 @@ export function parsePageImages(json, titles) {
 /** Author, licence and thumbnail of each file. */
 export function fileInfoUrl(files) {
   return url({
-    action: 'query', prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '480',
+    action: 'query', prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '500',
     iiextmetadatafilter: 'Artist|LicenseShortName|UsageTerms',
     titles: files.slice(0, MAX_TITLES).map((f) => `File:${f}`).join('|'),
   });
@@ -66,6 +69,13 @@ export function parseFileInfo(json) {
   }
   return out;
 }
+
+/** Thumbnail path below https://upload.wikimedia.org/wikipedia/ (Commons or English Wikipedia files only). */
+export const PHOTO_PATH = /^(commons|en)\/(thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/[A-Za-z0-9%._~!$&'()*+,;=:@-]+\.(jpe?g|png|svg|webp|tiff?)(\/(?:[a-z0-9]+-){0,2}\d{2,4}px-[A-Za-z0-9%._~!$&'()*+,;=:@-]+\.(jpe?g|png|webp))?$/i;
+export const validPhotoPath = (p) => typeof p === 'string' && p.length <= 400 && !p.includes('..') && PHOTO_PATH.test(p);
+export const photoUrl = (p) => (validPhotoPath(p) ? `https://upload.wikimedia.org/wikipedia/${p}` : '');
+/** The file's description page (author, licence). */
+export const photoPage = (p, file) => `https://${p.startsWith('en/') ? 'en.wikipedia.org' : 'commons.wikimedia.org'}/wiki/File:${encodeURIComponent(file.replace(/ /g, '_'))}`;
 
 /** Joins both answers: [{ title, thumb, artist, license, filePage }]. */
 export function joinPhotos(titles, images, infos) {
