@@ -12,6 +12,7 @@ import { mountIdioms } from './idioms.js';
 import { scriptURL } from './trust.js';
 import { sayIt } from './sayit.js';
 import { mountAtelier, isSub, watchDue, SUBS } from './atelier.js';
+import { dailyCard, progressCard, initDaily } from './daily.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
 import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
 import { humanSentences, sayButton, loadSentences, playSentence, findRecording, within } from './sentences.js';
@@ -434,6 +435,12 @@ function atelierNav(sub) {
   window.scrollTo({ top: 0 });
 }
 
+initDaily((sub) => {
+  if (sub) { atelierNav(sub); return; }
+  history.pushState({}, '', location.pathname);
+  route();
+});
+
 let atelierShown = null;
 function route() {
   const params = new URLSearchParams(location.search);
@@ -487,7 +494,7 @@ function route() {
   else {
     stopAudio();
     $('band').classList.remove('compact');
-    $('result').replaceChildren(pronMenu((k) => { history.pushState({}, '', `?ex=${k}`); route(); window.scrollTo({ top: 0 }); }));
+    $('result').replaceChildren(dailyCard(), pronMenu((k) => { history.pushState({}, '', `?ex=${k}`); route(); window.scrollTo({ top: 0 }); }), progressCard());
     $('q').value = '';
     document.title = 'Dites-le · prononciation anglaise';
     renderRecent();

@@ -4,7 +4,7 @@
 // round of small games: choose, find the mistake, put in order, sort, rewrite.
 // Across lessons: a 60-second sprint, a mistake hunt and a check-up that says
 // what to study. Missed answers go to the reviews.
-import { h } from './dom.js';
+import { h, stepDone } from './dom.js';
 import { shuffle } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { stopAudio } from './audio.js';
@@ -316,7 +316,7 @@ export async function mountGrammar(root, ctx) {
     const end = () => {
       if (onEnd) { onEnd(right, missed); return; }
       const n = starsFor(right.length, total);
-      if (unit) { const p = progress(); p.stars[unit.id] = Math.max(p.stars[unit.id] || 0, n); saveProgress(p); }
+      if (unit) { const p = progress(); p.stars[unit.id] = Math.max(p.stars[unit.id] || 0, n); saveProgress(p); stepDone('grammar'); }
       const nextU = unit ? data.units[data.units.indexOf(unit) + 1] : null;
       show(h('section', { class: 'card result gresult' },
         h('p', { class: 'note' }, title),

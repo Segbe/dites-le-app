@@ -12,7 +12,7 @@
 //  • Say mode: just say it; speech recognition runs on the device.
 // After each picture: the answer, its French, and its sound. Missed pictures
 // go to the reviews.
-import { h } from './dom.js';
+import { h, stepDone } from './dom.js';
 import { addReview, registerDeck } from './review.js';
 import { shuffle } from './bank.js';
 import { scoreSpeech } from './score.js';
@@ -313,6 +313,7 @@ export async function mountPictures(root, ctx) {
     const g = state.game;
     const key = g.sel.theme ? `t-${g.sel.theme}` : String(g.sel.level);
     saveBest(key, state.mode, g.points, g.right);
+    stepDone('pictures');
     const again = h('button', { type: 'button', class: 'primary' }, 'Play again');
     again.addEventListener('click', () => start(g.sel));
     const nextLv = !g.sel.theme && data.levels.find((x) => x.level === g.sel.level + 1);

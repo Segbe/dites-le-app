@@ -6,14 +6,14 @@
 // one box, "À revoir" sends it back to box 0. The next review comes after
 // 0, 1, 3, 7, 16 then 35 days; after box 5 the card counts as learned.
 // Everything stays on this device (localStorage).
-import { h } from './dom.js';
+import { h, stepDone } from './dom.js';
 
 const STORE = 'dl.review.v1';
 const WAIT = [0, 1, 3, 7, 16, 35];
 const MAX_SESSION = 20;
 
 // ------------------------------------------------------------ storage
-const today = () => {
+export const today = () => {
   const d = new Date();
   return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);
 };
@@ -178,7 +178,7 @@ export function mountReview(root, ctx) {
     const forgot = h('button', { type: 'button', class: 'ghost' }, '↺ Again');
     const answer = h('div', { class: 'row fbtns', hidden: true }, forgot, knew);
     reveal.addEventListener('click', () => { back.hidden = false; answer.hidden = false; reveal.hidden = true; knew.focus(); });
-    const next = (ok) => { grade(c.key, ok); if (ok) s.ok++; s.i++; render(); };
+    const next = (ok) => { grade(c.key, ok); stepDone('review'); if (ok) s.ok++; s.i++; render(); };
     knew.addEventListener('click', () => next(true));
     forgot.addEventListener('click', () => next(false));
     const pct = Math.round((s.i / s.cards.length) * 100);

@@ -209,7 +209,7 @@ export function sayIt(text, { mini = false } = {}) {
     b.classList.add(`t-${tier(score)}`);
     if (speak) announce(`${score}, ${word}. Heard: ${heard}`);
   };
-  const fail = (msg, aria) => { paint('error', msg, '', aria || msg); };
+  const fail = (msg, aria) => { paint('error', msg, '', aria || msg); b.dispatchEvent(new CustomEvent('dl:sayfail', { bubbles: true })); };
 
   async function go() {
     if (state === 'listening') { session?.stop(); return; }
@@ -238,6 +238,7 @@ export function sayIt(text, { mini = false } = {}) {
       const prev = best.get(target);
       if (!prev || r.score >= prev.score) best.set(target, { score: r.score, heard });
       showScore(r.score, heard || '…');
+      if (heard) b.dispatchEvent(new CustomEvent('dl:said', { bubbles: true, detail: { score: r.score } }));
     } catch (e) {
       b.style.removeProperty('--lv');
       if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') fail('Mic blocked', 'The microphone is blocked: allow it in the browser settings, then tap to try again.');

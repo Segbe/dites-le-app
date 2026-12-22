@@ -2,6 +2,9 @@
 // nodes (never innerHTML), so content from any source can't inject markup.
 export const $ = (id) => document.getElementById(id);
 
+/** Tell the daily path that a piece of work is finished (daily.js). */
+export const stepDone = (step, n = 1) => document.dispatchEvent(new CustomEvent('dl:step', { detail: { step, n } }));
+
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
