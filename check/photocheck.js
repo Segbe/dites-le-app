@@ -48,11 +48,12 @@ if (q.has('review')) {
   const grid = document.createElement('div');
   grid.className = 'revgrid';
   const from = Number(q.get('from')) || 0;
+  const queue = [];
   for (const x of items.slice(from, from + (Number(q.get('n')) || 60))) {
     const fig = document.createElement('figure');
     fig.className = 'rev';
     const img = document.createElement('img');
-    img.src = `https://${x.p.path.includes('/thumb/') ? 'thumb' : 'upload'}.wikimedia.org/wikipedia/${x.p.path.replace('/500px-', '/250px-')}`;
+    queue.push([img, `https://${x.p.path.includes('/thumb/') ? 'thumb' : 'upload'}.wikimedia.org/wikipedia/${x.p.path.replace('/500px-', '/250px-')}`]);
     img.alt = '';
     img.referrerPolicy = 'no-referrer';
     const cap = document.createElement('figcaption');
@@ -61,6 +62,15 @@ if (q.has('review')) {
     grid.append(fig);
   }
   out.replaceWith(grid);
+  // A few at a time: Wikimedia throttles bursts of thumbnails.
+  const load = (img, src, tries = 0) => new Promise((done) => {
+    img.onload = () => done();
+    img.onerror = () => (tries < 3 ? setTimeout(() => load(img, `${src}${src.includes('?') ? '' : '?'}r=${tries}`, tries + 1).then(done), 2500) : done());
+    img.src = src;
+  });
+  const worker = async () => { while (queue.length) { const [img, src] = queue.shift(); await load(img, src); } };
+  await Promise.all([worker(), worker(), worker()]);
+  status.textContent += ' · all loaded';
 }
 
 if (q.has('out')) {
