@@ -9,9 +9,10 @@ import { api } from './api.js';
 import { h, $ } from './dom.js';
 import { mountVerbs } from './verbs.js';
 import { mountIdioms } from './idioms.js';
+import { mountAtelier, isSub, watchDue, SUBS } from './atelier.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
 import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
-import { humanSentences, sayButton, loadSentences } from './sentences.js';
+import { humanSentences, sayButton, loadSentences, playSentence, findRecording } from './sentences.js';
 import { preloadImages } from './prefetch.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
 const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
@@ -380,16 +381,18 @@ function go(raw) {
 }
 
 // ---------------------------------------------------------------- modules
-// Three modules share the page: "Prononciation" (dictionary), "Verbes
-// irréguliers" (?m=verbes) and "Expressions" (?m=expressions).
+// Four modules share the page: "Prononciation" (dictionary), "Verbes
+// irréguliers" (?m=verbes), "Expressions" (?m=expressions) and "Atelier"
+// (?m=atelier, with its workshops in &s=…).
 function showModule(name) {
   const pron = name === 'pron';
   $('band').hidden = !pron;
   $('result').hidden = !pron;
   $('verbs').hidden = name !== 'verbs';
   $('idioms').hidden = name !== 'idioms';
-  for (const id of ['m-pron', 'm-verbs', 'm-idioms']) $(id).removeAttribute('aria-current');
-  $({ pron: 'm-pron', verbs: 'm-verbs', idioms: 'm-idioms' }[name]).setAttribute('aria-current', 'page');
+  $('atelier').hidden = name !== 'atelier';
+  for (const id of ['m-pron', 'm-verbs', 'm-idioms', 'm-atelier']) $(id).removeAttribute('aria-current');
+  $({ pron: 'm-pron', verbs: 'm-verbs', idioms: 'm-idioms', atelier: 'm-atelier' }[name]).setAttribute('aria-current', 'page');
 }
 
 /** Play a word with a human recording when the dictionary has one, else the device voice. */
@@ -404,8 +407,31 @@ async function playWord(word, btn) {
 
 let verbsMounted = false;
 let idiomsMounted = false;
+const shared = () => ({ playWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, prefetchTv, humanSentences, loadSentences, sayButton, playSentence, findRecording });
+
+function atelierNav(sub) {
+  const url = `?m=atelier${sub ? `&s=${sub}` : ''}`;
+  if (location.search !== url) history.pushState({}, '', url);
+  route();
+  window.scrollTo({ top: 0 });
+}
+
+let atelierShown = null;
 function route() {
   const params = new URLSearchParams(location.search);
+  if (params.get('m') === 'atelier') {
+    stopAudio();
+    hideSugg();
+    showModule('atelier');
+    const sub = isSub(params.get('s')) ? params.get('s') : null;
+    document.title = `${sub ? `${SUBS.find((x) => x.id === sub).title} · ` : ''}Atelier · Dites-le`;
+    // Same workshop again (back from the dictionary…): keep where you were.
+    if (atelierShown !== (sub || 'hub') || sub === null) {
+      atelierShown = sub || 'hub';
+      mountAtelier($('atelier'), sub, shared(), atelierNav);
+    }
+    return;
+  }
   if (params.get('m') === 'expressions') {
     stopAudio();
     hideSugg();
@@ -413,7 +439,7 @@ function route() {
     document.title = 'Expressions idiomatiques · Dites-le';
     if (!idiomsMounted) {
       idiomsMounted = true;
-      mountIdioms($('idioms'), { playWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, prefetchTv, humanSentences, loadSentences, sayButton });
+      mountIdioms($('idioms'), shared());
     }
     return;
   }
@@ -504,6 +530,8 @@ $('search').addEventListener('submit', (e) => { e.preventDefault(); go($('q').va
 $('home').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
 $('m-pron').addEventListener('click', (e) => { e.preventDefault(); history.pushState({}, '', location.pathname); route(); });
 $('m-verbs').addEventListener('click', (e) => { e.preventDefault(); if (new URLSearchParams(location.search).get('m') !== 'verbes') history.pushState({}, '', '?m=verbes'); route(); window.scrollTo({ top: 0 }); });
+$('m-atelier').addEventListener('click', (e) => { e.preventDefault(); atelierShown = null; atelierNav(null); });
+watchDue($('due'));
 $('m-idioms').addEventListener('click', (e) => { e.preventDefault(); if (new URLSearchParams(location.search).get('m') !== 'expressions') history.pushState({}, '', '?m=expressions'); route(); window.scrollTo({ top: 0 }); });
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('button[data-w]');

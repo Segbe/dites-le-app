@@ -9,6 +9,7 @@
 import { h } from './dom.js';
 import { sayButton, humanSentences, loadSentences } from './sentences.js';
 import { watchCards } from './prefetch.js';
+import { addReview, reviewToggle } from './review.js';
 
 const TAG = {
   B: { short: 'base', long: 'forme de base', cls: 't-b' },
@@ -132,7 +133,7 @@ function verbCard(v, mastered) {
   const more = h('button', { type: 'button', class: 'link-btn' }, 'Prononciation détaillée et sens →');
   more.addEventListener('click', () => ctx.openWord(v.inf));
   const nav = h('div', { class: 'cardnav' });
-  const body = h('div', { class: 'vbody' }, examples, more, nav);
+  const body = h('div', { class: 'vbody' }, examples, h('div', { class: 'row' }, more, reviewToggle('verbs', v.inf)), nav);
   // Real recorded sentences with these forms, loaded the first time the card opens.
   let loaded = false;
   const forms = [...new Set([v.inf, ...variants(v.ps), ...variants(v.pp)])];
@@ -151,7 +152,7 @@ function verbCard(v, mastered) {
     requestAnimationFrame(() => { if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' }); });
     if (!loaded) {
       loaded = true;
-      body.insertBefore(humanSentences(forms, sentOpts), more);
+      body.insertBefore(humanSentences(forms, sentOpts), more.parentNode);
     }
   });
   card.prefetch = () => loadSentences(forms, sentOpts);
@@ -282,7 +283,7 @@ function formsQuestion(run) {
     ps.readOnly = pp.readOnly = true;
     const ok = okPs && okPp;
     run.done++;
-    if (ok) run.score++; else run.wrong.push(v.inf);
+    if (ok) run.score++; else { run.wrong.push(v.inf); addReview('verbs', v.inf); }
     recordForms(v.inf, ok);
     out.replaceChildren(
       h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bravo !' : 'Pas tout à fait.'),

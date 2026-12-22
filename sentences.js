@@ -12,22 +12,38 @@ import { playUrl, speak } from './audio.js';
 
 const https = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
 
+// Human recordings of exact sentences, looked up once per sentence.
+const recordings = new Map();
+/** The Tatoeba recording of exactly this sentence, or null. */
+export function findRecording(text) {
+  if (!recordings.has(text)) {
+    const p = api.sentenceAudio(text).catch(() => null);
+    recordings.set(text, p);
+    // No recording (or no network): ask again next time; the API keeps its own cache.
+    p.then((r) => { if (!r) recordings.delete(text); });
+  }
+  return recordings.get(text);
+}
+
+/** Play a sentence: a real voice when there is one, else the device voice. Returns the recording or null. */
+export async function playSentence(text, btn = null) {
+  btn?.classList.add('busy');
+  const found = await findRecording(text);
+  btn?.classList.remove('busy');
+  if (found) playUrl(api.sentenceSources(found), btn);
+  else speak(text, 'en-GB', btn);
+  return found;
+}
+
 export function sayButton(text) {
   const label = h('span', {}, 'écouter');
   const b = h('button', { type: 'button', class: 'say', 'aria-label': 'Écouter la phrase' }, label);
-  let found; // undefined: not checked yet · null: no human recording · object: Tatoeba sentence
   b.addEventListener('click', async () => {
-    if (found === undefined) {
-      b.classList.add('busy');
-      found = await api.sentenceAudio(text).catch(() => null);
-      b.classList.remove('busy');
-      label.textContent = found ? 'écouter · voix humaine' : 'écouter · synthèse';
-      b.title = found
-        ? `Voix : ${found.audio.author} (${found.audio.license}), via Tatoeba`
-        : 'Pas d’enregistrement humain de cette phrase : voix de synthèse de l’appareil';
-    }
-    if (found) playUrl(api.sentenceSources(found), b);
-    else speak(text, 'en-GB', b);
+    const found = await playSentence(text, b);
+    label.textContent = found ? 'écouter · voix humaine' : 'écouter · synthèse';
+    b.title = found
+      ? `Voix : ${found.audio.author} (${found.audio.license}), via Tatoeba`
+      : 'Pas d’enregistrement humain de cette phrase : voix de synthèse de l’appareil';
   });
   return b;
 }

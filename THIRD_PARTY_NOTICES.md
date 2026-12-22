@@ -12,6 +12,10 @@ them. The Docker image you build *does* contain them, so keep this file with it.
 | wordlist-english | npm dependency; data from SCOWL | MIT (package); SCOWL copyright notice included in the package |
 | EasyList, EasyPrivacy | downloaded at build time, unmodified | GPLv3 or CC BY-SA 3.0 (dual), © The EasyList authors, https://easylist.to |
 
+## Word banks written for this project
+
+The idioms, faux amis, phrasal verbs, connected-speech sentences, intonation exercises and shadowing themes in `data/` were written for Dites-le (same licence as the app). Their headwords were checked against English Wiktionary, and each card links to its Wiktionary page; no Wiktionary text is copied into them.
+
 ## Content shown to users at runtime (not stored in the repository)
 
 | Source | Licence | How the app attributes it |
