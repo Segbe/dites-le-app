@@ -1,6 +1,7 @@
 // Module "Atelier" (?m=atelier): six workshops in one place.
 //   ?m=atelier                 the hub (tiles, progress, cards to review)
 //   ?m=atelier&s=fauxamis      Faux amis
+//   ?m=atelier&s=pictures      What is this called? (picture naming game)
 //   ?m=atelier&s=phrasal       Phrasal verbs
 //   ?m=atelier&s=parler        Le parler naturel (connected speech, dictation)
 //   ?m=atelier&s=intonation    Intonation (tags, stress, tones)
@@ -13,11 +14,13 @@ import { idiomsBank } from './idioms.js';
 import { mountSpeech } from './speech.js';
 import { mountIntonation } from './intonation.js';
 import { mountShadowing } from './shadowing.js';
+import { mountPictures } from './pictures.js';
 import { mountReview, reviewCounts, onReviewChange, registerDeck } from './review.js';
 import { withSayIt } from './sayit.js';
 
 export const SUBS = [
   { id: 'fauxamis', title: 'Faux amis', glyph: '≠', desc: 'Actually n’est pas « actuellement ». Les pièges qui trompent les francophones.', bank: fauxamisBank, store: 'dl.fauxamis.v1', unit: 'mots' },
+  { id: 'pictures', title: 'What is this called?', glyph: '?', desc: 'A picture, a few seconds: name it! From “apple” to “shuttlecock”, in four levels.', mount: mountPictures, stat: '424 pictures · 4 levels' },
   { id: 'phrasal', title: 'Phrasal verbs', glyph: 'up', desc: 'Get up, look after, run out of : le verbe et sa particule, avec de vraies voix.', bank: phrasalBank, store: 'dl.phrasal.v1', unit: 'verbes' },
   { id: 'parler', title: 'Le parler naturel', glyph: '∿', desc: '« Whaddaya mean? » Contractions, liaisons, sons avalés, et une dictée.', mount: mountSpeech, stat: '7 phénomènes · dictée' },
   { id: 'intonation', title: 'Intonation', glyph: '↗\uFE0E↘\uFE0E', desc: 'Question tags, mot accentué, voix qui monte ou descend.', mount: mountIntonation, stat: 'Tags · accent · mélodie' },
@@ -70,7 +73,7 @@ function hub(root, go) {
     h('section', { class: 'ahero' },
       h('p', { class: 'akicker' }, 'Atelier'),
       h('h1', {}, 'Aller plus loin que le mot.'),
-      h('p', {}, 'Six ateliers pour comprendre l’anglais tel qu’on le parle et le dire avec naturel. Chacun avec de vraies voix, des exercices, et des révisions qui reviennent au bon moment.'),
+      h('p', {}, 'Sept ateliers pour comprendre l’anglais tel qu’on le parle et le dire avec naturel. Chacun avec de vraies voix, des exercices, et des révisions qui reviennent au bon moment.'),
       due ? h('a', { href: '?m=atelier&s=revisions', class: 'acta', onclick: (e) => { e.preventDefault(); go('revisions'); } }, `↻ ${due} carte${due > 1 ? 's' : ''} à revoir aujourd’hui`) : null),
     h('div', { class: 'agrid' }, SUBS.map(tile)),
     h('p', { class: 'note acredits' }, 'Faux amis et phrasal verbs vérifiés dans le Wiktionary ; phrases et voix de Tatoeba ; extraits télévisés de l’Internet Archive. Vos progrès restent sur cet appareil.'));
@@ -111,12 +114,12 @@ registerDeck({
   },
   flash: (v, ctx) => {
     const say = (text) => {
-      const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${text} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
+      const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${text} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
       b.addEventListener('click', () => ctx.playWord(text.split(' / ')[0], b));
       return withSayIt(b, text.split(' / ')[0], { mini: true });
     };
     return {
-      front: [h('p', { class: 'fq' }, 'Prétérit et participe passé ?'), h('p', { class: 'qbig', lang: 'en' }, v.inf, ' ', say(v.inf)), h('p', { class: 'fr' }, v.fr)],
+      front: [h('p', { class: 'fq' }, 'Past simple and past participle?'), h('p', { class: 'qbig', lang: 'en' }, v.inf, ' ', say(v.inf)), h('p', { class: 'fr' }, v.fr)],
       back: [h('p', { class: 'fa vforms', lang: 'en' }, v.inf, ' – ', h('strong', {}, v.ps), ' ', say(v.ps), ' – ', h('strong', {}, v.pp), ' ', say(v.pp))],
     };
   },

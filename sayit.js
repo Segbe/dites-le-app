@@ -5,14 +5,13 @@
 //
 // Tap again to retry. Speech recognition runs on the device (stt-worker.js:
 // Moonshine Base via Transformers.js); the recording never leaves the phone.
-// The first use downloads the recogniser once (≈ 90 MB), after asking.
+// The first use downloads the recogniser once; the button shows "Loading n%".
 import { h } from './dom.js';
 import { scoreSpeech, verdict } from './score.js';
 import { stopAudio } from './audio.js';
 import { scriptURL } from './trust.js';
 
 const READY_KEY = 'dl.stt.v1';
-const DOWNLOAD_MB = 90;
 const supported = Boolean(globalThis.navigator?.mediaDevices?.getUserMedia && globalThis.MediaRecorder && globalThis.Worker && globalThis.WebAssembly && globalThis.OfflineAudioContext);
 
 // ------------------------------------------------------------- worker
@@ -215,11 +214,6 @@ export function sayIt(text, { mini = false } = {}) {
   async function go() {
     if (state === 'listening') { session?.stop(); return; }
     if (state === 'loading' || state === 'thinking') return;
-    // First use: say what will be downloaded, start on the second tap.
-    if (!ready && !wasReady() && state !== 'confirm') {
-      paint('confirm', `Tap again`, `voice tool, ${DOWNLOAD_MB} MB, once`, `Say it needs a speech recogniser that runs on your phone: about ${DOWNLOAD_MB} MB, downloaded once. Tap again to download it.`);
-      return;
-    }
     stopAudio();
     if (active && active !== api) active.cancel();
     active = api;
@@ -263,4 +257,32 @@ export function sayIt(text, { mini = false } = {}) {
 export function withSayIt(listenBtn, text, opts) {
   const s = sayIt(text, opts);
   return s ? h('span', { class: `sayrow${opts?.mini ? ' mini' : ''}` }, listenBtn, s) : listenBtn;
+}
+
+// ---------------------------------------------- for games (pictures.js)
+/** True when this browser can record and recognise speech. */
+export const canRecognise = () => supported;
+
+/** Get the recogniser ready (download the first time); onProgress(0..1). */
+export async function prepareRecognition(onProgress) {
+  if (!supported) throw new Error('unsupported');
+  if (ready) return;
+  if (onProgress) progressListeners.add(onProgress);
+  try { await warmUp(); } finally { if (onProgress) progressListeners.delete(onProgress); }
+}
+
+/**
+ * Listen once: records until the speaker stops or maxMs, then transcribes.
+ * Returns { done: Promise<string|null>, stop() } (null: nothing was said).
+ */
+export function hearOnce({ maxMs, onLevel, onThinking } = {}) {
+  stopAudio();
+  if (active) active.cancel();
+  const s = record({ maxMs, onLevel });
+  const done = s.done.then(async (audio) => {
+    if (!audio) return null;
+    onThinking?.();
+    return transcribe(audio);
+  });
+  return { done, stop: s.stop };
 }

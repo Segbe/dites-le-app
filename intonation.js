@@ -20,9 +20,9 @@ function load() {
 }
 
 const TONE = {
-  up: { arrow: '↗', label: 'Elle monte' },
-  down: { arrow: '↘', label: 'Elle descend' },
-  updown: { arrow: '↗↘', label: 'Elle monte puis descend' },
+  up: { arrow: '↗', label: 'It goes up' },
+  down: { arrow: '↘', label: 'It goes down' },
+  updown: { arrow: '↗↘', label: 'Up, then down' },
 };
 
 const VIEWS = {
@@ -107,7 +107,7 @@ function stressed(g, i) {
 }
 
 function listen(ctx, text) {
-  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${text} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Écouter');
+  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${text} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Listen');
   b.addEventListener('click', () => ctx.playSentence(text, b));
   return withSayIt(b, text);
 }
@@ -127,40 +127,40 @@ function questionView(ctx, render) {
       if (b.dataset.v === q.right) b.classList.add('right');
       else if (b === chosen) b.classList.add('wrong');
     }
-    const nextB = h('button', { type: 'button', class: 'primary' }, run.i >= run.qs.length - 1 ? 'Voir le résultat' : 'Suivant →');
+    const nextB = h('button', { type: 'button', class: 'primary' }, run.i >= run.qs.length - 1 ? 'See your score' : 'Next →');
     nextB.addEventListener('click', () => { run.i++; run.answered = false; render(); });
-    out.replaceChildren(h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bravo !' : 'Pas tout à fait.'), ...explain(q, ctx), nextB);
+    out.replaceChildren(h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Well done!' : 'Not quite.'), ...explain(q, ctx), nextB);
     nextB.focus({ preventScroll: true });
   };
   let prompt;
   let choices;
   if (q.kind === 'tag') {
     const [a, b] = q.item.s.split('___');
-    prompt = [h('p', { class: 'note' }, 'Quel tag termine la phrase ?'), h('p', { class: 'qsentence', lang: 'en' }, a, h('span', { class: 'blank' }, '_____'), b)];
+    prompt = [h('p', { class: 'note' }, 'Which tag ends the sentence?'), h('p', { class: 'qsentence', lang: 'en' }, a, h('span', { class: 'blank' }, '_____'), b)];
     const buttons = q.options.map((o) => h('button', { type: 'button', class: 'opt', lang: 'en', 'data-v': o }, o));
     buttons.forEach((b) => b.addEventListener('click', () => answer(b.dataset.v, buttons, b)));
     choices = h('div', { class: 'opts two' }, buttons);
   } else if (q.kind === 'meaning') {
-    prompt = [h('p', { class: 'note' }, 'Avec ce mot accentué, que veut-on dire ?'), stressed(q.g, q.x.i)];
+    prompt = [h('p', { class: 'note' }, 'With this word stressed, what do you mean?'), stressed(q.g, q.x.i)];
     const buttons = q.options.map((o) => h('button', { type: 'button', class: 'opt', 'data-v': o }, o));
     buttons.forEach((b) => b.addEventListener('click', () => answer(b.dataset.v, buttons, b)));
     choices = h('div', { class: 'opts' }, buttons);
   } else if (q.kind === 'word') {
-    prompt = [h('p', { class: 'note' }, 'Vous voulez dire :'), h('p', { class: 'qbig' }, `« ${q.x.meaning} »`), h('p', { class: 'note' }, 'Touchez le mot à accentuer.')];
+    prompt = [h('p', { class: 'note' }, 'You mean:'), h('p', { class: 'qbig' }, `« ${q.x.meaning} »`), h('p', { class: 'note' }, 'Tap the word to stress.')];
     const buttons = q.g.words.map((w, i) => h('button', { type: 'button', class: 'wordbtn', lang: 'en', 'data-v': String(i) }, plain(w)));
     buttons.forEach((b) => b.addEventListener('click', () => answer(b.dataset.v, buttons, b)));
     choices = h('div', { class: 'wordrow' }, buttons);
   } else {
-    prompt = [h('p', { class: 'note' }, 'À la fin de cette phrase, la voix…'), h('p', { class: 'qbig', lang: 'en' }, q.item.en)];
+    prompt = [h('p', { class: 'note' }, 'At the end of this sentence, the voice…'), h('p', { class: 'qbig', lang: 'en' }, q.item.en)];
     const buttons = q.options.map((o) => h('button', { type: 'button', class: 'opt tone', 'data-v': o }, h('span', { class: 'arrow' }, TONE[o].arrow), TONE[o].label));
     buttons.forEach((b) => b.addEventListener('click', () => answer(b.dataset.v, buttons, b)));
     choices = h('div', { class: 'opts tones3' }, buttons);
   }
   const pct = Math.round((run.done / run.qs.length) * 100);
   return [
-    h('div', { class: 'pbar' }, h('span', { class: 'pfill', 'data-pct': String(pct) }), h('span', { class: 'plabel' }, `${run.done} / ${run.qs.length} · ${run.score} juste${run.score > 1 ? 's' : ''}`)),
+    h('div', { class: 'pbar' }, h('span', { class: 'pfill', 'data-pct': String(pct) }), h('span', { class: 'plabel' }, `${run.done} / ${run.qs.length} · ${run.score} right`)),
     h('section', { class: 'card quiz' }, prompt, choices, out),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Arrêter')),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Stop')),
   ];
 }
 
@@ -172,12 +172,12 @@ function explain(q, ctx) {
 
 function results(render) {
   const run = state.run;
-  const again = h('button', { type: 'button', class: 'primary' }, 'Recommencer');
+  const again = h('button', { type: 'button', class: 'primary' }, 'Try again');
   again.addEventListener('click', () => { start(); render(); });
   return [h('section', { class: 'card result' },
     h('p', { class: 'big-score' }, `${run.score} / ${run.qs.length}`),
-    h('p', {}, run.score === run.qs.length ? 'Parfait !' : 'Les questions manquées rejoignent vos révisions.'),
-    h('div', { class: 'row' }, again, h('button', { type: 'button', class: 'ghost', onclick: () => { state.run = null; render(); } }, 'Retour')))];
+    h('p', {}, run.score === run.qs.length ? 'Perfect!' : 'The questions you missed go to your reviews.'),
+    h('div', { class: 'row' }, again, h('button', { type: 'button', class: 'ghost', onclick: () => { state.run = null; render(); } }, 'Back')))];
 }
 
 function start() {
@@ -212,9 +212,9 @@ export async function mountIntonation(root, ctx) {
     const head = h('div', { class: 'vhead' }, ctx.header(), h('p', { class: 'note' }, 'La musique de la phrase : les petites questions de fin, le mot qu’on souligne, la voix qui monte ou descend.'), tabs);
     let body;
     if (!state.run) {
-      const go = h('button', { type: 'button', class: 'primary big' }, 'S’entraîner (10 questions)');
+      const go = h('button', { type: 'button', class: 'primary big' }, 'Practise (10 questions)');
       go.addEventListener('click', () => { start(); render(); });
-      body = [rulesCard(VIEWS[state.view]), h('section', { class: 'card' }, h('h2', {}, 'Exemples'), examples(ctx)), h('div', { class: 'row' }, go)];
+      body = [rulesCard(VIEWS[state.view]), h('section', { class: 'card' }, h('h2', {}, 'Examples'), examples(ctx)), h('div', { class: 'row' }, go)];
     } else if (state.run.i >= state.run.qs.length) body = results(render);
     else body = questionView(ctx, render);
     root.replaceChildren(head, ...body);
@@ -238,13 +238,13 @@ registerDeck({
   flash: (it, ctx) => {
     if (it.kind === 'tag') {
       const [a, b] = it.t.s.split('___');
-      return { front: [h('p', { class: 'fq' }, 'Quel tag ?'), h('p', { class: 'qsentence', lang: 'en' }, a, h('span', { class: 'blank' }, '_____'), b)],
+      return { front: [h('p', { class: 'fq' }, 'Which tag?'), h('p', { class: 'qsentence', lang: 'en' }, a, h('span', { class: 'blank' }, '_____'), b)],
         back: [h('p', { class: 'fa', lang: 'en' }, it.t.full, ' ', listen(ctx, it.t.full)), h('p', {}, it.t.note)] };
     }
     if (it.kind === 'tone') {
-      return { front: [h('p', { class: 'fq' }, 'La voix monte ou descend ?'), h('p', { class: 'qbig', lang: 'en' }, it.t.en)],
+      return { front: [h('p', { class: 'fq' }, 'Does the voice go up or down?'), h('p', { class: 'qbig', lang: 'en' }, it.t.en)],
         back: [h('p', { class: 'fa' }, h('span', { class: 'arrow big' }, TONE[it.t.tone].arrow), ' ', TONE[it.t.tone].label), h('p', {}, it.t.note)] };
     }
-    return { front: [h('p', { class: 'fq' }, 'Que veut-on dire ?'), stressed(it.g, it.x.i)], back: [h('p', { class: 'fa' }, it.x.meaning)] };
+    return { front: [h('p', { class: 'fq' }, 'What does it mean?'), stressed(it.g, it.x.i)], back: [h('p', { class: 'fa' }, it.x.meaning)] };
   },
 });

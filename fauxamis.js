@@ -12,8 +12,8 @@ const short = (s) => { const t = s.split(/[,;(.]/)[0].trim(); return t.charAt(0)
 const firstDire = (it) => it.dire.split(/[,;(]/)[0].trim();
 
 function hearButton(ctx, word) {
-  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${word} »` },
-    h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Écouter');
+  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${word} »` },
+    h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Listen');
   b.addEventListener('click', () => ctx.playWord(word, b));
   return withSayIt(b, word);
 }
@@ -41,6 +41,8 @@ export const fauxamisBank = createBank({
   placeholder: 'Chercher un mot (anglais ou français)…',
   intro: (d, known) => `${d.count} mots anglais qui ressemblent au français mais n’ont pas le même sens : actually, library, sensible… Pour chacun, le piège et le bon mot à utiliser.${known ? ` Vous en connaissez ${known}.` : ''}`,
   summary: (it) => [it.en, `≠ ${it.piege}`],
+  // Its "Listen" plays the dictionary recording: look it up ahead of time.
+  listenWord: (it) => it.en,
   search: (it) => [it.en, it.piege, it.sens, it.dire],
   body: (it, ctx) => [
     h('div', { class: 'row ilisten' }, hearButton(ctx, it.en), h('span', { class: 'pos' }, POS[it.pos])),
@@ -57,8 +59,8 @@ export const fauxamisBank = createBank({
   ].filter(Boolean),
   modes: {
     sens: {
-      title: 'Le vrai sens', desc: 'Un mot anglais : choisissez son sens… sans tomber dans le piège.', lang: 'fr',
-      prompt: (it, ctx) => [h('p', { class: 'note' }, 'Que veut dire ce mot ?'),
+      title: 'The real meaning', desc: 'An English word: choose its meaning… without falling into the trap.', lang: 'fr',
+      prompt: (it, ctx) => [h('p', { class: 'note' }, 'What does this word mean?'),
         h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', hearButton(ctx, it.en))],
       right: (it) => short(it.sens),
       // The French look-alike is always one of the wrong answers.
@@ -73,8 +75,8 @@ export const fauxamisBank = createBank({
       },
     },
     dire: {
-      title: 'Le bon mot', desc: 'Un mot français : comment le dire en anglais ?',
-      prompt: (it) => [h('p', { class: 'note' }, 'Comment dit-on en anglais :'), h('p', { class: 'qbig' }, `« ${it.piege} »`)],
+      title: 'The right word', desc: 'A French word: how do you say it in English?',
+      prompt: (it) => [h('p', { class: 'note' }, 'How do you say this in English?'), h('p', { class: 'qbig' }, `« ${it.piege} »`)],
       right: (it) => firstDire(it),
       // The false friend itself is the trap.
       options: (it, list) => {
@@ -87,8 +89,8 @@ export const fauxamisBank = createBank({
       },
     },
     complete: {
-      title: 'Complétez', desc: 'Une phrase où il manque le mot : lequel ?',
-      prompt: (it) => [h('p', { class: 'note' }, 'Quel mot manque ?'),
+      title: 'Fill the gap', desc: 'The word is missing from the sentence: which one?',
+      prompt: (it) => [h('p', { class: 'note' }, 'Which word is missing?'),
         h('p', { class: 'qsentence', lang: 'en' }, blanked(it.ex.en, new RegExp(`\\b${esc(it.key)}\\b`, 'i'))),
         h('p', { class: 'fr' }, it.ex.fr)],
       right: (it) => it.key,
@@ -97,7 +99,7 @@ export const fauxamisBank = createBank({
   },
   feedback: (it, ctx) => [trap(it), example(it, ctx)],
   flash: (it, ctx) => ({
-    front: [h('p', { class: 'fq' }, 'Que veut dire ce mot ?'), h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', hearButton(ctx, it.en))],
+    front: [h('p', { class: 'fq' }, 'What does this word mean?'), h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', hearButton(ctx, it.en))],
     back: [trap(it), example(it, ctx)],
   }),
 });

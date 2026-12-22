@@ -22,11 +22,11 @@ async function loadThemes() {
 
 function recorderButtons(sentence) {
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-    return h('p', { class: 'note' }, 'Votre navigateur ne permet pas d’enregistrer : répétez à voix haute juste après la voix.');
+    return h('p', { class: 'note' }, 'Your browser can’t record: repeat out loud right after the voice.');
   }
-  const mine = h('button', { type: 'button', class: 'ghost', disabled: !myUrl }, 'Ma voix');
-  const both = h('button', { type: 'button', class: 'ghost', disabled: !myUrl }, 'L’original puis moi');
-  const rec = h('button', { type: 'button', class: 'recbtn', 'aria-label': 'M’enregistrer' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), 'M’enregistrer');
+  const mine = h('button', { type: 'button', class: 'ghost', disabled: !myUrl }, 'My voice');
+  const both = h('button', { type: 'button', class: 'ghost', disabled: !myUrl }, 'Original, then me');
+  const rec = h('button', { type: 'button', class: 'recbtn', 'aria-label': 'Record me' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), 'Record me');
   const hint = h('p', { class: 'note', 'aria-live': 'polite' });
   mine.addEventListener('click', () => myUrl && playUrl(myUrl, mine));
   both.addEventListener('click', async () => {
@@ -39,7 +39,7 @@ function recorderButtons(sentence) {
     stopAudio();
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
-      hint.textContent = 'Micro refusé : autorisez-le dans les réglages du navigateur.';
+      hint.textContent = 'Microphone blocked: allow it in your browser settings.';
       return;
     }
     const chunks = [];
@@ -50,15 +50,15 @@ function recorderButtons(sentence) {
       if (myUrl) URL.revokeObjectURL(myUrl);
       myUrl = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
       rec.classList.remove('on');
-      rec.lastChild.textContent = 'Recommencer';
+      rec.lastChild.textContent = 'Record again';
       mine.disabled = both.disabled = false;
-      hint.textContent = 'Écoutez-vous, puis comparez avec l’original.';
+      hint.textContent = 'Listen to yourself, then compare with the original.';
       playUrl(myUrl, mine);
     };
     recorder.start();
     rec.classList.add('on');
     rec.lastChild.textContent = 'Stop';
-    hint.textContent = 'Parlez… (arrêt automatique)';
+    hint.textContent = 'Speak… (stops by itself)';
     // Long enough for the sentence said slowly, never more than 10 s.
     const ms = Math.min(10000, 2500 + sentence.split(/\s+/).length * 450);
     setTimeout(() => recorder?.state === 'recording' && recorder.stop(), ms);
@@ -82,18 +82,18 @@ function player(root, ctx, render) {
   const s = state.list[state.i];
   current = s;
   if (myUrl) { URL.revokeObjectURL(myUrl); myUrl = null; }
-  const play = h('button', { type: 'button', class: 'play bigplay' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Écouter');
+  const play = h('button', { type: 'button', class: 'play bigplay' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Listen');
   play.addEventListener('click', () => playOriginal(play));
-  const slow = h('button', { type: 'button', class: 'ghost small', 'aria-pressed': String(isSlow()) }, 'Ralenti');
+  const slow = h('button', { type: 'button', class: 'ghost small', 'aria-pressed': String(isSlow()) }, 'Slow');
   slow.addEventListener('click', () => { setSlow(!isSlow()); slow.setAttribute('aria-pressed', String(isSlow())); });
-  const hide = h('button', { type: 'button', class: 'ghost small', 'aria-pressed': String(state.hide) }, 'Cacher le texte');
+  const hide = h('button', { type: 'button', class: 'ghost small', 'aria-pressed': String(state.hide) }, 'Hide the text');
   const text = h('div', { class: `shtext${state.hide ? ' masked' : ''}` },
     h('p', { class: 'shen', lang: 'en' }, s.en),
     s.fr ? h('p', { class: 'fr' }, s.fr) : null);
   hide.addEventListener('click', () => { state.hide = !state.hide; hide.setAttribute('aria-pressed', String(state.hide)); text.classList.toggle('masked', state.hide); });
   const t = themes.find((x) => x.id === state.theme);
-  const prev = h('button', { type: 'button', class: 'ghost', disabled: state.i === 0 }, '← Précédente');
-  const next = h('button', { type: 'button', class: 'ghost', disabled: state.i >= state.list.length - 1 }, 'Suivante →');
+  const prev = h('button', { type: 'button', class: 'ghost', disabled: state.i === 0 }, '← Previous');
+  const next = h('button', { type: 'button', class: 'ghost', disabled: state.i >= state.list.length - 1 }, 'Next →');
   prev.addEventListener('click', () => { state.i--; render(); });
   next.addEventListener('click', () => { state.i++; render(); });
   // The next recording starts downloading now: no wait when you move on.
@@ -101,10 +101,10 @@ function player(root, ctx, render) {
   if (nx) for (const u of api.sentenceSources(nx)) { const a = new Audio(); a.preload = 'auto'; a.src = u; }
   return [
     h('div', { class: 'row shtop' },
-      h('button', { type: 'button', class: 'link-btn', onclick: () => { state.list = null; render(); } }, '← Thèmes'),
+      h('button', { type: 'button', class: 'link-btn', onclick: () => { state.list = null; render(); } }, '← Themes'),
       h('span', { class: 'gkicker' }, `${t.title} · ${state.i + 1} / ${state.list.length}`)),
     h('section', { class: 'card shcard' },
-      h('ol', { class: 'steps' }, h('li', {}, 'Écoutez'), h('li', {}, 'Répétez en même temps ou juste après'), h('li', {}, 'Comparez')),
+      h('ol', { class: 'steps' }, h('li', {}, 'Listen'), h('li', {}, 'Repeat with it or right after'), h('li', {}, 'Compare')),
       text,
       h('div', { class: 'row' }, play, sayIt(s.en), slow, hide),
       recorderButtons(s.en),
@@ -142,8 +142,8 @@ export async function mountShadowing(root, ctx) {
         b.addEventListener('click', () => { b.classList.add('busy'); openTheme(t, render, root); });
         return b;
       }));
-      root.replaceChildren(head, msg ? h('p', { class: 'msg' }, msg) : null, h('h2', {}, 'Choisissez un thème'), grid,
-        h('p', { class: 'note' }, 'Phrases enregistrées par les bénévoles de Tatoeba. Votre voix reste sur cet appareil.'));
+      root.replaceChildren(...[head, msg ? h('p', { class: 'msg' }, msg) : null, h('h2', {}, 'Choose a theme'), grid,
+        h('p', { class: 'note' }, 'Sentences recorded by Tatoeba volunteers. Your voice stays on this device.')].filter(Boolean));
       return;
     }
     root.replaceChildren(head, ...player(root, ctx, render));

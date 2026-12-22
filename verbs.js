@@ -13,9 +13,9 @@ import { addReview, reviewToggle } from './review.js';
 import { withSayIt } from './sayit.js';
 
 const TAG = {
-  B: { short: 'base', long: 'forme de base', cls: 't-b' },
-  PS: { short: 'prétérit', long: 'prétérit (past simple)', cls: 't-ps' },
-  PP: { short: 'p. passé', long: 'participe passé', cls: 't-pp' },
+  B: { short: 'base', long: 'base form', cls: 't-b' },
+  PS: { short: 'past', long: 'past simple', cls: 't-ps' },
+  PP: { short: 'p. part.', long: 'past participle', cls: 't-pp' },
   E: { short: 'expr.', long: 'expression', cls: 't-e' },
 };
 const STORE = 'dl.verbs.v1';
@@ -85,7 +85,7 @@ function pill(tag) {
 }
 
 function listenButton(word, label) {
-  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${word} »` },
+  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${word} »` },
     h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label ?? word);
   b.addEventListener('click', () => ctx.playWord(word, b));
   return withSayIt(b, word, { mini: true });
@@ -145,7 +145,7 @@ function verbCard(v, mastered) {
         h('span', { class: 'arrow', 'aria-hidden': 'true' }, '→'), h('span', { lang: 'en' }, formLabel(v.ps)),
         h('span', { class: 'arrow', 'aria-hidden': 'true' }, '→'), h('span', { lang: 'en' }, formLabel(v.pp))),
       h('span', { class: 'vfr' }, v.fr, mastered ? h('span', { class: 'ok-badge', title: 'Formes réussies à l’entraînement' }, ' ✓') : null)),
-    h('div', { class: 'vlisten' }, h('span', { class: 'note' }, 'Écouter : '),
+    h('div', { class: 'vlisten' }, h('span', { class: 'note' }, 'Listen: '),
       listenButton(v.inf), h('span', { class: 'arrow' }, '→'), formButtons(v.ps), h('span', { class: 'arrow' }, '→'), formButtons(v.pp)),
     body);
   card.addEventListener('toggle', () => {
@@ -156,7 +156,8 @@ function verbCard(v, mastered) {
       body.insertBefore(humanSentences(forms, sentOpts), more.parentNode);
     }
   });
-  card.prefetch = () => loadSentences(forms, sentOpts);
+  // Sentences and the recordings of the three forms, before the card opens.
+  card.prefetch = () => Promise.all([loadSentences(forms, sentOpts), ...[v.inf, ...variants(v.ps), ...variants(v.pp)].map((w) => ctx.prefetchWord?.(w))]);
   card.nav = nav;
   card.label = v.inf;
   return card;
@@ -233,16 +234,16 @@ function startRun(mode, items) {
 function practiceSetup() {
   const verbs = practiceVerbs();
   const formsBtn = h('button', { type: 'button', class: 'choice' },
-    h('strong', {}, 'Les formes'), h('span', {}, `Écrivez le prétérit et le participe passé de ${Math.min(verbs.length, 20)} verbes.`));
+    h('strong', {}, 'The forms'), h('span', {}, `Write the past simple and the past participle of ${Math.min(verbs.length, 20)} verbs.`));
   formsBtn.addEventListener('click', () => startRun('forms', shuffle([...verbs]).slice(0, 20)));
   const trBtn = h('button', { type: 'button', class: 'choice' },
-    h('strong', {}, 'Traduction'), h('span', {}, 'Traduisez 10 phrases du français vers l’anglais et indiquez la forme du verbe utilisée.'));
+    h('strong', {}, 'Translation'), h('span', {}, 'Translate 10 sentences from French into English and say which verb form you used.'));
   trBtn.addEventListener('click', () => {
     const ex = verbs.flatMap((name) => data.data[name].ex.map((e) => ({ ...e, inf: name })));
     startRun('translate', shuffle(ex).slice(0, 10));
   });
   return [
-    h('p', { class: 'note' }, 'Choisissez une famille (ou tous les verbes), puis un exercice.'),
+    h('p', { class: 'note' }, 'Pick a family (or all verbs), then an exercise.'),
     h('div', { class: 'stickybar' }, groupChips(state.practiceGroup, (n) => { state.practiceGroup = n; render(); }, true)),
     h('div', { class: 'choices' }, formsBtn, trBtn),
   ];
@@ -252,22 +253,22 @@ function progressBar(run) {
   const pct = Math.round((run.done / run.items.length) * 100);
   return h('div', { class: 'pbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(run.items.length), 'aria-valuenow': String(run.done) },
     h('span', { class: 'pfill', style: null, 'data-pct': String(pct) }),
-    h('span', { class: 'plabel' }, `${run.done} / ${run.items.length} · ${run.score} juste${run.score > 1 ? 's' : ''}`));
+    h('span', { class: 'plabel' }, `${run.done} / ${run.items.length} · ${run.score} right`));
 }
 
 function nextButton(run) {
   const last = run.i >= run.items.length - 1;
-  const b = h('button', { type: 'button', class: 'primary' }, last ? 'Voir le résultat' : 'Suivant →');
+  const b = h('button', { type: 'button', class: 'primary' }, last ? 'See your score' : 'Next →');
   b.addEventListener('click', () => { run.i++; run.answered = false; render(); root.querySelector('input, textarea')?.focus(); });
   return b;
 }
 
 function formsQuestion(run) {
   const v = data.data[run.items[run.i]];
-  const ps = h('input', { id: 'q-ps', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'en', placeholder: 'prétérit' });
-  const pp = h('input', { id: 'q-pp', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'en', placeholder: 'participe passé' });
+  const ps = h('input', { id: 'q-ps', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'en', placeholder: 'past simple' });
+  const pp = h('input', { id: 'q-pp', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'en', placeholder: 'past participle' });
   const out = h('div', { class: 'feedback', 'aria-live': 'polite' });
-  const check = h('button', { type: 'submit', class: 'primary' }, 'Vérifier');
+  const check = h('button', { type: 'submit', class: 'primary' }, 'Check');
   const form = h('form', { class: 'quiz card', novalidate: true },
     h('p', { class: 'qfr' }, v.fr),
     h('p', { class: 'v3 big' }, h('span', { class: 'vinf', lang: 'en' }, v.inf), h('span', { class: 'arrow' }, '→'), ps, h('span', { class: 'arrow' }, '→'), pp),
@@ -287,9 +288,9 @@ function formsQuestion(run) {
     if (ok) run.score++; else { run.wrong.push(v.inf); addReview('verbs', v.inf); }
     recordForms(v.inf, ok);
     out.replaceChildren(
-      h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bravo !' : 'Pas tout à fait.'),
+      h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Well done!' : 'Not quite.'),
       h('p', { class: 'v3' }, listenButton(v.inf), h('span', { class: 'arrow' }, '→'), formButtons(v.ps), h('span', { class: 'arrow' }, '→'), formButtons(v.pp)),
-      h('p', { class: 'note' }, `Famille : ${data.groups.find((g) => g.verbs.includes(v.inf)).pattern}`),
+      h('p', { class: 'note' }, `Family: ${data.groups.find((g) => g.verbs.includes(v.inf)).pattern}`),
       nextButton(run));
     check.remove();
     updateBar();
@@ -300,7 +301,7 @@ function formsQuestion(run) {
 function translateQuestion(run) {
   const e = run.items[run.i];
   const v = data.data[e.inf];
-  const answer = h('textarea', { id: 'q-en', rows: '3', lang: 'en', autocapitalize: 'sentences', spellcheck: 'false', placeholder: 'Votre traduction en anglais…' });
+  const answer = h('textarea', { id: 'q-en', rows: '3', lang: 'en', autocapitalize: 'sentences', spellcheck: 'false', placeholder: 'Your English translation…' });
   let picked = null;
   const tagBtns = Object.entries(TAG).map(([k, t]) => {
     const b = h('button', { type: 'button', class: `pill-btn ${t.cls}`, 'aria-pressed': 'false' }, t.long);
@@ -312,13 +313,13 @@ function translateQuestion(run) {
     return b;
   });
   const out = h('div', { class: 'feedback', 'aria-live': 'polite' });
-  const check = h('button', { type: 'submit', class: 'primary' }, 'Vérifier');
+  const check = h('button', { type: 'submit', class: 'primary' }, 'Check');
   const form = h('form', { class: 'quiz card', novalidate: true },
-    h('p', { class: 'qverb' }, 'Verbe : ', h('strong', { lang: 'en' }, v.inf), ` (${v.fr})`),
+    h('p', { class: 'qverb' }, 'Verb: ', h('strong', { lang: 'en' }, v.inf), ` (${v.fr})`),
     h('p', { class: 'qsentence' }, e.fr),
-    h('label', { for: 'q-en', class: 'sr' }, 'Traduction en anglais'),
+    h('label', { for: 'q-en', class: 'sr' }, 'English translation'),
     answer,
-    h('p', { class: 'note' }, 'Quelle forme du verbe avez-vous utilisée ?'),
+    h('p', { class: 'note' }, 'Which verb form did you use?'),
     h('div', { class: 'pill-row' }, tagBtns),
     h('div', { class: 'row' }, check),
     out);
@@ -335,12 +336,12 @@ function translateQuestion(run) {
     if (ok) run.score++; else run.wrong.push(e);
     const say = sayButton(e.en.replace(/\*/g, ''));
     out.replaceChildren(
-      h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bien joué !' : 'À revoir.'),
+      h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Well played!' : 'Review this one.'),
       h('ul', { class: 'checks' },
-        h('li', { class: formOk ? 'good' : 'bad' }, formOk ? 'Bonne forme du verbe : ' : 'Forme attendue : ', h('strong', { lang: 'en' }, starred(e.en).join(' … '))),
-        h('li', { class: tagOk ? 'good' : 'bad' }, tagOk ? 'Bon choix : ' : 'C’était : ', pill(e.tag), ' ', TAG[e.tag].long)),
-      h('p', { class: 'model' }, h('span', { class: 'note' }, 'Traduction modèle : '), h('span', { lang: 'en' }, sentence(e.en, TAG[e.tag].cls)), ' ', say),
-      h('p', { class: 'note' }, 'D’autres traductions peuvent être justes : seule la forme du verbe est vérifiée.'),
+        h('li', { class: formOk ? 'good' : 'bad' }, formOk ? 'Right verb form: ' : 'Expected form: ', h('strong', { lang: 'en' }, starred(e.en).join(' … '))),
+        h('li', { class: tagOk ? 'good' : 'bad' }, tagOk ? 'Right choice: ' : 'It was: ', pill(e.tag), ' ', TAG[e.tag].long)),
+      h('p', { class: 'model' }, h('span', { class: 'note' }, 'Model translation: '), h('span', { lang: 'en' }, sentence(e.en, TAG[e.tag].cls)), ' ', say),
+      h('p', { class: 'note' }, 'Other translations can be right too: only the verb form is checked.'),
       nextButton(run));
     check.remove();
     updateBar();
@@ -358,21 +359,21 @@ function paintBars() {
 }
 
 function results(run) {
-  const again = h('button', { type: 'button', class: 'primary' }, 'Recommencer');
+  const again = h('button', { type: 'button', class: 'primary' }, 'Try again');
   again.addEventListener('click', () => {
     const items = run.mode === 'forms' ? shuffle([...run.items]) : shuffle([...run.items]);
     startRun(run.mode, items);
   });
-  const retry = run.wrong.length ? h('button', { type: 'button', class: 'ghost' }, `Revoir mes ${run.wrong.length} erreur${run.wrong.length > 1 ? 's' : ''}`) : null;
+  const retry = run.wrong.length ? h('button', { type: 'button', class: 'ghost' }, `Redo my ${run.wrong.length} mistake${run.wrong.length > 1 ? 's' : ''}`) : null;
   retry?.addEventListener('click', () => startRun(run.mode, shuffle([...run.wrong])));
-  const back = h('button', { type: 'button', class: 'ghost' }, 'Choisir un autre exercice');
+  const back = h('button', { type: 'button', class: 'ghost' }, 'Choose another exercise');
   back.addEventListener('click', () => { state.run = null; render(); });
   const pct = Math.round((run.score / run.items.length) * 100);
   return h('section', { class: 'card result' },
     h('p', { class: 'big-score' }, `${run.score} / ${run.items.length}`),
-    h('p', {}, pct === 100 ? 'Parfait !' : pct >= 70 ? 'Très bien, continuez !' : 'Continuez à vous entraîner : revoyez la famille dans « Apprendre ».'),
+    h('p', {}, pct === 100 ? 'Perfect!' : pct >= 70 ? 'Very good, keep going!' : 'Keep practising: look at the family again in the « Apprendre » tab.'),
     run.mode === 'forms' && run.wrong.length
-      ? h('p', { class: 'note' }, 'À revoir : ', run.wrong.map((n, i) => [i ? ', ' : '', h('strong', { lang: 'en' }, n)]))
+      ? h('p', { class: 'note' }, 'To review: ', run.wrong.map((n, i) => [i ? ', ' : '', h('strong', { lang: 'en' }, n)]))
       : null,
     h('div', { class: 'row' }, again, retry, back));
 }
@@ -384,7 +385,7 @@ function practiceView() {
   return [
     progressBar(run),
     run.mode === 'forms' ? formsQuestion(run) : translateQuestion(run),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Arrêter l’exercice')),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Stop the exercise')),
   ];
 }
 

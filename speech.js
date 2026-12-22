@@ -68,7 +68,7 @@ function learnView(ctx, render) {
   const cards = c.ids.map((id) => sentenceCard(byId.get(id), ctx));
   requestAnimationFrame(() => { stopWatch(); stopWatch = watchCards(cards, 4); });
   const next = n < data.cats.length - 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.cat = data.cats[n + 1].id; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, `${data.cats[n + 1].title} →`) : null;
-  const dictate = h('button', { type: 'button', class: 'primary', onclick: () => { state.view = 'dict'; state.dictCat = c.id; startDictation(c.ids); render(); } }, 'Faire la dictée de ce thème');
+  const dictate = h('button', { type: 'button', class: 'primary', onclick: () => { state.view = 'dict'; state.dictCat = c.id; startDictation(c.ids); render(); } }, 'Take the dictation for this theme');
   return [
     h('div', { class: 'stickybar' }, chips),
     h('section', { class: 'ghead card' }, h('p', { class: 'gkicker' }, `${n + 1} / ${data.cats.length} · ${c.ids.length} phrases`), h('h2', {}, c.title), h('p', {}, c.desc)),
@@ -82,7 +82,7 @@ function startDictation(ids) {
 }
 
 function dictSetup(render) {
-  const all = h('button', { type: 'button', class: 'gchip', 'aria-pressed': String(state.dictCat === '') }, 'Tout mélanger');
+  const all = h('button', { type: 'button', class: 'gchip', 'aria-pressed': String(state.dictCat === '') }, 'Mix everything');
   all.addEventListener('click', () => { state.dictCat = ''; render(); });
   const chips = h('div', { class: 'gchips' }, all, data.cats.map((x) => {
     const b = h('button', { type: 'button', class: 'gchip', 'aria-pressed': String(state.dictCat === x.id) }, x.title);
@@ -90,13 +90,13 @@ function dictSetup(render) {
     return b;
   }));
   const ids = state.dictCat ? catOf(state.dictCat).ids : data.items.map((x) => x.id);
-  const go = h('button', { type: 'button', class: 'primary big' }, `Commencer la dictée (${Math.min(10, ids.length)} phrases)`);
+  const go = h('button', { type: 'button', class: 'primary big' }, `Start the dictation (${Math.min(10, ids.length)} sentences)`);
   go.addEventListener('click', () => { startDictation(ids); render(); });
   return [
     h('section', { class: 'card dhow' },
-      h('h2', {}, 'Dictée'),
-      h('p', {}, 'Écoutez une phrase, autant de fois que vous voulez, puis écrivez-la. Les formes courtes comptent : « I’m » ou « I am », « gonna » ou « going to ».'),
-      h('p', { class: 'note' }, 'Voix humaine quand Tatoeba a enregistré la phrase, sinon la voix de votre appareil (elle enchaîne moins les mots).')),
+      h('h2', {}, 'Dictation'),
+      h('p', {}, 'Listen to a sentence as many times as you like, then write it. Short forms count: “I’m” or “I am”, “gonna” or “going to”.'),
+      h('p', { class: 'note' }, 'A human voice when Tatoeba has recorded the sentence, otherwise your device’s voice (it links words less).')),
     h('div', { class: 'stickybar' }, chips),
     h('div', { class: 'row' }, go),
   ];
@@ -105,18 +105,18 @@ function dictSetup(render) {
 function dictQuestion(ctx, render) {
   const run = state.run;
   const it = run.items[run.i];
-  const play = h('button', { type: 'button', class: 'play bigplay' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Écouter');
+  const play = h('button', { type: 'button', class: 'play bigplay' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Listen');
   const voice = h('p', { class: 'note' });
   play.addEventListener('click', async () => {
     run.plays++;
     const rec = await ctx.playSentence(it.en, play);
-    voice.textContent = rec ? `Voix humaine : ${rec.audio.author || 'anonyme'} (${rec.audio.license}), Tatoeba` : 'Voix de synthèse de l’appareil';
-    play.lastChild.textContent = 'Réécouter';
+    voice.textContent = rec ? `Human voice: ${rec.audio.author || 'anonymous'} (${rec.audio.license}), Tatoeba` : 'Device voice (synthesised)';
+    play.lastChild.textContent = 'Listen again';
   });
-  const input = h('input', { type: 'text', class: 'dinput', lang: 'en', placeholder: 'Écrivez ce que vous entendez…', 'aria-label': 'Ce que vous entendez', autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false', enterkeyhint: 'done' });
+  const input = h('input', { type: 'text', class: 'dinput', lang: 'en', placeholder: 'Write what you hear…', 'aria-label': 'What you hear', autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false', enterkeyhint: 'done' });
   const out = h('div', { class: 'feedback', 'aria-live': 'polite' });
-  const check = h('button', { type: 'button', class: 'primary' }, 'Vérifier');
-  const reveal = h('button', { type: 'button', class: 'link-btn' }, 'Je ne sais pas');
+  const check = h('button', { type: 'button', class: 'primary' }, 'Check');
+  const reveal = h('button', { type: 'button', class: 'link-btn' }, 'I don’t know');
   const finish = (given) => {
     if (run.checked) return;
     run.checked = true;
@@ -124,10 +124,10 @@ function dictQuestion(ctx, render) {
     check.hidden = reveal.hidden = true;
     const d = diff(it.en, given);
     if (d.right) run.score++; else { run.wrong.push(it); addReview('speech', it.id); }
-    const nextB = h('button', { type: 'button', class: 'primary' }, run.i >= run.items.length - 1 ? 'Voir le résultat' : 'Suivant →');
+    const nextB = h('button', { type: 'button', class: 'primary' }, run.i >= run.items.length - 1 ? 'See your score' : 'Next →');
     nextB.addEventListener('click', () => { run.i++; run.checked = false; run.plays = 0; render(); });
     out.replaceChildren(
-      h('p', { class: d.right ? 'good' : 'bad' }, d.right ? 'Parfait !' : given.trim() ? `${d.ok.filter(Boolean).length} mot${d.ok.filter(Boolean).length > 1 ? 's' : ''} sur ${d.words.length}.` : 'La voici :'),
+      h('p', { class: d.right ? 'good' : 'bad' }, d.right ? 'Perfect!' : given.trim() ? `${d.ok.filter(Boolean).length} word${d.ok.filter(Boolean).length > 1 ? 's' : ''} out of ${d.words.length}.` : 'Here it is:'),
       h('p', { class: 'dwords', lang: 'en' }, d.words.map((w, i) => h('span', { class: d.ok[i] ? 'w ok' : 'w miss' }, w))),
       h('p', { class: 'spwritten', lang: 'en' }, it.en, ' ', sayIt(it.en)),
       heardLine(it),
@@ -139,7 +139,7 @@ function dictQuestion(ctx, render) {
   reveal.addEventListener('click', () => finish(''));
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); finish(input.value); } });
   const pct = Math.round((run.i / run.items.length) * 100);
-  const bar = h('div', { class: 'pbar' }, h('span', { class: 'pfill', 'data-pct': String(pct) }), h('span', { class: 'plabel' }, `${run.i + 1} / ${run.items.length} · ${run.score} juste${run.score > 1 ? 's' : ''}`));
+  const bar = h('div', { class: 'pbar' }, h('span', { class: 'pfill', 'data-pct': String(pct) }), h('span', { class: 'plabel' }, `${run.i + 1} / ${run.items.length} · ${run.score} right`));
   // Look up the next recording while this one is being typed.
   const nx = run.items[run.i + 1];
   if (nx) ctx.findRecording(nx.en);
@@ -150,16 +150,16 @@ function dictQuestion(ctx, render) {
       input,
       h('div', { class: 'row' }, check, reveal),
       out),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Arrêter la dictée'))];
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Stop the dictation'))];
 }
 
 function dictResults(render) {
   const run = state.run;
-  const again = h('button', { type: 'button', class: 'primary' }, 'Une autre dictée');
+  const again = h('button', { type: 'button', class: 'primary' }, 'Another dictation');
   again.addEventListener('click', () => { state.run = null; render(); });
   return [h('section', { class: 'card result' },
     h('p', { class: 'big-score' }, `${run.score} / ${run.items.length}`),
-    h('p', {}, run.score === run.items.length ? 'Une oreille d’anglophone !' : 'Les phrases manquées rejoignent vos révisions.'),
+    h('p', {}, run.score === run.items.length ? 'A native speaker’s ear!' : 'The sentences you missed go to your reviews.'),
     run.wrong.length ? h('ul', { class: 'dmiss', lang: 'en' }, run.wrong.map((x) => h('li', {}, x.en))) : null,
     h('div', { class: 'row' }, again))];
 }
@@ -198,10 +198,10 @@ registerDeck({
   title: 'Le parler naturel',
   load,
   flash: (it, ctx) => {
-    const play = h('button', { type: 'button', class: 'play' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Écouter');
+    const play = h('button', { type: 'button', class: 'play' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Listen');
     play.addEventListener('click', () => ctx.playSentence(it.en, play));
     return {
-      front: [h('p', { class: 'fq' }, 'Qu’entendez-vous ?'), h('div', { class: 'row' }, play)],
+      front: [h('p', { class: 'fq' }, 'What do you hear?'), h('div', { class: 'row' }, play)],
       back: [h('p', { class: 'spwritten', lang: 'en' }, it.en, ' ', sayIt(it.en)), heardLine(it), h('p', { class: 'spnote' }, it.note)],
     };
   },

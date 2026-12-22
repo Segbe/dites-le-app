@@ -116,15 +116,15 @@ function nextDueText() {
   const later = Object.values(load().items).map((c) => c.d).filter((d) => d > t).sort((a, b) => a - b)[0];
   if (later == null) return '';
   const n = later - t;
-  return n === 1 ? 'Prochaines cartes : demain.' : `Prochaines cartes dans ${n} jours.`;
+  return n === 1 ? 'Next cards: tomorrow.' : `Next cards in ${n} days.`;
 }
 
 /** Box ladder: how many cards in each box. */
 function ladder() {
   const counts = WAIT.map(() => 0);
   for (const c of Object.values(load().items)) counts[c.b]++;
-  const names = ['Nouvelles', '1 jour', '3 jours', '1 semaine', '2 semaines', 'Acquises'];
-  return h('ol', { class: 'ladder', 'aria-label': 'Cartes par étape' },
+  const names = ['New', '1 day', '3 days', '1 week', '2 weeks', 'Learned'];
+  return h('ol', { class: 'ladder', 'aria-label': 'Cards per step' },
     counts.map((n, i) => h('li', { class: `step s${i}` }, h('b', {}, String(n)), h('span', {}, names[i]))));
 }
 
@@ -135,7 +135,7 @@ export function mountReview(root, ctx) {
   const render = async () => {
     if (!session) {
       const { due, total } = reviewCounts();
-      const start = h('button', { type: 'button', class: 'primary big' }, due ? `Réviser ${Math.min(due, MAX_SESSION)} carte${due > 1 ? 's' : ''}` : 'Rien à réviser aujourd’hui');
+      const start = h('button', { type: 'button', class: 'primary big' }, due ? `Review ${Math.min(due, MAX_SESSION)} card${due > 1 ? 's' : ''}` : 'Nothing to review today');
       start.disabled = !due;
       start.addEventListener('click', async () => {
         start.disabled = true;
@@ -145,12 +145,12 @@ export function mountReview(root, ctx) {
       });
       root.replaceChildren(top(), 
         h('section', { class: 'card rvhome' },
-          h('p', { class: 'rvbig' }, h('b', {}, String(due)), due > 1 ? ' cartes à revoir aujourd’hui' : ' carte à revoir aujourd’hui'),
+          h('p', { class: 'rvbig' }, h('b', {}, String(due)), due === 1 ? ' card to review today' : ' cards to review today'),
           total ? ladder() : null,
           h('div', { class: 'row' }, start),
           h('p', { class: 'note' }, total
-            ? `${total} carte${total > 1 ? 's' : ''} en tout. ${nextDueText()}`
-            : 'Votre boîte est vide. Les réponses manquées dans les exercices y arrivent toutes seules ; vous pouvez aussi toucher « + À réviser » sur une fiche.')),
+            ? `${total} card${total > 1 ? 's' : ''} in all. ${nextDueText()}`
+            : 'Your box is empty. Answers you miss in the exercises land here on their own; you can also tap « + À réviser » on a card.')),
         h('section', { class: 'card rvhow' },
           h('h2', {}, 'Comment ça marche'),
           h('p', {}, 'Chaque carte revient de moins en moins souvent quand vous la savez : le lendemain, puis 3 jours plus tard, une semaine, deux semaines, un mois. Si vous l’avez oubliée, elle repart au début.'),
@@ -159,11 +159,11 @@ export function mountReview(root, ctx) {
     }
     const s = session;
     if (s.i >= s.cards.length) {
-      const again = h('button', { type: 'button', class: 'primary' }, 'Terminé');
+      const again = h('button', { type: 'button', class: 'primary' }, 'Done');
       again.addEventListener('click', () => { session = null; render(); });
       root.replaceChildren(top(), h('section', { class: 'card result' },
         h('p', { class: 'big-score' }, `${s.ok} / ${s.cards.length}`),
-        h('p', {}, s.ok === s.cards.length ? 'Tout juste : bravo !' : 'Les cartes manquées reviendront demain.'),
+        h('p', {}, s.ok === s.cards.length ? 'All right: well done!' : 'The cards you missed come back tomorrow.'),
         h('p', { class: 'note' }, nextDueText()),
         h('div', { class: 'row' }, again)));
       ctx.done?.();
@@ -173,9 +173,9 @@ export function mountReview(root, ctx) {
     const deck = decks.get(c.deck);
     const f = deck.flash(c.it, ctx);
     const back = h('div', { class: 'fback', hidden: true }, f.back);
-    const reveal = h('button', { type: 'button', class: 'primary' }, 'Voir la réponse');
-    const knew = h('button', { type: 'button', class: 'primary good' }, '✓ Je savais');
-    const forgot = h('button', { type: 'button', class: 'ghost' }, '↺ À revoir');
+    const reveal = h('button', { type: 'button', class: 'primary' }, 'Show the answer');
+    const knew = h('button', { type: 'button', class: 'primary good' }, '✓ I knew it');
+    const forgot = h('button', { type: 'button', class: 'ghost' }, '↺ Again');
     const answer = h('div', { class: 'row fbtns', hidden: true }, forgot, knew);
     reveal.addEventListener('click', () => { back.hidden = false; answer.hidden = false; reveal.hidden = true; knew.focus(); });
     const next = (ok) => { grade(c.key, ok); if (ok) s.ok++; s.i++; render(); };
@@ -190,7 +190,7 @@ export function mountReview(root, ctx) {
         back,
         h('div', { class: 'row' }, reveal),
         answer),
-      h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { session = null; render(); } }, '← Arrêter')));
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { session = null; render(); } }, '← Stop')));
     for (const el of root.querySelectorAll('.pfill')) el.style.width = `${el.dataset.pct}%`;
     reveal.focus({ preventScroll: true });
   };

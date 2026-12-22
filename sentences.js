@@ -1,6 +1,6 @@
 // Example sentences: recorded by real people (Tatoeba) or written (Wiktionary,
 // Tatoeba, Wikipedia) and read by the device's voice; always labelled.
-//  • sayButton(text): "écouter" for an example sentence. It plays a human
+//  • sayButton(text): "listen" for an example sentence. It plays a human
 //    recording of that exact sentence when Tatoeba has one, otherwise the
 //    device's voice, and says which one it is.
 //  • humanSentences(forms): sentences containing the word: real recordings
@@ -26,10 +26,18 @@ export function findRecording(text) {
   return recordings.get(text);
 }
 
-/** Play a sentence: a real voice when there is one, else the device voice. Returns the recording or null. */
+/** Resolves with the promise's value, or with null after ms (the promise keeps going). */
+export const within = (p, ms) => Promise.race([p, new Promise((r) => { setTimeout(() => r(null), ms); })]);
+
+/**
+ * Play a sentence: a real voice when there is one, else the device voice.
+ * Sound starts within 1.2 s: if the recording isn't found by then (slow
+ * network, Tatoeba down), the device voice plays now and the search goes on,
+ * so the next tap gets the human voice. Returns the recording or null.
+ */
 export async function playSentence(text, btn = null) {
   btn?.classList.add('busy');
-  const found = await findRecording(text);
+  const found = await within(findRecording(text), 1200);
   btn?.classList.remove('busy');
   if (found) playUrl(api.sentenceSources(found), btn);
   else speak(text, 'en-GB', btn);
@@ -37,11 +45,11 @@ export async function playSentence(text, btn = null) {
 }
 
 export function sayButton(text) {
-  const label = h('span', {}, 'écouter');
-  const b = h('button', { type: 'button', class: 'say', 'aria-label': 'Écouter la phrase' }, label);
+  const label = h('span', {}, 'listen');
+  const b = h('button', { type: 'button', class: 'say', 'aria-label': 'Listen to the sentence' }, label);
   b.addEventListener('click', async () => {
     const found = await playSentence(text, b);
-    label.textContent = found ? 'écouter · voix humaine' : 'écouter · synthèse';
+    label.textContent = found ? 'listen · human voice' : 'listen · device voice';
     b.title = found
       ? `Voix : ${found.audio.author} (${found.audio.license}), via Tatoeba`
       : 'Pas d’enregistrement humain de cette phrase : voix de synthèse de l’appareil';
@@ -77,7 +85,7 @@ function idiomFilter(match, avoid) {
 const plainKey = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 function humanItem(s, forms, re) {
-  const play = h('button', { type: 'button', class: 'form-btn', 'aria-label': 'Écouter (voix humaine)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
+  const play = h('button', { type: 'button', class: 'form-btn', 'aria-label': 'Listen (human voice)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
   play.addEventListener('click', () => playUrl(api.sentenceSources(s), play));
   const page = https(s.page);
   return h('li', {}, h('span', { class: 'hs-btns' }, play, sayIt(s.en, { mini: true })),
@@ -89,7 +97,7 @@ function humanItem(s, forms, re) {
 }
 
 function writtenItem(s, forms, re) {
-  const play = h('button', { type: 'button', class: 'form-btn synth', 'aria-label': 'Écouter (voix de synthèse)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
+  const play = h('button', { type: 'button', class: 'form-btn synth', 'aria-label': 'Listen (device voice)' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
   play.addEventListener('click', () => speak(s.en, 'en-GB', play));
   const page = https(s.page);
   const src = page ? h('a', { href: page, rel: 'noopener noreferrer' }, s.source) : s.source;

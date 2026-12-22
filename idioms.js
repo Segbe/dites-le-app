@@ -12,8 +12,8 @@ import { withSayIt } from './sayit.js';
 const re = (it) => matcher(it.match);
 const spoken = (it) => it.say.toLowerCase();
 
-export function listenButton(ctx, text, label = 'Écouter') {
-  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${text} »` },
+export function listenButton(ctx, text, label = 'Listen') {
+  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${text} »` },
     h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label);
   b.addEventListener('click', () => ctx.speak(text, 'en-GB', b));
   return withSayIt(b, text);
@@ -59,19 +59,19 @@ export const idiomsBank = createBank({
   ].filter(Boolean),
   modes: {
     sens: {
-      title: 'Le sens', desc: 'Une expression anglaise : choisissez ce qu’elle veut dire.', lang: 'fr',
-      prompt: (it, ctx) => [h('p', { class: 'note' }, 'Que veut dire cette expression ?'),
+      title: 'The meaning', desc: 'An English idiom: choose what it means.', lang: 'fr',
+      prompt: (it, ctx) => [h('p', { class: 'note' }, 'What does this idiom mean?'),
         h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, spoken(it), ''))],
       right: (it) => it.sens, field: (x) => x.sens,
     },
     equiv: {
-      title: 'L’équivalent', desc: 'Une expression française : retrouvez l’expression anglaise.',
-      prompt: (it) => [h('p', { class: 'note' }, 'Quelle expression anglaise correspond à :'), h('p', { class: 'qbig' }, it.equiv)],
+      title: 'The English idiom', desc: 'A French expression: find the English idiom.',
+      prompt: (it) => [h('p', { class: 'note' }, 'Which English idiom means:'), h('p', { class: 'qbig' }, it.equiv)],
       right: (it) => it.en, field: (x) => x.en,
     },
     complete: {
-      title: 'Complétez', desc: 'Une phrase où il manque un mot de l’expression : trouvez-le.',
-      prompt: (it) => [h('p', { class: 'note' }, 'Complétez l’expression :'),
+      title: 'Fill the gap', desc: 'A word of the idiom is missing: find it.',
+      prompt: (it) => [h('p', { class: 'note' }, 'Complete the idiom:'),
         h('p', { class: 'qsentence', lang: 'en' }, blanked(it.ex.en, new RegExp(`\\b${esc(it.key)}\\b`, 'i'))),
         h('p', { class: 'fr' }, it.ex.fr)],
       right: (it) => it.key, field: (x) => x.key,
@@ -83,7 +83,7 @@ export const idiomsBank = createBank({
     h('p', { class: 'en', lang: 'en' }, marked(it.ex.en, re(it)), ' ', ctx.sayButton(it.ex.en)),
   ],
   flash: (it, ctx) => ({
-    front: [h('p', { class: 'fq' }, 'Que veut dire cette expression ?'),
+    front: [h('p', { class: 'fq' }, 'What does this idiom mean?'),
       h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, spoken(it), ''))],
     back: [h('p', { class: 'fa' }, h('strong', {}, it.equiv)), h('p', {}, it.sens), example(it, ctx)],
   }),

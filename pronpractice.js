@@ -100,9 +100,9 @@ export const SILENT = [
 ];
 
 export const KINDS = {
-  paires: { title: 'Écoutez et choisissez', desc: 'Ship ou sheep ? Think ou sink ? Entendez la différence entre deux mots presque pareils.' },
-  accent: { title: 'Où est l’accent ?', desc: 'PHOtograph, phoTOgrapher : touchez la syllabe accentuée.' },
-  muettes: { title: 'Lettres muettes', desc: 'Knife, island, Wednesday : touchez la lettre qu’on ne prononce pas.' },
+  paires: { title: 'Listen and choose', desc: 'Ship or sheep? Think or sink? Hear the difference between two almost identical words.' },
+  accent: { title: 'Where is the stress?', desc: 'PHOtograph, phoTOgrapher: tap the stressed syllable.' },
+  muettes: { title: 'Silent letters', desc: 'Knife, island, Wednesday: tap the letter you don’t say.' },
 };
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -146,7 +146,7 @@ const wordOf = (kind, q) => (kind === 'paires' ? q.target : q.w);
 let ctx = null; // { playWord(word, btn), speak(text, lang, btn), openWord(word) }
 
 function listen(word, label, { speakOnly = false, practice = true } = {}) {
-  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Écouter « ${word} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label);
+  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${word} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label);
   b.addEventListener('click', () => (speakOnly ? ctx.speak(word, 'en-GB', b) : ctx.playWord(word, b)));
   // "Say it" too, except on the question itself (its score would give the answer away).
   return practice ? withSayIt(b, word) : b;
@@ -166,15 +166,15 @@ function question(kind, run, done) {
     run.done++;
     if (ok) run.score++; else run.wrong.push(q);
     const last = run.i >= run.items.length - 1;
-    const next = h('button', { type: 'button', class: 'primary' }, last ? 'Voir le résultat' : 'Suivant →');
+    const next = h('button', { type: 'button', class: 'primary' }, last ? 'See your score' : 'Next →');
     next.addEventListener('click', () => { run.i++; done(); });
-    out.replaceChildren(h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bravo !' : 'Pas tout à fait.'), ...extra.filter(Boolean), next);
+    out.replaceChildren(h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Well done!' : 'Not quite.'), ...extra.filter(Boolean), next);
     card.parentElement?.querySelector('.pbar')?.replaceWith(progressBar(run));
     next.focus({ preventScroll: true });
   };
 
   if (kind === 'paires') {
-    const play = listen(q.target, 'Écouter', { practice: false });
+    const play = listen(q.target, 'Listen', { practice: false });
     play.classList.add('big-play');
     const opts = shuffle([...q.pair]).map((w) => {
       const b = h('button', { type: 'button', class: 'opt pairopt', lang: 'en' }, w);
@@ -188,13 +188,13 @@ function question(kind, run, done) {
         const rows = q.pair.map((w2) => {
           const ipa = h('span', { class: 'ipa-note' });
           ipaOf(w2).then((t) => { ipa.textContent = t; });
-          return h('p', { class: 'row pairrow' }, listen(w2, w2), ipa, w2 === q.target ? h('span', { class: 'note' }, '← le mot entendu') : null);
+          return h('p', { class: 'row pairrow' }, listen(w2, w2), ipa, w2 === q.target ? h('span', { class: 'note' }, '← the word you heard') : null);
         });
         finish(w === q.target, [...rows, h('p', { class: 'itip' }, h('strong', {}, `${q.g.sound} : `), q.g.tip)]);
       });
       return b;
     });
-    card.append(h('p', { class: 'note' }, 'Écoutez, puis choisissez le mot entendu. Réécoutez autant de fois que vous voulez.'),
+    card.append(h('p', { class: 'note' }, 'Listen, then pick the word you heard. Play it as many times as you like.'),
       h('div', { class: 'row' }, play), h('div', { class: 'opts two' }, opts), out);
     // Play the word right away (browsers allow it once the page has been used).
     setTimeout(() => play.click(), 150);
@@ -208,7 +208,7 @@ function question(kind, run, done) {
         const shown = q.syl.map((s2, j) => (j === q.i ? s2.toUpperCase() : s2)).join('·');
         finish(i === q.i, [
           // Verbs: the device voice reads "to record", which puts the stress on the verb.
-          h('p', { class: 'row' }, listen(q.say || q.w, 'Écouter', { speakOnly: Boolean(q.say) }), h('span', { class: 'stress', lang: 'en' }, shown)),
+          h('p', { class: 'row' }, listen(q.say || q.w, 'Listen', { speakOnly: Boolean(q.say) }), h('span', { class: 'stress', lang: 'en' }, shown)),
           q.i === q.syl.length - 1 ? null : h('p', { class: 'itip' }, 'En français, l’accent tombe sur la dernière syllabe ; en anglais, il est souvent ailleurs, et la voyelle non accentuée s’affaiblit en /ə/.'),
           q.label ? h('p', { class: 'itip' }, 'Même orthographe, accent différent : sur la 1re syllabe pour le nom, la 2e pour le verbe.') : null,
           q.say ? null : wordLink(q.w),
@@ -216,7 +216,7 @@ function question(kind, run, done) {
       });
       return b;
     });
-    card.append(h('p', { class: 'note' }, 'Touchez la syllabe accentuée (la plus forte).'),
+    card.append(h('p', { class: 'note' }, 'Tap the stressed syllable (the strongest one).'),
       h('p', { class: 'qbig', lang: 'en' }, q.label || q.w),
       h('div', { class: 'syls' }, sylBtns), out);
   } else {
@@ -227,14 +227,14 @@ function question(kind, run, done) {
         run.answered = true;
         letters.forEach((x, j) => { x.disabled = true; if (q.idx.includes(j)) x.classList.add('right', 'mute'); else if (x === b) x.classList.add('wrong'); });
         finish(q.idx.includes(i), [
-          h('p', { class: 'row' }, listen(q.w, 'Écouter')),
+          h('p', { class: 'row' }, listen(q.w, 'Listen')),
           q.idx.length > 1 ? h('p', { class: 'itip' }, `Ici, ${q.idx.length} lettres sont muettes.`) : null,
           wordLink(q.w),
         ]);
       });
       return b;
     });
-    card.append(h('p', { class: 'note' }, 'Touchez la lettre qu’on ne prononce pas.'),
+    card.append(h('p', { class: 'note' }, 'Tap the letter you don’t pronounce.'),
       h('div', { class: 'syls letters' }, letters), out);
   }
   // Fetch the next word while this one is answered.
@@ -248,18 +248,18 @@ function progressBar(run) {
   const fill = h('span', { class: 'pfill' });
   fill.style.width = `${pct}%`;
   return h('div', { class: 'pbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(run.items.length), 'aria-valuenow': String(run.done) },
-    fill, h('span', { class: 'plabel' }, `${run.done} / ${run.items.length} · ${run.score} juste${run.score > 1 ? 's' : ''}`));
+    fill, h('span', { class: 'plabel' }, `${run.done} / ${run.items.length} · ${run.score} right`));
 }
 
 /** The exercises menu (pronunciation home page). */
 export function pronMenu(onPick) {
   const best = loadBest();
   return h('section', { class: 'pmenu' },
-    h('h2', {}, 'S’entraîner à la prononciation'),
-    h('p', { class: 'note' }, 'Trois exercices de 10 questions sur les pièges des francophones, avec de vraies voix.'),
+    h('h2', {}, 'Pronunciation practice'),
+    h('p', { class: 'note' }, 'Three exercises of 10 questions on the traps French speakers fall into, with real voices.'),
     h('div', { class: 'choices' }, Object.entries(KINDS).map(([k, m]) => {
       const b = h('button', { type: 'button', class: 'choice' }, h('strong', {}, m.title), h('span', {}, m.desc),
-        best[k] ? h('span', { class: 'note' }, `Meilleur score : ${best[k]} / 10`) : null);
+        best[k] ? h('span', { class: 'note' }, `Best score: ${best[k]} / 10`) : null);
       b.addEventListener('click', () => onPick(k));
       return b;
     })));
@@ -272,20 +272,20 @@ export function mountPronPractice(root, kind, context) {
   const run = { items: makeRun(kind), i: 0, score: 0, done: 0, wrong: [], answered: false };
   prefetchWord(wordOf(kind, run.items[0]));
   const head = () => h('div', { class: 'vhead' },
-    h('button', { type: 'button', class: 'link-btn', onclick: () => context.back() }, '← Tous les exercices'),
+    h('button', { type: 'button', class: 'link-btn', onclick: () => context.back() }, '← All exercises'),
     h('h1', { class: 'vtitle small' }, KINDS[kind].title));
   const render = () => {
     run.answered = false;
     if (run.i >= run.items.length) {
       saveBest(kind, run.score);
-      const again = h('button', { type: 'button', class: 'primary' }, 'Recommencer');
+      const again = h('button', { type: 'button', class: 'primary' }, 'Try again');
       again.addEventListener('click', () => mountPronPractice(root, kind, context));
-      const other = h('button', { type: 'button', class: 'ghost', onclick: () => context.back() }, 'Un autre exercice');
+      const other = h('button', { type: 'button', class: 'ghost', onclick: () => context.back() }, 'Another exercise');
       const wrongWords = run.wrong.map((q) => (kind === 'paires' ? q.pair.join(' / ') : q.label || q.w));
       root.replaceChildren(head(), h('section', { class: 'card result' },
         h('p', { class: 'big-score' }, `${run.score} / ${run.items.length}`),
-        h('p', {}, run.score === 10 ? 'Parfait !' : run.score >= 7 ? 'Très bien, continuez !' : 'Continuez : l’oreille se forme en écoutant souvent.'),
-        wrongWords.length ? h('p', { class: 'note' }, 'À revoir : ', wrongWords.map((w, i) => [i ? ', ' : '', h('strong', { lang: 'en' }, w)])) : null,
+        h('p', {}, run.score === 10 ? 'Perfect!' : run.score >= 7 ? 'Very good, keep going!' : 'Keep going: your ear improves the more you listen.'),
+        wrongWords.length ? h('p', { class: 'note' }, 'To review: ', wrongWords.map((w, i) => [i ? ', ' : '', h('strong', { lang: 'en' }, w)])) : null,
         h('div', { class: 'row' }, again, other)));
       return;
     }

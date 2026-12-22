@@ -20,7 +20,7 @@ function particleBlank(it) {
   const end = m.index + m[0].length;
   const start = end - it.particle.length;
   if (s.slice(start, end).toLowerCase() !== it.particle) return null;
-  return [s.slice(0, start), h('span', { class: 'blank', 'aria-label': 'particule manquante' }, '___'), s.slice(end)];
+  return [s.slice(0, start), h('span', { class: 'blank', 'aria-label': 'missing particle' }, '___'), s.slice(end)];
 }
 
 const example = (it, ctx) => h('div', { class: 'iex' },
@@ -60,14 +60,14 @@ export const phrasalBank = createBank({
   ].filter(Boolean),
   modes: {
     sens: {
-      title: 'Le sens', desc: 'Un phrasal verb : choisissez sa traduction.', lang: 'fr',
-      prompt: (it, ctx) => [h('p', { class: 'note' }, 'Que veut dire ce verbe ?'),
+      title: 'The meaning', desc: 'A phrasal verb: choose its translation.', lang: 'fr',
+      prompt: (it, ctx) => [h('p', { class: 'note' }, 'What does this verb mean?'),
         h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, it.en, ''))],
       right: (it) => it.equiv, field: (x) => x.equiv,
     },
     equiv: {
-      title: 'En anglais', desc: 'Un verbe français : retrouvez le phrasal verb.',
-      prompt: (it) => [h('p', { class: 'note' }, 'Comment dit-on en anglais :'), h('p', { class: 'qbig' }, it.equiv)],
+      title: 'In English', desc: 'A French verb: find the phrasal verb.',
+      prompt: (it) => [h('p', { class: 'note' }, 'How do you say this in English?'), h('p', { class: 'qbig' }, it.equiv)],
       right: (it) => it.en,
       // Same verb, other particles first: that is the real difficulty.
       options: (it, list) => {
@@ -77,9 +77,9 @@ export const phrasalBank = createBank({
       },
     },
     particle: {
-      title: 'La particule', desc: 'Une phrase sans sa particule : up, out, off… ?',
+      title: 'The particle', desc: 'A sentence without its particle: up, out, off…?',
       usable: (it) => Boolean(particleBlank(it)),
-      prompt: (it) => [h('p', { class: 'note' }, 'Quelle particule manque ?'),
+      prompt: (it) => [h('p', { class: 'note' }, 'Which particle is missing?'),
         h('p', { class: 'qsentence', lang: 'en' }, particleBlank(it)),
         h('p', { class: 'fr' }, it.ex.fr)],
       right: (it) => it.particle,
@@ -99,7 +99,7 @@ export const phrasalBank = createBank({
     h('p', { class: 'en', lang: 'en' }, marked(it.ex.en, re(it)), ' ', ctx.sayButton(it.ex.en)),
   ],
   flash: (it, ctx) => ({
-    front: [h('p', { class: 'fq' }, 'Que veut dire ce verbe ?'), h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, it.en, ''))],
+    front: [h('p', { class: 'fq' }, 'What does this verb mean?'), h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, it.en, ''))],
     back: [h('p', { class: 'fa' }, h('strong', {}, it.equiv)), h('p', {}, it.sens), example(it, ctx)],
   }),
 });

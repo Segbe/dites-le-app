@@ -33,7 +33,7 @@ export function stressLine(say) {
 export function blanked(sentence, re) {
   const m = sentence.match(re);
   if (!m) return [sentence];
-  return [sentence.slice(0, m.index), h('span', { class: 'blank', 'aria-label': 'mot manquant' }, '_____'), sentence.slice(m.index + m[0].length)];
+  return [sentence.slice(0, m.index), h('span', { class: 'blank', 'aria-label': 'missing word' }, '_____'), sentence.slice(m.index + m[0].length)];
 }
 
 /**
@@ -94,7 +94,7 @@ export function createBank(cfg) {
     return h('div', { class: 'segs', role: 'group', 'aria-label': 'Section' }, mk('learn', 'Apprendre'), mk('practice', 'S’entraîner'));
   }
 
-  function themeChips(current, onPick, withAll = false) {
+  function themeChips(current, onPick, withAll = false, withAllLabel = '') {
     const chips = data.themes.map((t, i) => {
       const b = h('button', { type: 'button', class: 'gchip', 'aria-pressed': String(current === t.id) },
         h('span', { class: 'gnum' }, String(i + 1)), t.title);
@@ -102,7 +102,7 @@ export function createBank(cfg) {
       return b;
     });
     if (withAll) {
-      const all = h('button', { type: 'button', class: 'gchip', 'aria-pressed': String(current === '') }, `Tou${W.fem ? 'tes' : 's'} les ${W.many}`);
+      const all = h('button', { type: 'button', class: 'gchip', 'aria-pressed': String(current === '') }, withAllLabel || `Tou${W.fem ? 'tes' : 's'} les ${W.many}`);
       all.addEventListener('click', () => onPick(''));
       chips.unshift(all);
     }
@@ -150,7 +150,10 @@ export function createBank(cfg) {
     if (media) {
       card.prefetch = () => Promise.all([
         media.forms ? ctx.loadSentences(media.forms, media.opts) : null,
-        media.tv ? ctx.prefetchTv(media.tv) : null]);
+        media.tv ? ctx.prefetchTv(media.tv) : null,
+        // The example sentence's recording, so "Listen" answers at once.
+        it.ex?.en ? ctx.findRecording?.(it.ex.en) : null,
+        cfg.listenWord ? ctx.prefetchWord?.(cfg.listenWord(it)) : null]);
     }
     card.nav = nav;
     return card;
@@ -248,8 +251,8 @@ export function createBank(cfg) {
   function practiceSetup() {
     const items = pool();
     return [
-      h('p', { class: 'note' }, `Choisissez un thème (ou tou${W.fem ? 'tes' : 's'} les ${W.many}), puis un exercice de 10 questions. Vos erreurs rejoignent vos révisions.`),
-      h('div', { class: 'stickybar' }, themeChips(state.practiceTheme, (id) => { state.practiceTheme = id; render(); }, true)),
+      h('p', { class: 'note' }, `Pick a theme (or all of them), then an exercise of 10 questions. Your mistakes go to your reviews.`),
+      h('div', { class: 'stickybar' }, themeChips(state.practiceTheme, (id) => { state.practiceTheme = id; render(); }, true, 'All themes')),
       h('div', { class: 'choices' }, Object.entries(cfg.modes).map(([mode, m]) => {
         const b = h('button', { type: 'button', class: 'choice' }, h('strong', {}, m.title), h('span', {}, m.desc));
         b.addEventListener('click', () => {
@@ -265,7 +268,7 @@ export function createBank(cfg) {
     const pct = Math.round((run.done / run.items.length) * 100);
     return h('div', { class: 'pbar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(run.items.length), 'aria-valuenow': String(run.done) },
       h('span', { class: 'pfill', 'data-pct': String(pct) }),
-      h('span', { class: 'plabel' }, `${run.done} / ${run.items.length} · ${run.score} juste${run.score > 1 ? 's' : ''}`));
+      h('span', { class: 'plabel' }, `${run.done} / ${run.items.length} · ${run.score} right`));
   }
 
   function question(run) {
@@ -287,7 +290,7 @@ export function createBank(cfg) {
           else if (x === b) x.classList.add('wrong');
         }
         out.replaceChildren(
-          h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Bravo !' : 'Pas tout à fait. Cette carte rejoint vos révisions.'),
+          h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Well done!' : 'Not quite. This card goes to your reviews.'),
           ...[cfg.feedback(it, ctx)].flat(Infinity).filter(Boolean),
           nextButton(run));
         const bar = root.querySelector('.pbar');
@@ -301,7 +304,7 @@ export function createBank(cfg) {
 
   function nextButton(run) {
     const last = run.i >= run.items.length - 1;
-    const b = h('button', { type: 'button', class: 'primary' }, last ? 'Voir le résultat' : 'Suivant →');
+    const b = h('button', { type: 'button', class: 'primary' }, last ? 'See your score' : 'Next →');
     b.addEventListener('click', () => { run.i++; run.answered = false; render(); root.querySelector('.opt')?.focus(); });
     return b;
   }
@@ -311,17 +314,17 @@ export function createBank(cfg) {
   }
 
   function results(run) {
-    const again = h('button', { type: 'button', class: 'primary' }, 'Recommencer');
+    const again = h('button', { type: 'button', class: 'primary' }, 'Try again');
     again.addEventListener('click', () => startRun(run.mode, shuffle(run.items.map((q) => q.it))));
-    const retry = run.wrong.length ? h('button', { type: 'button', class: 'ghost' }, `Revoir mes ${run.wrong.length} erreur${run.wrong.length > 1 ? 's' : ''}`) : null;
+    const retry = run.wrong.length ? h('button', { type: 'button', class: 'ghost' }, `Redo my ${run.wrong.length} mistake${run.wrong.length > 1 ? 's' : ''}`) : null;
     retry?.addEventListener('click', () => startRun(run.mode, shuffle([...run.wrong])));
-    const back = h('button', { type: 'button', class: 'ghost' }, 'Choisir un autre exercice');
+    const back = h('button', { type: 'button', class: 'ghost' }, 'Choose another exercise');
     back.addEventListener('click', () => { state.run = null; render(); });
     const pct = Math.round((run.score / run.items.length) * 100);
     return h('section', { class: 'card result' },
       h('p', { class: 'big-score' }, `${run.score} / ${run.items.length}`),
-      h('p', {}, pct === 100 ? 'Parfait !' : pct >= 70 ? 'Très bien, continuez !' : 'Continuez : relisez le thème dans « Apprendre ».'),
-      run.wrong.length ? h('p', { class: 'note' }, 'À revoir : ', run.wrong.map((it, i) => [i ? ', ' : '', h('strong', { lang: 'en' }, cfg.summary(it)[0])])) : null,
+      h('p', {}, pct === 100 ? 'Perfect!' : pct >= 70 ? 'Very good, keep going!' : 'Keep going: read the theme again in the « Apprendre » tab.'),
+      run.wrong.length ? h('p', { class: 'note' }, 'To review: ', run.wrong.map((it, i) => [i ? ', ' : '', h('strong', { lang: 'en' }, cfg.summary(it)[0])])) : null,
       h('div', { class: 'row' }, again, retry, back));
   }
 
@@ -332,7 +335,7 @@ export function createBank(cfg) {
     return [
       progressBar(run),
       question(run),
-      h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Arrêter l’exercice')),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'link-btn', onclick: () => { state.run = null; render(); } }, '← Stop the exercise')),
     ];
   }
 

@@ -14,7 +14,7 @@ import { sayIt } from './sayit.js';
 import { mountAtelier, isSub, watchDue, SUBS } from './atelier.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
 import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
-import { humanSentences, sayButton, loadSentences, playSentence, findRecording } from './sentences.js';
+import { humanSentences, sayButton, loadSentences, playSentence, findRecording, within } from './sentences.js';
 import { preloadImages } from './prefetch.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
 const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
@@ -90,12 +90,12 @@ function renderEntry(d) {
   if (d.audio.length) {
     d.audio.forEach((a) => {
       const btn = h('button', { type: 'button', class: 'play', title: `Voix humaine · ${a.source}${a.speaker ? ' · ' + a.speaker : ''}` },
-        h('span', { class: 'ic', 'aria-hidden': 'true' }), (a.label || 'Écouter').replace(/\s*\(.*\)\s*$/, ''), ' ', h('small', {}, 'voix humaine'));
+        h('span', { class: 'ic', 'aria-hidden': 'true' }), (a.label || 'Listen').replace(/\s*\(.*\)\s*$/, ''), ' ', h('small', {}, 'voix humaine'));
       btn.addEventListener('click', () => playUrl(api.audioSources(a), btn));
       listen.append(btn);
     });
   } else if ('speechSynthesis' in window) {
-    const btn = h('button', { type: 'button', class: 'play' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Écouter ', h('small', {}, 'voix de synthèse'));
+    const btn = h('button', { type: 'button', class: 'play' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Listen ', h('small', {}, 'device voice'));
     btn.addEventListener('click', () => speak(d.word));
     listen.append(btn);
   }
@@ -400,19 +400,32 @@ function showModule(name) {
   $({ pron: 'm-pron', verbs: 'm-verbs', idioms: 'm-idioms', atelier: 'm-atelier' }[name]).setAttribute('aria-current', 'page');
 }
 
-/** Play a word with a human recording when the dictionary has one, else the device voice. */
+/**
+ * Play a word with a human recording when the dictionary has one, else the
+ * device voice. Sound starts within 1.2 s: if the dictionary is slow, the
+ * device voice plays now and the lookup finishes in the background (cached),
+ * so the next tap gets the human voice.
+ */
+const wordLookups = new Map();
+function lookupWord(word) {
+  if (!wordLookups.has(word)) {
+    const p = api.word(word).then((r) => (r.ok ? r.data?.audio?.[0] || null : null)).catch(() => null);
+    wordLookups.set(word, p);
+    p.then((a) => { if (!a) wordLookups.delete(word); });
+  }
+  return wordLookups.get(word);
+}
 async function playWord(word, btn) {
-  try {
-    const r = await api.word(word);
-    const a = r.ok ? r.data?.audio?.[0] : null;
-    if (a) return playUrl(api.audioSources(a), btn);
-  } catch { /* fall back to speech */ }
-  speak(word);
+  btn?.classList.add('busy');
+  const a = await within(lookupWord(word), 1200);
+  btn?.classList.remove('busy');
+  if (a) return playUrl(api.audioSources(a), btn);
+  speak(word, 'en-GB', btn);
 }
 
 let verbsMounted = false;
 let idiomsMounted = false;
-const shared = () => ({ playWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, prefetchTv, humanSentences, loadSentences, sayButton, playSentence, findRecording });
+const shared = () => ({ playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, prefetchTv, humanSentences, loadSentences, sayButton, playSentence, findRecording });
 
 function atelierNav(sub) {
   const url = `?m=atelier${sub ? `&s=${sub}` : ''}`;
@@ -455,7 +468,7 @@ function route() {
     document.title = 'Verbes irréguliers · Dites-le';
     if (!verbsMounted) {
       verbsMounted = true;
-      mountVerbs($('verbs'), { playWord, speak, openWord: (w) => go(w) });
+      mountVerbs($('verbs'), { playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w) });
     }
     return;
   }
