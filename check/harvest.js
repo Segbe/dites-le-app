@@ -1,7 +1,7 @@
 // Build-time helper (not linked from the app): asks the Wikipedia API, gently,
 // for the free main picture of each photo answer, its author and licence.
 // Output, one line per photo: title ⇥ thumbnail path ⇥ author ⇥ licence ⇥ file.
-import { pageImagesUrl, parsePageImages, fileInfoUrl, parseFileInfo, joinPhotos, MAX_TITLES } from '../shared/wikiphotos.js';
+import { pageImagesUrl, parsePageImages, fileInfoUrl, parseFileInfo, joinPhotos, MAX_TITLES, photoPath } from '../shared/wikiphotos.js';
 
 const status = document.getElementById('status');
 const out = document.getElementById('out');
@@ -31,7 +31,7 @@ for (let k = 0; k < titles.length; k += MAX_TITLES) {
     const p = got.find((x) => x.title === t);
     if (!p) { none.push(t); continue; }
     const file = images.get(t).file;
-    lines.push([t, p.thumb.replace('https://upload.wikimedia.org/wikipedia/', ''), p.artist, p.license, file].map((s) => String(s).replace(/[\t\n]/g, ' ')).join('\t'));
+    lines.push([t, photoPath(p.thumb), p.artist, p.license, file].map((s) => String(s).replace(/[\t\n]/g, ' ')).join('\t'));
   }
 }
 out.textContent = `${lines.join('\n')}\n##NONE\t${none.join('|')}\n##END`;

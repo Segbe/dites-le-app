@@ -10,7 +10,7 @@ import { enWiktionaryMultiUrl, enTitles, parseEnWiktionary } from './shared/enwi
 import { parseGdeltClips, parseArchiveTv, parseSepia, gdeltUrl, archiveTvUrl, sepiaUrl, topicsFor, DEFAULT_PEERTUBE } from './shared/videos.js';
 import { parseTatoeba, findExact, tatoebaWordsUrl, tatoebaExactUrl, tatoebaSentenceUrl, parseTatoebaOne, parseTatoebaIds } from './shared/tatoeba.js';
 import { tatoebaTextUrl, parseTatoebaText, wikipediaUrl, parseWikipedia, mixSentences } from './shared/textsentences.js';
-import { pageImagesUrl, parsePageImages, fileInfoUrl, parseFileInfo, joinPhotos, validTitle, MAX_TITLES } from './shared/wikiphotos.js';
+import { photoUrl } from './shared/wikiphotos.js';
 
 const API_HOSTS = new Set(['fr.wiktionary.org', 'en.wiktionary.org', 'api.dictionaryapi.dev', 'archive.org', 'api.gdeltproject.org', 'sepiasearch.org', 'api.tatoeba.org', 'en.wikipedia.org']);
 const AUDIO_HOSTS = new Set(['upload.wikimedia.org', 'api.dictionaryapi.dev', 'api.tatoeba.org']);
@@ -234,15 +234,8 @@ export const api = {
     try { const x = new URL(u); return x.protocol === 'https:' && AUDIO_HOSTS.has(x.hostname); } catch { return false; }
   }),
 
-  /** Photos for "What is this called?": [{ title, thumb, artist, license, filePage }]. */
-  async photos(titles) {
-    const list = [...new Set(titles.filter(validTitle))].slice(0, MAX_TITLES);
-    if (!list.length) return [];
-    const images = parsePageImages(await getJson(pageImagesUrl(list), null, 500_000, 8000), list);
-    if (!images.size) return [];
-    const infos = parseFileInfo(await getJson(fileInfoUrl([...images.values()].map((v) => v.file)), null, 1_000_000, 8000));
-    return joinPhotos(list, images, infos);
-  },
+  /** Photo of "What is this called?": the Wikimedia thumbnail itself. */
+  picSrc: (path) => photoUrl(path),
 
   imgSrc(url) {
     try { const x = new URL(url); return x.protocol === 'https:' && IMG_HOST(x.hostname) ? x.href : ''; } catch { return ''; }

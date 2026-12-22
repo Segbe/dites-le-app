@@ -3,8 +3,9 @@
 // themes and four levels, from three clean, licensed sources:
 //   f · Microsoft Fluent Emoji (MIT), shipped with the app
 //   g · game-icons.net silhouettes (CC BY 3.0), recoloured, shipped
-//   w · photos: the main free picture of a Wikipedia article, fetched when
-//       needed and credited (author, licence) under the picture
+//   w · photos: the main free picture of a Wikipedia article (Wikimedia
+//       Commons), credited (author, licence) under the picture
+// Photo details (file, author, licence) are looked up once, at build time.
 // Play by level (all themes) or by theme (all levels, easiest first).
 //  • Tap mode: pick the name among four (same kind of thing, never two
 //    names that could both be right).
@@ -28,7 +29,13 @@ let loading = null;
 
 function load() {
   loading ??= fetch('pictures.json').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-    .then((d) => { data = d; byId = new Map(d.items.map((x) => [x.id, x])); return byId; })
+    .then((d) => {
+      // A photo without its stored image is skipped (never shown blank).
+      d.items = d.items.filter((x) => x.s !== 'w' || x.img);
+      data = d;
+      byId = new Map(d.items.map((x) => [x.id, x]));
+      return byId;
+    })
     .catch((e) => { loading = null; throw e; });
   return loading;
 }
@@ -37,45 +44,19 @@ function load() {
 const put = (el, ...nodes) => el.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
 
 // ------------------------------------------------------------- photos
-const photos = new Map(); // Wikipedia title → Promise<photo|null>
-/** Fetch the photos of these items (20 per request); items without a photo resolve to null. */
-function resolvePhotos(items) {
-  const todo = [...new Set(items.filter((x) => x.s === 'w' && !photos.has(x.wp)).map((x) => x.wp))];
-  for (let k = 0; k < todo.length; k += 20) {
-    const batch = todo.slice(k, k + 20);
-    const req = api.photos(batch).catch(() => null);
-    for (const t of batch) {
-      photos.set(t, req.then((list) => {
-        if (!list) { photos.delete(t); return null; } // network: try again later
-        return list.find((p) => p.title === t) || null;
-      }));
-    }
-  }
-  return Promise.all(items.map((x) => (x.s === 'w' ? photos.get(x.wp) : x)));
-}
+const photoPage = (it) => `https://${it.img.startsWith('en/') ? 'en.wikipedia.org' : 'commons.wikimedia.org'}/wiki/File:${encodeURIComponent(it.file.replace(/ /g, '_'))}`;
 
-/** The picture of an item: an SVG of the app, or the photo once known. */
+/** The picture of an item: an SVG of the app, or the photo's thumbnail. */
 function pic(it, cls = 'pimg') {
-  if (it.s !== 'w') return h('img', { src: `pics/${it.id}.svg`, alt: '', class: `${cls} ${it.s}`, width: '160', height: '160', decoding: 'async', draggable: 'false' });
-  const img = h('img', { alt: '', class: `${cls} w`, width: '160', height: '160', decoding: 'async', draggable: 'false', referrerpolicy: 'no-referrer' });
-  photos.get(it.wp)?.then((p) => {
-    if (!p) return;
-    img.src = api.imgSrc(p.thumb);
-    img.title = `Photo: ${p.artist} · ${p.license}`;
-  });
-  return img;
+  const src = it.s === 'w' ? api.picSrc(it.img) : `pics/${it.id}.svg`;
+  return h('img', { src, alt: '', class: `${cls} ${it.s}`, width: '160', height: '160', decoding: 'async', draggable: 'false', referrerpolicy: 'no-referrer' });
 }
 
 /** Credit line under a photo or a silhouette. */
 function credit(it) {
   if (it.s === 'g') return h('p', { class: 'pcredit' }, `Icon by ${it.by} · `, h('a', { href: 'https://game-icons.net', rel: 'noopener noreferrer' }, 'game-icons.net'), ' · CC BY 3.0');
   if (it.s !== 'w') return null;
-  const line = h('p', { class: 'pcredit' });
-  photos.get(it.wp)?.then((p) => {
-    if (!p) return;
-    line.replaceChildren('Photo: ', p.artist, ' · ', p.filePage ? h('a', { href: p.filePage, rel: 'noopener noreferrer' }, p.license) : p.license, ' · Wikimedia Commons');
-  });
-  return line;
+  return h('p', { class: 'pcredit' }, `Photo: ${it.by} · `, h('a', { href: photoPage(it), rel: 'noopener noreferrer' }, it.lic), ' · Wikimedia Commons');
 }
 const accepted = (it) => new Set([it.en.toLowerCase(), ...it.alts]);
 
@@ -116,18 +97,9 @@ function candidates(sel) {
   return pool;
 }
 
-/** Ten pictures whose image is ready (photos fetched; ones that fail are replaced). */
-async function pickRound(sel) {
-  const pool = candidates(sel);
-  const chosen = [];
-  let k = 0;
-  for (let tries = 0; tries < 4 && chosen.length < ROUND && k < pool.length; tries++) {
-    const batch = pool.slice(k, k + (ROUND - chosen.length) + 3);
-    k += batch.length;
-    const got = await Promise.race([resolvePhotos(batch), new Promise((r) => { setTimeout(() => r(null), 7000); })]);
-    batch.forEach((x, i) => { if (chosen.length < ROUND && (x.s !== 'w' || got?.[i])) chosen.push(x); });
-  }
-  // By theme: easiest first. By level: mixed.
+/** Ten pictures for a round. By theme: easiest first. By level: mixed. */
+function pickRound(sel) {
+  const chosen = candidates(sel).slice(0, ROUND);
   return sel.theme ? chosen.sort((a, b) => a.level - b.level) : shuffle(chosen);
 }
 function markSeen(ids) {
@@ -213,14 +185,13 @@ export async function mountPictures(root, ctx) {
   async function start(sel) {
     stopAll();
     const label = sel.theme ? data.themes.find((t) => t.id === sel.theme).title : data.levels.find((l) => l.level === sel.level).name;
-    const bar = h('span', { class: 'pfill', 'data-pct': '0' });
-    const status = h('span', { class: 'plabel' }, 'Getting the pictures ready…');
-    put(root, h('section', { class: 'card pready' }, h('p', { class: 'pq' }, label), h('div', { class: 'pbar' }, bar, status)));
-    const items = await pickRound(sel);
-    if (items.length < 4) { menu('Could not load enough pictures. Check your connection.'); return; }
+    const items = pickRound(sel);
     // Images and recordings start loading now, so nothing waits later.
-    for (const it of items) { if (it.s !== 'w') { const im = new Image(); im.src = `pics/${it.id}.svg`; } ctx.prefetchWord?.(it.en); }
+    for (const it of items) { pic(it); ctx.prefetchWord?.(it.en); }
     if (state.mode === 'say') {
+      const bar = h('span', { class: 'pfill' });
+      const status = h('span', { class: 'plabel' }, 'Getting the speech recogniser ready…');
+      put(root, h('section', { class: 'card pready' }, h('p', { class: 'pq' }, label), h('div', { class: 'pbar' }, bar, status)));
       try {
         await prepareRecognition((f) => { bar.style.width = `${Math.round(f * 100)}%`; status.textContent = `Getting the speech recogniser ready… ${Math.round(f * 100)}%`; });
       } catch {
@@ -367,7 +338,6 @@ registerDeck({
   title: 'What is this called?',
   load,
   flash: (it, ctx) => {
-    if (it.s === 'w') resolvePhotos([it]);
     const listen = h('button', { type: 'button', class: 'form-btn' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Listen');
     listen.addEventListener('click', () => ctx.playWord(it.en, listen));
     return {
