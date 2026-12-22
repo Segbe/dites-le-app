@@ -3,7 +3,7 @@
 //     answer, its author and licence (kept in this browser, asked only once);
 //  2. shows every photo with its answer, for a visual check (?review=1);
 //  3. prints a compact list, without the rejected ones (?out=1&skip=3,17,…).
-// Compact line: title ⇥ hash dir ⇥ file (as in the URL) ⇥ author ⇥ licence [⇥ full path if not a standard 500 px Commons thumbnail]
+// Compact line: row ⇥ hash dir ⇥ file name (decoded) ⇥ author ⇥ licence [⇥ full path if not a standard 500 px Commons thumbnail]
 import { pageImagesUrl, parsePageImages, fileInfoUrl, parseFileInfo, joinPhotos, MAX_TITLES, photoPath } from '../shared/wikiphotos.js';
 
 const KEY = 'dl.harvest.v1';
@@ -22,11 +22,13 @@ async function get(url) {
 }
 
 const list = await (await fetch('photo-list.json')).json(); // [{ en, title }]
-let found = null;
-try { found = JSON.parse(localStorage.getItem(KEY)); } catch { /* none */ }
-if (!found || q.has('fresh')) {
-  found = {};
-  const titles = [...new Set(list.map((x) => x.title))];
+let found = {};
+let tried = new Set();
+try { found = JSON.parse(localStorage.getItem(KEY)) || {}; tried = new Set(JSON.parse(localStorage.getItem(`${KEY}.tried`)) || Object.keys(found)); } catch { /* none */ }
+if (q.has('fresh')) { found = {}; tried = new Set(); }
+// Only the titles not asked yet (the list grows by appending rows).
+const titles = [...new Set(list.map((x) => x.title))].filter((t) => !tried.has(t));
+if (titles.length) {
   for (let k = 0; k < titles.length; k += MAX_TITLES) {
     const batch = titles.slice(k, k + MAX_TITLES);
     status.textContent = `${k} / ${titles.length}`;
@@ -35,13 +37,16 @@ if (!found || q.has('fresh')) {
     const infos = images.size ? parseFileInfo(await get(fileInfoUrl([...images.values()].map((v) => v.file)))) : new Map();
     await sleep(1500);
     for (const p of joinPhotos(batch, images, infos)) found[p.title] = { path: photoPath(p.thumb), artist: p.artist, license: p.license };
+    batch.forEach((t) => tried.add(t));
+    localStorage.setItem(KEY, JSON.stringify(found));
+    localStorage.setItem(`${KEY}.tried`, JSON.stringify([...tried]));
   }
-  localStorage.setItem(KEY, JSON.stringify(found));
 }
 
 const clean = (a) => a.replace(/^No machine-readable author provided\. (.+?) assumed \(based on copyright claims\)\.?$/, '$1')
   .replace(/^Photograph: /, '').replace(/[\t\n]/g, ' ').trim().slice(0, 60);
-const items = list.map((x, i) => ({ ...x, i, p: found[x.title] })).filter((x) => x.p?.path);
+const min = Number(q.get('min')) || 0;
+const items = list.map((x, i) => ({ ...x, i, p: found[x.title] })).filter((x) => x.p?.path && x.i >= min);
 status.textContent = `${items.length} of ${list.length} answers have a photo.`;
 
 if (q.has('review')) {
@@ -75,13 +80,16 @@ if (q.has('review')) {
 
 if (q.has('out')) {
   const skip = new Set((q.get('skip') || '').split(',').filter(Boolean).map(Number));
+  // The file name travels decoded; the build encodes it again like Wikimedia does.
+  const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   const lines = [];
   for (const x of items) {
-    if (skip.has(x.i) || lines.some((l) => l.startsWith(`${x.title}\t`))) continue;
+    if (skip.has(x.i)) continue;
     const m = x.p.path.match(/^commons\/thumb\/([0-9a-f])\/([0-9a-f]{2})\/([^/]+)\/500px-([^/]+)$/);
-    const std = m && m[3] === m[4] && m[2].startsWith(m[1]);
-    const seg = std ? m[3] : x.p.path.split('/').slice(-2)[0];
-    lines.push([x.title, std ? m[2] : '', seg, clean(x.p.artist), x.p.license, std ? '' : x.p.path].join('\t').replace(/\t+$/, ''));
+    let name = '';
+    try { name = m ? decodeURIComponent(m[3]) : ''; } catch { name = ''; }
+    const std = m && m[3] === m[4] && m[2].startsWith(m[1]) && name && enc(name) === m[3] && !/[\t\n]/.test(name);
+    lines.push([x.i, std ? m[2] : '', std ? name : '', clean(x.p.artist).slice(0, 40), x.p.license, std ? '' : x.p.path].join('\t').replace(/\t+$/, ''));
   }
   out.textContent = `${lines.join('\n')}\n##END ${lines.length}`;
 }
