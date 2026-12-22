@@ -89,7 +89,8 @@ if (q.has('out')) {
     let name = '';
     try { name = m ? decodeURIComponent(m[3]) : ''; } catch { name = ''; }
     const std = m && m[3] === m[4] && m[2].startsWith(m[1]) && name && enc(name) === m[3] && !/[\t\n]/.test(name);
-    lines.push([x.i, std ? m[2] : '', std ? name : '', clean(x.p.artist).slice(0, 40), x.p.license, std ? '' : x.p.path].join('\t').replace(/\t+$/, ''));
+    // ¦ between fields, ¶ between lines: page text loses tabs and line breaks when read back.
+    lines.push([x.i, std ? m[2] : '', std ? name : '', clean(x.p.artist).slice(0, 40), x.p.license, std ? '' : x.p.path].map((f) => String(f).replace(/[¦¶]/g, ' ')).join('¦').replace(/¦+$/, ''));
   }
-  out.textContent = `${lines.join('\n')}\n##END ${lines.length}`;
+  out.textContent = `${lines.join('¶')}¶##END ${lines.length}`;
 }
