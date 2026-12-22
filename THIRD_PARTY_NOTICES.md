@@ -34,7 +34,7 @@ The idioms, faux amis, phrasal verbs, connected-speech sentences, intonation exe
 | Tatoeba audio recordings | Per recording (e.g. CC BY 4.0, CC BY-NC 4.0, CC BY-NC-ND 3.0); recordings without a licence are not used | Speaker name and licence shown under each sentence; played from Tatoeba, never copied or modified |
 | Wikimedia Commons / Lingua Libre recordings | per file, mostly CC BY-SA or CC BY | "Enregistrements" line links each recording to its file page (author + licence) |
 | Internet Archive TV News Archive clips (found via GDELT) | Internet Archive Terms of Use; short clips for research and education | Station, show and date under each clip, plus a link to the broadcast at the Archive |
-| Photos for "What is this called?" (the main free picture of an English Wikipedia article, from Wikimedia Commons) | Per file, free licences only (e.g. CC BY-SA, CC BY, public domain) | Author, licence and a link to the file page under each photo; shown as 480 px thumbnails, never copied into the repository |
+| Photos for "What is this called?" (the main free picture of an English Wikipedia article, from Wikimedia Commons) | Per file, free licences only (e.g. CC BY-SA, CC BY, CC0, public domain); listed with author and licence in `data/pictures/photo-meta.tsv` | Author, licence and a link to the file page under each photo; shown as 500 px Wikimedia thumbnails, never copied into the repository |
 | PeerTube lessons | Each video's licence (shown under it) | Channel name, licence and a link to the video page |
 | YouTube videos (optional, off by default) | YouTube Terms of Service | Played in YouTube's own embed by default |
 

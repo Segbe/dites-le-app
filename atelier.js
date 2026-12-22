@@ -20,7 +20,7 @@ import { withSayIt } from './sayit.js';
 
 export const SUBS = [
   { id: 'fauxamis', title: 'Faux amis', glyph: '≠', desc: 'Actually n’est pas « actuellement ». Les pièges qui trompent les francophones.', bank: fauxamisBank, store: 'dl.fauxamis.v1', unit: 'mots' },
-  { id: 'pictures', title: 'What is this called?', glyph: '?', desc: 'A picture, a few seconds: name it! Drawings, silhouettes and real photos, by theme or by level.', mount: mountPictures, stat: '2,000+ pictures · 25 themes' },
+  { id: 'pictures', title: 'What is this called?', glyph: '?', desc: 'A picture, a few seconds: name it! Drawings, silhouettes and real photos, by theme or by level.', mount: mountPictures, stat: '2,201 pictures · 25 themes' },
   { id: 'phrasal', title: 'Phrasal verbs', glyph: 'up', desc: 'Get up, look after, run out of : le verbe et sa particule, avec de vraies voix.', bank: phrasalBank, store: 'dl.phrasal.v1', unit: 'verbes' },
   { id: 'parler', title: 'Le parler naturel', glyph: '∿', desc: '« Whaddaya mean? » Contractions, liaisons, sons avalés, et une dictée.', mount: mountSpeech, stat: '7 phénomènes · dictée' },
   { id: 'intonation', title: 'Intonation', glyph: '↗\uFE0E↘\uFE0E', desc: 'Question tags, mot accentué, voix qui monte ou descend.', mount: mountIntonation, stat: 'Tags · accent · mélodie' },
