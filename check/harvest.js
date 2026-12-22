@@ -1,13 +1,18 @@
-// Build-time helper (not linked from the app): asks the Wikipedia API, gently,
-// for the free main picture of each photo answer, its author and licence.
-// Output, one line per photo: title ⇥ thumbnail path ⇥ author ⇥ licence ⇥ file.
+// Build-time helper (not linked from the app). Three steps, all in the browser:
+//  1. asks the Wikipedia API, gently, for the free main picture of each photo
+//     answer, its author and licence (kept in this browser, asked only once);
+//  2. shows every photo with its answer, for a visual check (?review=1);
+//  3. prints a compact list, without the rejected ones (?out=1&skip=3,17,…).
+// Compact line: title ⇥ hash dir ⇥ file (as in the URL) ⇥ author ⇥ licence [⇥ full path if not a standard 500 px Commons thumbnail]
 import { pageImagesUrl, parsePageImages, fileInfoUrl, parseFileInfo, joinPhotos, MAX_TITLES, photoPath } from '../shared/wikiphotos.js';
 
+const KEY = 'dl.harvest.v1';
+const q = new URLSearchParams(location.search);
 const status = document.getElementById('status');
 const out = document.getElementById('out');
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 async function get(url) {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const r = await fetch(url);
     if (r.ok) { const j = await r.json(); if (!j.error) return j; }
     status.textContent = `Waiting (HTTP ${r.status})…`;
@@ -16,23 +21,57 @@ async function get(url) {
   throw new Error('gave up');
 }
 
-const titles = (await (await fetch('photo-titles.json')).json());
-const lines = [];
-const none = [];
-for (let k = 0; k < titles.length; k += MAX_TITLES) {
-  const batch = titles.slice(k, k + MAX_TITLES);
-  status.textContent = `${k} / ${titles.length}`;
-  const images = parsePageImages(await get(pageImagesUrl(batch)), batch);
-  await sleep(1500);
-  const infos = images.size ? parseFileInfo(await get(fileInfoUrl([...images.values()].map((v) => v.file)))) : new Map();
-  await sleep(1500);
-  const got = joinPhotos(batch, images, infos);
-  for (const t of batch) {
-    const p = got.find((x) => x.title === t);
-    if (!p) { none.push(t); continue; }
-    const file = images.get(t).file;
-    lines.push([t, photoPath(p.thumb), p.artist, p.license, file].map((s) => String(s).replace(/[\t\n]/g, ' ')).join('\t'));
+const list = await (await fetch('photo-list.json')).json(); // [{ en, title }]
+let found = null;
+try { found = JSON.parse(localStorage.getItem(KEY)); } catch { /* none */ }
+if (!found || q.has('fresh')) {
+  found = {};
+  const titles = [...new Set(list.map((x) => x.title))];
+  for (let k = 0; k < titles.length; k += MAX_TITLES) {
+    const batch = titles.slice(k, k + MAX_TITLES);
+    status.textContent = `${k} / ${titles.length}`;
+    const images = parsePageImages(await get(pageImagesUrl(batch)), batch);
+    await sleep(1500);
+    const infos = images.size ? parseFileInfo(await get(fileInfoUrl([...images.values()].map((v) => v.file)))) : new Map();
+    await sleep(1500);
+    for (const p of joinPhotos(batch, images, infos)) found[p.title] = { path: photoPath(p.thumb), artist: p.artist, license: p.license };
   }
+  localStorage.setItem(KEY, JSON.stringify(found));
 }
-out.textContent = `${lines.join('\n')}\n##NONE\t${none.join('|')}\n##END`;
-status.textContent = `Done: ${lines.length} photos, ${none.length} without.`;
+
+const clean = (a) => a.replace(/^No machine-readable author provided\. (.+?) assumed \(based on copyright claims\)\.?$/, '$1')
+  .replace(/^Photograph: /, '').replace(/[\t\n]/g, ' ').trim().slice(0, 60);
+const items = list.map((x, i) => ({ ...x, i, p: found[x.title] })).filter((x) => x.p?.path);
+status.textContent = `${items.length} of ${list.length} answers have a photo.`;
+
+if (q.has('review')) {
+  const grid = document.createElement('div');
+  grid.className = 'revgrid';
+  const from = Number(q.get('from')) || 0;
+  for (const x of items.slice(from, from + (Number(q.get('n')) || 60))) {
+    const fig = document.createElement('figure');
+    fig.className = 'rev';
+    const img = document.createElement('img');
+    img.src = `https://${x.p.path.includes('/thumb/') ? 'thumb' : 'upload'}.wikimedia.org/wikipedia/${x.p.path.replace('/500px-', '/250px-')}`;
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    const cap = document.createElement('figcaption');
+    cap.textContent = `${x.i} ${x.en}`;
+    fig.append(img, cap);
+    grid.append(fig);
+  }
+  out.replaceWith(grid);
+}
+
+if (q.has('out')) {
+  const skip = new Set((q.get('skip') || '').split(',').filter(Boolean).map(Number));
+  const lines = [];
+  for (const x of items) {
+    if (skip.has(x.i) || lines.some((l) => l.startsWith(`${x.title}\t`))) continue;
+    const m = x.p.path.match(/^commons\/thumb\/([0-9a-f])\/([0-9a-f]{2})\/([^/]+)\/500px-([^/]+)$/);
+    const std = m && m[3] === m[4] && m[2].startsWith(m[1]);
+    const seg = std ? m[3] : x.p.path.split('/').slice(-2)[0];
+    lines.push([x.title, std ? m[2] : '', seg, clean(x.p.artist), x.p.license, std ? '' : x.p.path].join('\t').replace(/\t+$/, ''));
+  }
+  out.textContent = `${lines.join('\n')}\n##END ${lines.length}`;
+}

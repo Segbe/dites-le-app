@@ -626,7 +626,7 @@ details.en ol { margin-top: 6px; }
 @media (max-height: 760px) { .pframe { width: min(48vw, 170px); } .popt { min-height: 50px; } }
 
 /* check/photos.html (review page, not linked from the app) */
-.revgrid { display: grid; gap: 6px; grid-template-columns: repeat(8, 1fr); }
+.revgrid { display: grid; gap: 6px; grid-template-columns: repeat(10, 1fr); }
 .rev { margin: 0; font-size: 11px; line-height: 1.15; }
 .rev img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 6px; }
 .rev.none { outline: 2px solid red; min-height: 60px; }
