@@ -163,7 +163,7 @@ export async function mountRoleplay(root, ctx) {
       const p = progress();
       p.best[s.id] = Math.max(p.best[s.id] || 0, n);
       try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ }
-      stepDone('say', 3);
+      stepDone('say', 3, { score: good / s.turns.length, level: s.level });
       const nx = data.scenes[(data.scenes.indexOf(s) + 1) % data.scenes.length];
       dock.replaceChildren(h('div', { class: 'card gresult' }, h('div', { class: 'gbig' }, stars(n)), h('p', { class: 'big-score' }, `${good} / ${s.turns.length}`), h('p', {}, n === 3 ? 'Parfait : vous vous débrouillez !' : 'Rejouez la scène sans indice pour gagner les étoiles.')),
         h('div', { class: 'row gmid' }, btn('primary', `${nx.icon} ${nx.title} →`, () => { play(nx); top(); }), btn('ghost', 'Play again', () => { play(s); top(); }), btn('ghost', 'Toutes les scènes', () => { menu(); top(); })),

@@ -3,7 +3,7 @@
 export const $ = (id) => document.getElementById(id);
 
 /** Tell the daily path that a piece of work is finished (daily.js). */
-export const stepDone = (step, n = 1) => document.dispatchEvent(new CustomEvent('dl:step', { detail: { step, n } }));
+export const stepDone = (step, n = 1, result = {}) => document.dispatchEvent(new CustomEvent('dl:step', { detail: { step, n, ...result } }));
 
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);

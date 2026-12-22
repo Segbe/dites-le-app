@@ -67,7 +67,8 @@ export function mergeStore(key, mine, file) {
     const days = (d) => (Array.isArray(d?.days) ? d.days.filter(Number.isInteger) : []);
     const same = isObj(mine) && mine.day === file.day;
     const now = same ? { ...mine, goal: merge(mine.goal, clean(file.goal)), done: merge(isObj(mine.done) ? mine.done : {}, isObj(file.done) ? file.done : {}) } : isObj(mine) && mine.day >= (file.day || 0) ? mine : { ...(mine || {}), day: Number.isInteger(file.day) ? file.day : 0, goal: Number.isInteger(file.goal) ? file.goal : 0, done: isObj(file.done) ? file.done : {} };
-    return { ...now, days: [...new Set([...days(mine), ...days(file)])].sort((x, y) => x - y).slice(-400) };
+    const lv = isObj(mine?.lv) && (mine.lv.set || !isObj(file.lv)) ? mine.lv : isObj(file.lv) ? clean(file.lv) : null;
+    return { ...now, ...(lv ? { lv } : {}), days: [...new Set([...days(mine), ...days(file)])].sort((x, y) => x - y).slice(-400) };
   }
   return merge(isObj(mine) ? mine : null, file);
 }

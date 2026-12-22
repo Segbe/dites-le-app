@@ -447,6 +447,7 @@ initDaily((sub) => {
 initSoundMap();
 document.addEventListener('dl:lesson', (e) => {
   history.pushState({}, '', `?m=atelier&s=${isSub(e.detail.sub) ? e.detail.sub : 'sounds'}&l=${encodeURIComponent(e.detail.id)}`);
+  atelierShown = null;
   route();
   window.scrollTo({ top: 0 });
 });

@@ -313,7 +313,7 @@ export async function mountPictures(root, ctx) {
     const g = state.game;
     const key = g.sel.theme ? `t-${g.sel.theme}` : String(g.sel.level);
     saveBest(key, state.mode, g.points, g.right);
-    stepDone('pictures');
+    stepDone('pictures', 1, g.sel.theme ? {} : { score: g.right / g.items.length, level: g.sel.level });
     const again = h('button', { type: 'button', class: 'primary' }, 'Play again');
     again.addEventListener('click', () => start(g.sel));
     const nextLv = !g.sel.theme && data.levels.find((x) => x.level === g.sel.level + 1);
@@ -330,7 +330,9 @@ export async function mountPictures(root, ctx) {
       h('div', { class: 'row' }, up, again, back)));
   }
 
-  menu();
+  // &l=2: straight into a round of that level (the daily path).
+  const want = data.levels.find((x) => String(x.level) === new URLSearchParams(location.search).get('l'));
+  if (want) { history.replaceState({}, '', '?m=atelier&s=pictures'); start({ level: want.level }); } else menu();
   return () => { stopAll(); state.game = null; };
 }
 

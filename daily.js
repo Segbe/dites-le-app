@@ -1,12 +1,13 @@
 // "Aujourd'hui": about ten minutes a day, on the home page. Four steps, chosen
-// from what this device already knows: cards due, a grammar lesson, a round of
-// pictures, three sentences to say. A day counts when the four are done.
+// from what this device already knows and at the learner's level (level.js):
+// cards due, a grammar lesson, a round of pictures, three sentences to say. A day counts when the four are done.
 // The workshops announce finished work with a "dl:step" event.
 import { h } from './dom.js';
 import { reviewCounts, today } from './review.js';
 import { sayButton } from './sentences.js';
 import { canRecognise } from './sayit.js';
 import { loadMap, loadSounds, weakest } from './soundmap.js';
+import { SKILLS, NAMES, SENTENCE, readLevel, levelOf, choose, common, adapt, pickLesson, pickScene } from './level.js';
 import { backupCard, backupDue, saveCopy, snoozeBackup, protect } from './backup.js';
 
 const STORE = 'dl.daily.v1';
@@ -18,8 +19,9 @@ export const STEPS = ['review', 'grammar', 'pictures', 'say'];
 /** Today's record; a new day starts from zero but keeps the past days. */
 export function forDay(p, day, due) {
   const days = Array.isArray(p?.days) ? p.days.filter(Number.isInteger) : [];
-  if (p && p.day === day) return { day, goal: Number.isInteger(p.goal) ? p.goal : 0, done: { ...(p.done || {}) }, days };
-  return { day, goal: Math.min(MAX_REVIEW, due), done: {}, days };
+  const lv = readLevel(p?.lv);
+  if (p && p.day === day) return { lv, ...(p.plan && typeof p.plan === 'object' ? { plan: p.plan } : {}), day, goal: Number.isInteger(p.goal) ? p.goal : 0, done: { ...(p.done || {}) }, days };
+  return { lv, day, goal: Math.min(MAX_REVIEW, due), done: {}, days };
 }
 export function isDone(p, step) {
   const n = Number(p.done[step]) || 0;
@@ -50,7 +52,23 @@ const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } ca
 
 let nav = () => {};
 let repaint = () => {};
-let sentences = null;
+let bank = null; // daily.json: lessons, sentences and scenes by level
+let banking = null;
+function loadBank() {
+  banking ||= fetch('daily.json').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((d) => { bank = d; return d; }).catch((e) => { banking = null; throw e; });
+  return banking;
+}
+const stored = (k, f) => { try { const x = JSON.parse(localStorage.getItem(k) || '{}')?.[f]; return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
+/** Today's lesson: the same all day, unless the level changes before it's done. */
+function lessonOf(p) {
+  if (!bank) return null;
+  const level = levelOf(p.lv, 'grammar');
+  const kept = p.plan && bank.units.find((u) => u[0] === p.plan.id);
+  if (kept && (p.plan.l === level || isDone(p, 'grammar'))) return kept;
+  const u = pickLesson(bank.units, stored('dl.grammar.v1', 'stars'), level, p.day);
+  p.plan = { id: u[0], l: level };
+  return u;
+}
 /** The weakest sounds take turns, one a day; { sound, list } or null. */
 async function soundOfDay() {
   const map = loadMap().s;
@@ -59,43 +77,47 @@ async function soundOfDay() {
   const s = (await loadSounds()).byId.get(ids[today() % ids.length]);
   return s ? { title: s.title, list: s.say } : null;
 }
-async function getSentences() {
-  if (!sentences) {
-    const get = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
-    const [speech, grammar] = await Promise.all([get('speech.json'), get('grammar.json')]);
-    sentences = [...speech.items.map((x) => x.en), ...grammar.units.flatMap((u) => u.ex).filter((e) => e.k === 'order').map((e) => e.a[0])];
-  }
-  return sentences;
-}
-
+const lvl = (p, s) => NAMES[levelOf(p.lv, s)];
 const TEXT = {
   review: (p) => (p.goal ? [`Revoir ${p.goal} carte${p.goal > 1 ? 's' : ''}`, 'Vos erreurs, au bon moment'] : ['Révisions', 'Rien à revoir aujourd’hui']),
-  grammar: () => ['Une leçon de grammaire', 'Une minute à lire, puis un jeu'],
-  pictures: () => ['Dix images à nommer', 'What is this called?'],
-  say: () => ['Trois phrases à dire', 'Écoutez, puis à vous'],
+  grammar: (p) => { const u = lessonOf(p); return u ? [u[1], `Grammaire · ${NAMES[u[2]]}`] : ['Une leçon de grammaire', `${lvl(p, 'grammar')} · une minute, puis un jeu`]; },
+  pictures: (p) => ['Dix images à nommer', `${lvl(p, 'pictures')} · What is this called?`],
+  say: (p) => ['Trois phrases à dire', `${lvl(p, 'say')} · écoutez, puis à vous`],
 };
+const SKILL = { grammar: 'Grammaire', pictures: 'Vocabulaire', say: 'Parler' };
 const SUB = { review: 'revisions', grammar: 'grammar', pictures: 'pictures' };
 
+/** Move a skill up or down after a result; the news for the learner, or ''. */
+function learnFrom(p, skill, { score, level }, weight) {
+  const x = adapt(p.lv, skill, score, level, weight);
+  p.lv = x.lv;
+  if (!x.change) return '';
+  const name = NAMES[levelOf(p.lv, skill)];
+  return x.change > 0 ? `${SKILL[skill]} : vous passez au niveau ${name} ↑ ` : `${SKILL[skill]} : on consolide au niveau ${name}. `;
+}
+
 /** Count work done; tell the learner what comes next. */
-function mark(step, n = 1) {
+function mark(step, n = 1, result = {}, weight = undefined) {
   if (!STEPS.includes(step)) return;
   const p = load();
   const before = isDone(p, step);
   const full = allDone(p);
   p.done[step] = Math.min(99, (Number(p.done[step]) || 0) + n);
+  const news = learnFrom(p, step, result, weight);
   if (allDone(p) && !p.days.includes(p.day)) p.days = [...p.days, p.day].slice(-400);
   save(p);
   protect();
   repaint();
-  if (!before && isDone(p, step) && !full) toast(p);
+  const fresh = !before && isDone(p, step) && !full;
+  if (fresh || news) toast(p, news, fresh);
 }
 
-function toast(p) {
+function toast(p, news = '', fresh = true) {
   document.querySelector('.daytoast')?.remove();
-  const next = STEPS.find((s) => !isDone(p, s));
+  const next = fresh ? STEPS.find((s) => !isDone(p, s)) : null;
   const n = streak(p.days, p.day);
   const close = h('button', { type: 'button', class: 'dtx', 'aria-label': 'Fermer' }, '×');
-  const text = next ? h('span', {}, h('b', {}, 'Étape faite ✓ '), `Suite : ${TEXT[next](p)[0].toLowerCase()}`) : h('span', {}, h('b', {}, 'Journée complète ! '), n > 1 ? `🔥 ${n} jours de suite` : 'À demain ?');
+  const text = !fresh ? h('span', {}, h('b', {}, news)) : next ? h('span', {}, h('b', {}, news || 'Étape faite ✓ '), `Suite : ${TEXT[next](p)[0]}`) : h('span', {}, h('b', {}, 'Journée complète ! '), news, n > 1 ? `🔥 ${n} jours de suite` : 'À demain ?');
   const el = h('div', { class: 'daytoast', role: 'status' }, text, next ? h('button', { type: 'button', class: 'dtgo', onclick: () => { el.remove(); open(next); } }, 'Continuer →') : null, close);
   close.addEventListener('click', () => el.remove());
   document.body.append(el);
@@ -108,33 +130,59 @@ function open(step) {
     sayOpen = true;
     nav(null);
     document.querySelector('.dsay')?.scrollIntoView({ block: 'center' });
-  } else { nav(SUB[step]); }
+    return;
+  }
+  const p = load();
+  const l = step === 'grammar' ? lessonOf(p)?.[0] : step === 'pictures' ? String(levelOf(p.lv, 'pictures')) : null;
+  save(p);
+  if (l) document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: SUB[step], id: l } })); else nav(SUB[step]);
 }
 
-/** The three sentences, inside the card. */
-function sayPanel() {
+/** Three sentences of the level; one of them works on the learner's weakest sound. */
+function sayPanel(level) {
   const box = h('div', { class: 'dsay' }, h('p', { class: 'note' }, 'Chargement…'));
-  Promise.all([soundOfDay().catch(() => null), getSentences()]).then(([sod, all]) => {
-    const list = sod ? sod.list : all;
+  Promise.all([soundOfDay().catch(() => null), loadBank()]).then(([sod, d]) => {
+    const list = pickDaily(d.say[level], today()).map((s) => ({ s, level }));
+    if (sod) list[SAY - 1] = { s: pickDaily(sod.list, today(), 1)[0], why: `Pour vous : ${sod.title.charAt(0).toLowerCase()}${sod.title.slice(1)}` };
     const spoken = new Set();
-    box.replaceChildren(sod ? h('p', { class: 'note' }, `Choisies pour vous : ${sod.title.charAt(0).toLowerCase()}${sod.title.slice(1)}.`) : '', ...pickDaily(list, today()).map((s) => {
-      const tick = h('span', { class: 'dtick', 'aria-hidden': 'true' });
+    const scene = pickScene(d.scenes, stored('dl.roleplay.v1', 'best'), level, today());
+    box.replaceChildren(...list.map((x) => {
       const did = h('button', { type: 'button', class: 'link-btn', hidden: canRecognise() }, 'Je l’ai dite ✓');
-      const row = h('div', { class: 'dsent' }, tick, h('div', {}, h('p', { lang: 'en' }, s), h('div', { class: 'row' }, sayButton(s), did)));
-      const ok = () => {
-        if (spoken.has(s)) return;
-        spoken.add(s);
+      const row = h('div', { class: 'dsent' }, h('span', { class: 'dtick', 'aria-hidden': 'true' }), h('div', {}, x.why ? h('p', { class: 'note dwhy' }, x.why) : null, h('p', { lang: 'en' }, x.s), h('div', { class: 'row' }, sayButton(x.s), did)));
+      // The first try is the one that says something about the level.
+      const ok = (e) => {
+        if (spoken.has(x.s)) return;
+        spoken.add(x.s);
         row.classList.add('done');
         did.hidden = true;
-        if (!isDone(load(), 'say')) mark('say');
+        const score = e?.detail?.score;
+        mark('say', 1, x.level && Number.isFinite(score) ? { score: score / 100, level: x.level } : {}, SENTENCE);
       };
       row.addEventListener('dl:said', ok);
-      row.addEventListener('dl:sayfail', () => { if (!spoken.has(s)) did.hidden = false; });
-      did.addEventListener('click', ok);
+      row.addEventListener('dl:sayfail', () => { if (!spoken.has(x.s)) did.hidden = false; });
+      did.addEventListener('click', () => ok());
       return row;
-    }));
-  }).catch(() => { sentences = null; box.replaceChildren(h('p', { class: 'note' }, 'Les phrases n’ont pas pu être chargées. Réessayez plus tard.')); });
+    }), h('div', { class: 'dalt' }, h('span', { class: 'note' }, 'Ou une conversation : '), h('button', { type: 'button', class: 'link-btn', onclick: () => document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: 'roleplay', id: scene[0] } })) }, `${scene[2]} ${scene[1]} →`)));
+  }).catch(() => { box.replaceChildren(h('p', { class: 'note' }, 'Les phrases n’ont pas pu être chargées. Réessayez plus tard.')); });
   return box;
+}
+
+/** Choose a level; let it follow the results or not. */
+let levelOpen = false;
+function levelPanel(p, change) {
+  const same = common(p.lv);
+  const auto = h('input', { type: 'checkbox', id: 'lvauto' });
+  auto.checked = p.lv.auto;
+  auto.addEventListener('change', () => change((lv) => ({ ...lv, set: true, auto: auto.checked })));
+  return h('div', { class: 'dlevel' },
+    p.lv.set ? null : h('p', { class: 'dlq' }, 'Quel est votre niveau ?'),
+    h('div', { class: 'segs', role: 'group', 'aria-label': 'Niveau' }, [1, 2, 3].map((n) => {
+      const b = h('button', { type: 'button', class: 'seg', 'data-n': String(n), onclick: () => change((lv) => choose(lv, n)) }, NAMES[n]);
+      b.setAttribute('aria-pressed', String(p.lv.set && same === n));
+      return b;
+    })),
+    h('label', { class: 'dlauto' }, auto, h('span', {}, h('strong', {}, 'S’adapte à mes résultats'), h('small', {}, p.lv.auto ? 'Trois bonnes séances : on monte. Trois difficiles : on simplifie.' : 'Le niveau reste celui que vous avez choisi.'))),
+    p.lv.set ? h('p', { class: 'note' }, SKILLS.map((s) => `${SKILL[s]} : ${lvl(p, s)}`).join(' · ')) : null);
 }
 
 /** The home page block: today's path, then (elsewhere on the page) the backup card. */
@@ -142,11 +190,24 @@ export function dailyCard() {
   const el = h('section', { class: 'card daycard' });
   const bar = h('span', { class: 'dfill' });
   const headline = h('div', { class: 'dhead' });
+  const level = h('div', {});
   const steps = h('ol', { class: 'dsteps' });
   const foot = h('div', {});
   let panel = null;
+  let panelLevel = 0;
+  const change = (fn) => {
+    const p = load();
+    const focus = document.activeElement?.dataset?.n || document.activeElement?.id;
+    const first = !p.lv.set;
+    p.lv = fn(p.lv);
+    if (first) levelOpen = true;
+    save(p);
+    paint();
+    (level.querySelector(`[data-n="${focus}"]`) || level.querySelector('#lvauto'))?.focus({ preventScroll: true });
+  };
   const paint = () => {
     const p = load();
+    lessonOf(p);
     save(p);
     const k = STEPS.filter((s) => isDone(p, s)).length;
     const n = streak(p.days, p.day);
@@ -157,6 +218,11 @@ export function dailyCard() {
         h('p', {}, n ? `🔥 ${n} jour${n > 1 ? 's' : ''} de suite` : 'Quatre petites étapes. Commencez votre série !')),
       h('div', { class: 'dweek', role: 'img', 'aria-label': `${week.filter((d) => p.days.includes(d)).length} jours complets sur les 7 derniers` },
         week.map((d) => h('span', { class: `${p.days.includes(d) ? 'on' : ''}${d === p.day ? ' now' : ''}` }, 'JVSDLMM'[((d % 7) + 7) % 7]))));
+    const same = common(p.lv);
+    const shown = levelOpen || !p.lv.set;
+    const lb = h('button', { type: 'button', class: 'dlbtn', 'aria-expanded': String(shown), onclick: () => { levelOpen = !levelOpen; paint(); level.querySelector('.dlbtn')?.focus({ preventScroll: true }); } },
+      h('span', {}, 'Niveau : ', h('b', {}, same ? NAMES[same] : 'sur mesure'), p.lv.auto ? ' · s’adapte' : ''), h('span', { 'aria-hidden': 'true' }, shown ? '▴' : '▾'));
+    level.replaceChildren(...[p.lv.set ? lb : null, shown ? levelPanel(p, change) : null].filter(Boolean));
     bar.style.width = `${k * 25}%`;
     steps.replaceChildren(...STEPS.map((s) => {
       const [title, sub] = TEXT[s](p);
@@ -167,7 +233,7 @@ export function dailyCard() {
         h('span', { class: 'dtick', 'aria-hidden': 'true' }), h('span', {}, h('strong', {}, title), h('small', {}, sub + part)), h('span', { class: 'sr' }, ok ? 'fait' : 'à faire'), h('span', { class: 'dgo', 'aria-hidden': 'true' }, ok ? '' : s === next ? 'Commencer' : '→'));
       b.addEventListener('click', () => { if (s === 'say') { sayOpen = !sayOpen; paint(); } else open(s); });
       const li = h('li', {}, b);
-      if (s === 'say') { if (sayOpen) { panel ||= sayPanel(); li.append(panel); } else panel = null; b.setAttribute('aria-expanded', String(sayOpen)); }
+      if (s === 'say') { const l = levelOf(p.lv, 'say'); if (sayOpen) { if (!panel || (panelLevel !== l && !c)) { panel = sayPanel(l); panelLevel = l; } li.append(panel); } else panel = null; b.setAttribute('aria-expanded', String(sayOpen)); }
       return li;
     }));
     foot.replaceChildren(...(backupDue() ? [h('div', { class: 'dremind' }, h('p', {}, 'Vos progrès n’ont pas de copie récente. Un petit fichier suffit pour ne rien perdre.'),
@@ -176,8 +242,9 @@ export function dailyCard() {
         h('button', { type: 'button', class: 'link-btn', onclick: () => { snoozeBackup(); paint(); } }, 'Plus tard')))] : []));
   };
   repaint = () => { if (el.isConnected) paint(); };
-  el.append(headline, h('div', { class: 'dbar' }, bar), steps, foot);
+  el.append(headline, h('div', { class: 'dbar' }, bar), level, steps, foot);
   paint();
+  if (!bank) loadBank().then(() => repaint()).catch(() => { /* the step stays general */ });
   return el;
 }
 
@@ -197,7 +264,7 @@ export function progressCard() {
 /** app.js gives the way to a workshop (nav('grammar')) or home (nav(null)). */
 export function initDaily(goTo) {
   nav = goTo;
-  document.addEventListener('dl:step', (e) => mark(e.detail?.step, e.detail?.n || 1));
+  document.addEventListener('dl:step', (e) => mark(e.detail?.step, e.detail?.n || 1, e.detail || {}));
   document.addEventListener('dl:copied', () => repaint());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) repaint(); });
 }

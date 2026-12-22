@@ -199,6 +199,7 @@ export async function mountGrammar(root, ctx) {
 
   // ---------------------------------------------------- map of the course
   function map() {
+    if (new URLSearchParams(location.search).has('l')) history.replaceState({}, '', '?m=atelier&s=grammar');
     const p = progress();
     const done = data.units.filter((u) => p.stars[u.id]).length;
     const next = data.units.find((u) => !p.stars[u.id]);
@@ -316,7 +317,7 @@ export async function mountGrammar(root, ctx) {
     const end = () => {
       if (onEnd) { onEnd(right, missed); return; }
       const n = starsFor(right.length, total);
-      if (unit) { const p = progress(); p.stars[unit.id] = Math.max(p.stars[unit.id] || 0, n); saveProgress(p); stepDone('grammar'); }
+      if (unit) { const p = progress(); p.stars[unit.id] = Math.max(p.stars[unit.id] || 0, n); saveProgress(p); stepDone('grammar', 1, { score: right.length / total, level: unit.level }); }
       const nextU = unit ? data.units[data.units.indexOf(unit) + 1] : null;
       show(h('section', { class: 'card result gresult' },
         h('p', { class: 'note' }, title),
@@ -398,7 +399,8 @@ export async function mountGrammar(root, ctx) {
     }, 200);
   }
 
-  map();
+  const want = units.get(new URLSearchParams(location.search).get('l'));
+  if (want) lesson(want); else map();
   return () => { quiet(); };
 }
 
