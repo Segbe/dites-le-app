@@ -5,7 +5,8 @@
 //  • paires: hear one word of a minimal pair (ship / sheep), pick it.
 //  • accent: tap the stressed syllable (PHOtograph, phoTOgrapher).
 //  • muettes: tap the silent letter (Knife, isLand).
-import { h } from './dom.js';
+import { get } from './settings.js';
+import { h, live } from './dom.js';
 import { withSayIt } from './sayit.js';
 import { api } from './api.js';
 
@@ -135,10 +136,10 @@ async function ipaOf(word) {
 function makeRun(kind) {
   if (kind === 'paires') {
     const all = PAIRS.flatMap((g) => g.pairs.map((p) => ({ g, p })));
-    return shuffle(all).slice(0, 10).map(({ g, p }) => ({ g, pair: p, target: p[Math.round(Math.random())] }));
+    return shuffle(all).slice(0, get('round')).map(({ g, p }) => ({ g, pair: p, target: p[Math.round(Math.random())] }));
   }
-  if (kind === 'accent') return shuffle([...STRESS]).slice(0, 10);
-  return shuffle([...SILENT]).slice(0, 10).map(([w, idx]) => ({ w, idx }));
+  if (kind === 'accent') return shuffle([...STRESS]).slice(0, get('round'));
+  return shuffle([...SILENT]).slice(0, get('round')).map(([w, idx]) => ({ w, idx }));
 }
 
 const wordOf = (kind, q) => (kind === 'paires' ? q.target : q.w);
@@ -147,7 +148,7 @@ let ctx = null; // { playWord(word, btn), speak(text, lang, btn), openWord(word)
 
 function listen(word, label, { speakOnly = false, practice = true } = {}) {
   const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${word} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label);
-  b.addEventListener('click', () => (speakOnly ? ctx.speak(word, 'en-GB', b) : ctx.playWord(word, b)));
+  b.addEventListener('click', () => (speakOnly ? ctx.speak(word, undefined, b) : ctx.playWord(word, b)));
   // "Say it" too, except on the question itself (its score would give the answer away).
   return practice ? withSayIt(b, word) : b;
 }
@@ -197,7 +198,7 @@ function question(kind, run, done) {
     card.append(h('p', { class: 'note' }, 'Listen, then pick the word you heard. Play it as many times as you like.'),
       h('div', { class: 'row' }, play), h('div', { class: 'opts two' }, opts), out);
     // Play the word right away (browsers allow it once the page has been used).
-    setTimeout(() => play.click(), 150);
+    if (get('autoplay')) setTimeout(() => play.click(), 150);
   } else if (kind === 'accent') {
     const sylBtns = q.syl.map((s, i) => {
       const b = h('button', { type: 'button', class: 'syl', lang: 'en' }, s);
@@ -256,7 +257,7 @@ export function pronMenu(onPick) {
   const best = loadBest();
   return h('section', { class: 'pmenu' },
     h('h2', {}, 'Pronunciation practice'),
-    h('p', { class: 'note' }, 'Three exercises of 10 questions on the traps French speakers fall into, with real voices.'),
+    h('p', { class: 'note' }, 'Three exercises of ', live(() => String(get('round'))), ' questions on the traps French speakers fall into, with real voices.'),
     h('a', { href: '?m=atelier&s=sounds', class: 'slink' }, h('span', { class: 'ssym', 'aria-hidden': 'true' }, 'θ'), h('span', {}, h('strong', {}, 'Les sons, un par un'), h('span', {}, '20 leçons : voir la bouche, entendre, dire. Et votre carte des sons.')), h('span', { 'aria-hidden': 'true' }, '→')),
     h('div', { class: 'choices' }, Object.entries(KINDS).map(([k, m]) => {
       const b = h('button', { type: 'button', class: 'choice' }, h('strong', {}, m.title), h('span', {}, m.desc),

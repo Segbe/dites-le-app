@@ -3,7 +3,8 @@
 // install, after the learner agreed), or on the device
 // (chat-worker.js, one download of about 760 MB, for full privacy). Without
 // either, the written scene goes on by itself (freetalk-brain.js).
-import { h, stepDone } from './dom.js';
+import { get, set } from './settings.js';
+import { h, stepDone, WHOLE } from './dom.js';
 import { sayButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
@@ -27,11 +28,11 @@ const jobs = new Map();
 const onProgress = new Set();
 
 // ------------------------------------------------------------- online
-const ONLINE_KEY = 'dl.chat.online.v1';
-export const agreed = () => { try { return online() && localStorage.getItem(ONLINE_KEY) === '1'; } catch { return false; } };
-export const setAgreed = (v) => { try { if (v) localStorage.setItem(ONLINE_KEY, '1'); else localStorage.removeItem(ONLINE_KEY); } catch { /* private mode */ } };
+/** Which AI: 'net', 'phone', or null when never chosen (settings.js). */
+const engineOf = () => (online() ? get('talk') : 'phone');
+export const usesNet = () => engineOf() === 'net';
 /** Can a conversation start now, without a set-up card? */
-export const ready = () => installed() || agreed();
+export const ready = () => (usesNet() || (engineOf() === 'phone' && installed()));
 
 /** One turn, online: { reply, goals, check }. Throws 'daily limit', 'slow down', 'busy'… */
 async function askOnline(scene, history, done) {
@@ -108,7 +109,7 @@ export async function uninstall() {
 // -------------------------------------------------------------- the set-up
 /** The card shown before the first use. done(): ready to talk. */
 export function setupCard(done) {
-  if (online() && !installed()) return onlineCard(done);
+  if (!engineOf()) return onlineCard(done);
   return installCard(done);
 }
 function onlineCard(done) {
@@ -119,17 +120,19 @@ function onlineCard(done) {
       h('li', {}, 'Seul le texte de la conversation est envoyé, à un serveur de Cloudflare. Il n’est ni conservé, ni utilisé pour entraîner une IA.'),
       h('li', {}, 'Ne donnez pas vos vraies informations\u00a0: inventez un nom, une date, un numéro.'),
       h('li', {}, 'L’IA peut se tromper, et ne donne ni avis médical ni conseil financier.')),
-    h('div', { class: 'row' }, btn('primary big', 'D’accord, commencer', () => { setAgreed(true); done(); })),
-    btn('link-btn', `Je préfère tout garder sur mon appareil (${MEGABYTES} Mo)`, () => box.replaceWith(installCard(done))));
+    h('div', { class: 'row' }, btn('primary big', 'D’accord, commencer', () => { set('talk', 'net'); done(); })),
+    btn('link-btn', `Je préfère tout garder sur mon appareil (${MEGABYTES} Mo)`, () => { set('talk', 'phone'); box.replaceWith(installCard(done)); }));
   return box;
 }
 function installCard(done) {
   const box = h('section', { class: 'card ftsetup' });
+  const other = () => (online() ? btn('link-btn', 'Utiliser plutôt l’IA en ligne, sans rien installer', () => { stopped = true; box.replaceWith(onlineCard(done)); }) : null);
+  let stopped = false;
   const intro = [h('h2', {}, 'Parlez librement'), h('p', {}, 'Une petite IA joue l’autre personne. Vous dites ce que vous voulez, elle vous répond vraiment.')];
   box.append(...intro, h('p', { class: 'note' }, 'Vérification de votre appareil…'));
   capable().then((ok) => {
     if (!ok) {
-      box.replaceChildren(...intro, h('p', {}, 'Cet appareil ne peut pas la faire tourner\u00a0: il faut une version récente de Chrome et une puce graphique compatible. Les scènes guidées marchent partout.'));
+      box.replaceChildren(...intro, h('p', {}, 'Cet appareil ne peut pas la faire tourner\u00a0: il faut une version récente de Chrome et une puce graphique compatible. Les scènes guidées marchent partout.'), ...[other()].filter(Boolean));
       return;
     }
     const bar = h('span', { class: 'dfill' });
@@ -144,7 +147,7 @@ function installCard(done) {
           bar.style.width = `${Math.min(100, (l / t) * 100).toFixed(0)}%`;
           state.textContent = l < t ? `${Math.round(l / 1e6)} sur ${Math.round(t / 1e6)} Mo. Gardez l’app ouverte.` : 'Presque prêt…';
         });
-        if (box.isConnected) done();
+        if (box.isConnected && !stopped) done();
       } catch (e) {
         start.disabled = false;
         start.textContent = 'Réessayer';
@@ -154,7 +157,7 @@ function installCard(done) {
     });
     box.replaceChildren(...[...intro,
       installed() ? null : h('ul', { class: 'ftfacts' }, h('li', {}, `Un seul téléchargement, environ ${MEGABYTES} Mo\u00a0: passez en Wi-Fi.`), h('li', {}, 'Tout se passe sur votre appareil\u00a0: vos paroles n’en sortent jamais. Gratuit, sans compte.'), h('li', {}, 'C’est une petite IA\u00a0: elle peut dire une bêtise. Les buts et les explications viennent de l’app.')),
-      h('div', { class: 'dbar', hidden: true }, bar), state, h('div', { class: 'row' }, start)].filter(Boolean));
+      h('div', { class: 'dbar', hidden: true }, bar), state, h('div', { class: 'row' }, start), installed() ? null : other()].filter(Boolean));
     if (box.dataset.auto) start.click();
   });
   return box;
@@ -167,7 +170,7 @@ function installCard(done) {
  */
 export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
   const lang = scene.c === 'AU' ? 'en-AU' : 'en-GB';
-  let net = !installed() && agreed(); // online, until the day's allowance is used up
+  let net = usesNet(); // online, until the day's allowance is used up
   const lead = net;
   const done = new Set();
   const history = [];
@@ -205,12 +208,15 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     const again = h('button', { type: 'button', class: 'rpplay', 'aria-label': 'Listen again' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
     again.addEventListener('click', () => ctx.speak(text, lang, again));
     b.append(again);
-    ctx.speak(text, lang, again);
+    if (get('autoplay')) ctx.speak(text, lang, again);
   };
   const lock = (on, text = '') => { busy = on; mic.disabled = on; status.textContent = text; };
 
   const tip = (after, { why, better, ai }) => {
+    const fixes = get('fixes');
+    if (fixes === 'off') return;
     if (better) notes.push({ better, why });
+    if (fixes === 'end') return;
     after.after(h('div', { class: 'fttip' }, why ? h('p', {}, why) : null, better ? h('p', {}, h('span', { class: 'note' }, ai === 'sound' ? '' : ai === 'net' ? 'Mieux\u00a0: ' : ai ? 'Suggestion\u00a0: ' : 'Par exemple\u00a0: '), h('b', { lang: 'en' }, better), ' ', sayButton(better)) : null));
   };
 
@@ -332,10 +338,10 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
   function finish() {
     live = false;
     const stars = starsOf(done.size, scene.turns.length);
-    stepDone('say', 3, { score: done.size / scene.turns.length, level: scene.level });
+    stepDone('say', WHOLE, { score: done.size / scene.turns.length, level: scene.level });
     onEnd(stars);
     dock.replaceWith(h('div', { class: 'card gresult' }, h('div', { class: 'gbig' }, buttons.stars(stars)), h('p', { class: 'big-score' }, `${done.size} / ${scene.turns.length}`), h('p', {}, done.size === scene.turns.length ? 'Tous vos buts sont atteints !' : 'La conversation s’arrête ici. Rejouez pour atteindre les autres buts.')),
-      notes.length ? h('section', { class: 'card' }, h('h3', {}, 'À retenir'), notes.map((x) => h('p', { lang: 'en' }, x.better, ' ', sayButton(x.better)))) : h('p', { class: 'note' }, 'Rien à corriger cette fois.'),
+      notes.length ? h('section', { class: 'card' }, h('h3', {}, 'À retenir'), notes.map((x) => h('div', { class: 'ftnote' }, h('p', { lang: 'en' }, x.better, ' ', sayButton(x.better)), x.why ? h('p', { class: 'note' }, x.why) : null))) : get('fixes') === 'off' ? null : h('p', { class: 'note' }, 'Rien à corriger cette fois.'),
       h('div', { class: 'row gmid' }, buttons.again(), buttons.menu()));
     log.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }

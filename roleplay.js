@@ -1,15 +1,15 @@
 // Atelier · Role-plays: the app plays one side of a short conversation, the
 // learner answers aloud in their own words (or picks an answer). The goal is
 // given in French, never the sentence; a hint shows model answers.
-import { h, stepDone, placeUrl } from './dom.js';
+import { get } from './settings.js';
+import { h, stepDone, placeUrl, WHOLE } from './dom.js';
 import { shuffle } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { sayButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { judge, starsOf } from './roleplay-judge.js';
-import { online } from './online.js';
-import { freeTalk, setupCard, installed, ready, agreed, setAgreed, uninstall, release, MEGABYTES } from './freetalk.js';
+import { freeTalk, setupCard, installed, ready, usesNet, uninstall, release, MEGABYTES } from './freetalk.js';
 
 const STORE = 'dl.roleplay.v1';
 const WHERE = { UK: 'Royaume-Uni', AU: 'Australie' };
@@ -29,7 +29,7 @@ export async function mountRoleplay(root, ctx) {
   let live = 0; // changes when the learner leaves a scene: late answers are dropped
   let rec = null;
   let mode = canRecognise() ? 'say' : 'pick';
-  let free = ready() && progress().free; // free talk (AI) or guided scenes
+  let free = progress().free; // free talk (AI) or guided scenes; not ready: the set-up card says what to do
   let talk = null;
   const quiet = () => { live++; talk?.stop(); talk = null; rec?.stop(); rec = null; stopAudio(); };
   const top = () => window.scrollTo({ top: 0 });
@@ -42,7 +42,11 @@ export async function mountRoleplay(root, ctx) {
 
   const setUrl = (id) => placeUrl(root, `?m=atelier&s=roleplay${id ? `&l=${id}` : ''}`);
 
+  let atMenu = false;
+  const onSetting = (e) => { if (e.detail.id === 'talk' && atMenu) menu(); };
+  document.addEventListener('dl:setting', onSetting);
   function menu() {
+    atMenu = true;
     const best = progress().best;
     const seg = (v, t) => { const b = btn('seg', t, () => { mode = v; menu(); }); b.setAttribute('aria-pressed', String(mode === v)); return b; };
     setUrl(null);
@@ -56,8 +60,8 @@ export async function mountRoleplay(root, ctx) {
         b.append(h('span', { class: 'rpicon', 'aria-hidden': 'true' }, s.icon), h('span', {}, h('strong', {}, s.title, s.c ? [' ', h('span', { class: `tflag ${s.c}` }, WHERE[s.c])] : null), h('span', { class: `glv l${s.level}` }, `${LEVELS[s.level]} · ${s.turns.length} répliques`)), stars(best[s.id] || 0));
         return b;
       }))]),
-      free && agreed() && !installed() ? h('p', { class: 'note' }, 'L’IA (Gemma, de Google) répond en ligne, chez Cloudflare\u00a0: seul le texte est envoyé, il n’est pas conservé. Elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', btn('link-btn', 'Ne plus l’utiliser en ligne', () => { setAgreed(false); menu(); })) : null,
-      free && (installed() || !online()) ? h('p', { class: 'note' }, 'Une petite IA (LFM2.5, de Liquid AI) tourne sur votre appareil : elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', installed() ? btn('link-btn', `Supprimer l’IA (libérer ${MEGABYTES} Mo)`, async () => { await uninstall(); menu(); }) : null) : null,
+      free && usesNet() ? h('p', { class: 'note' }, 'L’IA (Gemma, de Google) répond en ligne, chez Cloudflare\u00a0: seul le texte est envoyé, il n’est pas conservé. Elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', h('a', { href: '?m=reglages' }, 'Changer →')) : null,
+      free && !usesNet() && ready() ? h('p', { class: 'note' }, 'Une petite IA (LFM2.5, de Liquid AI) tourne sur votre appareil : elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', installed() ? btn('link-btn', `Supprimer l’IA (libérer ${MEGABYTES} Mo)`, async () => { await uninstall(); menu(); }) : null) : null,
       h('p', { class: 'note' }, 'La réponse est jugée sur les mots importants : plusieurs façons de dire sont acceptées.'));
   }
 
@@ -66,6 +70,7 @@ export async function mountRoleplay(root, ctx) {
     btn('link-btn', 'Tout le thème →', () => document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: 'terms', id: s.pack } }))));
 
   function playFree(s) {
+    atMenu = false;
     setUrl(s.id);
     const box = h('div', { class: 'ftbox' });
     show(h('div', { class: 'gtop' }, btn('link-btn', '← Stop', () => { menu(); top(); }), h('strong', {}, `${s.icon} ${s.title}`), h('span', {})), h('p', { class: 'gidea' }, s.intro), s.words ? wordsOf(s) : null, box);
@@ -77,12 +82,13 @@ export async function mountRoleplay(root, ctx) {
         buttons: { stars, again: () => btn('primary', 'Play again', () => { playFree(s); top(); }), menu: () => btn('ghost', 'Toutes les scènes', () => { menu(); top(); }) },
       });
     };
-    if (agreed() && !installed()) { queueMicrotask(begin); return; }
+    if (usesNet()) { queueMicrotask(begin); return; }
     box.append(setupCard(begin));
     if (installed()) box.querySelector('.ftsetup').dataset.auto = '1';
   }
 
   function play(s) {
+    atMenu = false;
     if (free) { playFree(s); return; }
     setUrl(s.id);
     let i = 0;
@@ -98,7 +104,7 @@ export async function mountRoleplay(root, ctx) {
       const again = h('button', { type: 'button', class: 'rpplay', 'aria-label': 'Listen again' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
       again.addEventListener('click', () => ctx.speak(text, lang, again));
       log.append(h('div', { class: 'rpb them' }, h('small', {}, s.who), h('p', { lang: 'en' }, text), again));
-      ctx.speak(text, lang, again);
+      if (get('autoplay')) ctx.speak(text, lang, again);
     };
     const you = (text) => log.append(h('div', { class: 'rpb you' }, h('small', {}, 'Vous'), h('p', { lang: 'en' }, text)));
 
@@ -191,7 +197,7 @@ export async function mountRoleplay(root, ctx) {
       const p = progress();
       p.best[s.id] = Math.max(p.best[s.id] || 0, n);
       try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ }
-      stepDone('say', 3, { score: good / s.turns.length, level: s.level });
+      stepDone('say', WHOLE, { score: good / s.turns.length, level: s.level });
       const nx = data.scenes[(data.scenes.indexOf(s) + 1) % data.scenes.length];
       dock.replaceChildren(h('div', { class: 'card gresult' }, h('div', { class: 'gbig' }, stars(n)), h('p', { class: 'big-score' }, `${good} / ${s.turns.length}`), h('p', {}, n === 3 ? 'Parfait : vous vous débrouillez !' : 'Rejouez la scène sans indice pour gagner les étoiles.')),
         h('div', { class: 'row gmid' }, btn('primary', `${nx.icon} ${nx.title} →`, () => { play(nx); top(); }), btn('ghost', 'Play again', () => { play(s); top(); }), btn('ghost', 'Toutes les scènes', () => { menu(); top(); })),
@@ -205,7 +211,7 @@ export async function mountRoleplay(root, ctx) {
   const want = data.scenes.find((s) => s.id === new URLSearchParams(location.search).get('l'));
   if (want) play(want); else menu();
   // Parked while another module is open: the scene goes on when the learner is back.
-  return { stop: () => { quiet(); release(); }, pause: () => { rec?.stop(); talk?.pause(); stopAudio(); } };
+  return { stop: () => { document.removeEventListener('dl:setting', onSetting); quiet(); release(); }, pause: () => { rec?.stop(); talk?.pause(); stopAudio(); } };
 }
 
 registerDeck({

@@ -3,9 +3,9 @@
 // leaves the phone only after a clear yes, and this choice can be changed.
 import { h } from './dom.js';
 import { api } from './api.js';
+import { get, set } from './settings.js';
 
 const RELAY = 'https://parler.dites-le.workers.dev';
-const VOICE_KEY = 'dl.voice.v1';
 export const online = () => api.edition === 'static';
 
 export async function relay(path, body, ms) {
@@ -19,47 +19,25 @@ export async function relay(path, body, ms) {
 let spentOn = ''; // the day the free allowance ran out
 const today = () => new Date().toISOString().slice(0, 10);
 /** 'net', 'phone', or null when never asked. */
-export function voiceChoice() {
-  if (!online()) return 'phone';
-  try { const v = localStorage.getItem(VOICE_KEY); return v === 'net' || v === 'phone' ? v : null; } catch { return null; }
-}
-let asked = null; // private mode: remembered for this visit only
-export function setVoiceChoice(v) {
-  asked = v;
-  try { localStorage.setItem(VOICE_KEY, v); } catch { /* private mode */ }
-  document.dispatchEvent(new CustomEvent('dl:voice'));
-}
+export const voiceChoice = () => (online() ? get('voice') : 'phone');
 /** Should this recording be sent? */
-export const voiceOnline = () => (voiceChoice() || asked) === 'net' && spentOn !== today() && navigator.onLine !== false;
+export const voiceOnline = () => voiceChoice() === 'net' && spentOn !== today() && navigator.onLine !== false;
 
 /** Before the first recording: asks once. Resolves to false if the question is closed. */
 export function chooseVoice() {
-  if (voiceChoice() || asked) return Promise.resolve(true);
+  if (voiceChoice()) return Promise.resolve(true);
   return new Promise((resolve) => {
     const d = h('dialog', { class: 'voicebox', 'aria-labelledby': 'voice-t' });
-    const pick = (v) => { if (v) setVoiceChoice(v); d.close(); };
+    const pick = (v) => { set('voice', v); d.close(); };
     d.append(h('h2', { id: 'voice-t' }, 'Comment vous écouter ?'),
       h('p', {}, 'Avec un accent français, l’écoute en ligne vous comprend bien mieux.'),
       h('button', { type: 'button', class: 'vopt main', onclick: () => pick('net') }, h('strong', {}, 'En ligne'), h('span', {}, 'Votre enregistrement est envoyé à Cloudflare, écrit en texte, puis effacé. Il ne sert pas à entraîner une IA.')),
       h('button', { type: 'button', class: 'vopt', onclick: () => pick('phone') }, h('strong', {}, 'Sur mon appareil'), h('span', {}, 'Votre voix ne sort jamais d’ici. Moins précis, et 63 Mo à télécharger une fois.')),
-      h('p', { class: 'note' }, 'Vous pourrez changer d’avis en bas de la page d’accueil.'));
-    d.addEventListener('close', () => { d.remove(); resolve(Boolean(voiceChoice() || asked)); });
+      h('p', { class: 'note' }, 'Vous pourrez changer d’avis dans les Réglages.'));
+    d.addEventListener('close', () => { d.remove(); resolve(Boolean(voiceChoice())); });
     document.body.append(d);
     d.showModal();
   });
-}
-
-/** The setting, for the home page. */
-export function voiceSetting() {
-  if (!online()) return null;
-  const box = h('div', { class: 'segs', role: 'group', 'aria-label': 'Écoute de votre voix' });
-  const paint = () => {
-    const now = voiceChoice() || asked;
-    box.replaceChildren(...[['net', 'En ligne'], ['phone', 'Sur mon appareil']].map(([v, t]) => h('button', { type: 'button', class: 'seg', 'aria-pressed': String(now === v), onclick: () => setVoiceChoice(v) }, t)));
-  };
-  paint();
-  document.addEventListener('dl:voice', paint);
-  return h('div', { class: 'voiceset' }, h('p', {}, h('b', {}, 'Écoute de votre voix')), box, h('p', { class: 'note' }, 'En ligne : plus juste ; l’enregistrement est envoyé à Cloudflare, puis effacé. Sur mon appareil : rien n’est envoyé, mais c’est moins précis.'));
 }
 
 /** 16 kHz samples → a WAV file, in base64. */

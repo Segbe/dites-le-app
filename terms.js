@@ -1,23 +1,23 @@
 // Atelier · Mots de la vie: vocabulary packs for real situations (health, pay,
 // money) with ready-made sentences, a game per pack, and the role-plays that
 // use the words. Words that differ are marked UK or Australia.
+import { get, set } from './settings.js';
 import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle, fold } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { sayButton } from './sentences.js';
 
 const STORE = 'dl.terms.v1';
-const ROUND = 10;
 const WHERE = { UK: 'Royaume-Uni', AU: 'Australie' };
 let data = null;
 let loading = null;
-const get = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+const json = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
 function load() {
-  loading ||= Promise.all([get('terms.json'), get('roleplay.json')]).then(([d, r]) => { data = { ...d, scenes: r.scenes }; return data; }).catch((e) => { loading = null; throw e; });
+  loading ||= Promise.all([json('terms.json'), json('roleplay.json')]).then(([d, r]) => { data = { ...d, scenes: r.scenes }; return data; }).catch((e) => { loading = null; throw e; });
   return loading;
 }
 const isObj = (v) => v && typeof v === 'object';
-const progress = () => { try { const p = JSON.parse(localStorage.getItem(STORE) || '{}'); return { best: isObj(p.best) ? p.best : {}, where: WHERE[p.where] ? p.where : '' }; } catch { return { best: {}, where: '' }; } };
+const progress = () => { try { const p = JSON.parse(localStorage.getItem(STORE) || '{}'); return { best: isObj(p.best) ? p.best : {} }; } catch { return { best: {} }; } };
 const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ } };
 const btn = (cls, t, fn) => h('button', { type: 'button', class: cls, onclick: fn }, t);
 const stars = (n) => h('span', { class: 'gstars', role: 'img', 'aria-label': `${n} étoiles sur 3` }, [1, 2, 3].map((i) => h('span', { class: i <= n ? 'on' : '' }, '★')));
@@ -39,7 +39,8 @@ export async function mountTerms(root, ctx) {
     show(h('p', {}, 'Les mots n’ont pas pu être chargés.'), h('div', { class: 'row' }, btn('primary', 'Réessayer', () => mountTerms(root, ctx))));
     return;
   }
-  let where = progress().where;
+  let where = get('country');
+  let atMenu = false;
   const words = (p) => p.terms.filter((t) => !where || !t.c || t.c === where);
   const packs = () => data.packs.filter((p) => words(p).length >= 6);
 
@@ -50,9 +51,10 @@ export async function mountTerms(root, ctx) {
     t.note ? h('p', { class: 'tnote' }, t.note) : null);
 
   function menu() {
+    atMenu = true;
     setUrl(null);
     const best = progress().best;
-    const seg = (v, t) => { const b = btn('seg', t, () => { where = v; save({ ...progress(), where }); menu(); }); b.setAttribute('aria-pressed', String(where === v)); return b; };
+    const seg = (v, t) => { const b = btn('seg', t, () => { set('country', v); }); b.setAttribute('aria-pressed', String(where === v)); return b; };
     const list = h('div', { class: 'tlist' });
     const groups = () => [...new Set(packs().map((p) => p.group))].flatMap((g) => [h('h3', {}, g), h('div', { class: 'rpgrid' }, packs().filter((p) => p.group === g).map((p) => {
       const b = btn('rpcard', null, () => { pack(p); top(); });
@@ -77,6 +79,7 @@ export async function mountTerms(root, ctx) {
   const sentences = (list) => h('div', { class: 'tsay' }, list.map((x) => h('div', {}, h('p', { class: 'ten', lang: 'en' }, x.en), h('p', { class: 'tfr' }, x.fr), h('div', { class: 'trow' }, sayButton(x.en)))));
 
   function pack(p) {
+    atMenu = false;
     setUrl(p.id);
     const list = words(p);
     const scenes = data.scenes.filter((s) => s.pack === p.id);
@@ -98,9 +101,9 @@ export async function mountTerms(root, ctx) {
   function game(p) {
     const list = words(p);
     // One short sentence at a time: long ones make a tedious puzzle.
-    const short = shuffle(p.say.filter((x) => x.en.split(' ').length <= 9 && !/[.?!] /.test(x.en))).slice(0, 3);
-    const terms = shuffle([...list]).slice(0, ROUND - short.length);
-    const kinds = shuffle(['gap', 'gap', 'gap', 'ear', 'ear', 'fr', 'fr', 'ear', 'gap', 'fr'].slice(0, terms.length));
+    const short = shuffle(p.say.filter((x) => x.en.split(' ').length <= 9 && !/[.?!] /.test(x.en))).slice(0, get('round') < 10 ? 1 : 3);
+    const terms = shuffle([...list]).slice(0, get('round') - short.length);
+    const kinds = shuffle(terms.map((t, i) => ['gap', 'ear', 'fr', 'gap'][i % 4]));
     const qs = shuffle([...terms.map((t, i) => ({ t, k: kinds[i] })), ...short.map((x) => ({ x, k: 'order' }))]);
     const box = h('section', { class: 'card quiz' });
     let i = 0;
@@ -139,12 +142,12 @@ export async function mountTerms(root, ctx) {
         return b;
       });
       const play = k === 'ear' ? h('button', { type: 'button', class: 'form-btn big-play' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Listen') : null;
-      play?.addEventListener('click', () => (/\s/.test(t.en) ? ctx.speak(t.en, t.c === 'AU' ? 'en-AU' : 'en-GB', play) : ctx.playWord(t.en, play)));
+      play?.addEventListener('click', () => (/\s/.test(t.en) ? ctx.speak(t.en, t.c === 'AU' ? 'en-AU' : t.c === 'UK' ? 'en-GB' : undefined, play) : ctx.playWord(t.en, play)));
       box.replaceChildren(...[count,
         h('p', { class: 'fq' }, { gap: 'Complete the sentence.', ear: 'Listen. What does it mean?', fr: 'How do you say it?' }[k]),
         k === 'gap' ? h('div', {}, h('p', { class: 'qsentence', lang: 'en' }, blank(t)), h('p', { class: 'note' }, t.fr, ' ', flag(t))) : k === 'fr' ? h('p', { class: 'qsentence' }, t.fr, ' ', flag(t)) : h('div', { class: 'row' }, play),
         h('div', { class: 'opts' }, buttons), after].filter(Boolean));
-      if (play) setTimeout(() => { if (play.isConnected) play.click(); }, 150);
+      if (play && get('autoplay')) setTimeout(() => { if (play.isConnected) play.click(); }, 150);
     };
 
     // A real-life sentence to rebuild from its words.
@@ -181,8 +184,12 @@ export async function mountTerms(root, ctx) {
     step();
   }
 
+  // Chosen here or on the settings page.
+  const onSetting = (e) => { if (e.detail.id !== 'country') return; where = e.detail.value; if (atMenu) menu(); };
+  document.addEventListener('dl:setting', onSetting);
   const want = data.packs.find((p) => p.id === new URLSearchParams(location.search).get('l'));
   if (want) { if (words(want).length < 6) where = ''; pack(want); } else menu();
+  return { stop: () => document.removeEventListener('dl:setting', onSetting) };
 }
 
 registerDeck({

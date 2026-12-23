@@ -3,7 +3,8 @@
 //  • L'accent de phrase: the same sentence means something else depending on
 //    the stressed word; find the meaning, or tap the word to stress.
 //  • Monter ou descendre: does the voice go up or down at the end?
-import { h } from './dom.js';
+import { get } from './settings.js';
+import { h, live } from './dom.js';
 import { addReview, registerDeck } from './review.js';
 import { shuffle } from './bank.js';
 import { withSayIt } from './sayit.js';
@@ -75,7 +76,7 @@ export function flipTag(tag) {
 
 function tagQuestions() {
   const all = [...new Set(data.tags.map((t) => t.tag))];
-  return shuffle([...data.tags]).slice(0, 10).map((t) => {
+  return shuffle([...data.tags]).slice(0, get('round')).map((t) => {
     // Wrong answers: the opposite polarity, then the same pronoun, then any.
     const pron = t.tag.split(' ')[1];
     const pool = [flipTag(t.tag), ...shuffle(all.filter((x) => x.split(' ')[1] === pron)), ...shuffle(all)];
@@ -93,11 +94,11 @@ function stressQuestions() {
         : { kind: 'word', g, x, right: String(x.i) });
     }
   }
-  return shuffle(out).slice(0, 10);
+  return shuffle(out).slice(0, get('round'));
 }
 
 function toneQuestions() {
-  return shuffle([...data.tones]).slice(0, 10).map((t) => ({ kind: 'tone', item: t, right: t.tone, options: ['up', 'down', 'updown'] }));
+  return shuffle([...data.tones]).slice(0, get('round')).map((t) => ({ kind: 'tone', item: t, right: t.tone, options: ['up', 'down', 'updown'] }));
 }
 
 const plain = (w) => w.replace(/[.,?!]/g, '');
@@ -212,7 +213,7 @@ export async function mountIntonation(root, ctx) {
     const head = h('div', { class: 'vhead' }, ctx.header(), h('p', { class: 'note' }, 'La musique de la phrase : les petites questions de fin, le mot qu’on souligne, la voix qui monte ou descend.'), tabs);
     let body;
     if (!state.run) {
-      const go = h('button', { type: 'button', class: 'primary big' }, 'Practise (10 questions)');
+      const go = h('button', { type: 'button', class: 'primary big' }, 'Practise (', live(() => String(get('round'))), ' questions)');
       go.addEventListener('click', () => { start(); render(); });
       body = [rulesCard(VIEWS[state.view]), h('section', { class: 'card' }, h('h2', {}, 'Examples'), examples(ctx)), h('div', { class: 'row' }, go)];
     } else if (state.run.i >= state.run.qs.length) body = results(render);

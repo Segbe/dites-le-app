@@ -12,7 +12,8 @@
 //  • Say mode: just say it; speech recognition runs on the device.
 // After each picture: the answer, its French, and its sound. Missed pictures
 // go to the reviews.
-import { h, stepDone, placeUrl } from './dom.js';
+import { get } from './settings.js';
+import { h, stepDone, placeUrl, live } from './dom.js';
 import { addReview, registerDeck } from './review.js';
 import { shuffle } from './bank.js';
 import { scoreSpeech } from './score.js';
@@ -21,7 +22,6 @@ import { stopAudio } from './audio.js';
 import { api } from './api.js';
 
 const STORE = 'dl.pictures.v1';
-const ROUND = 10;
 const SAY_BONUS_SECONDS = 2; // speaking and recognising take a little longer
 let data = null;
 let byId = null;
@@ -97,9 +97,9 @@ function candidates(sel) {
   return pool;
 }
 
-/** Ten pictures for a round. By theme: easiest first. By level: mixed. */
+/** The pictures of a round. By theme: easiest first. By level: mixed. */
 function pickRound(sel) {
-  const chosen = candidates(sel).slice(0, ROUND);
+  const chosen = candidates(sel).slice(0, get('round'));
   return sel.theme ? chosen.sort((a, b) => a.level - b.level) : shuffle(chosen);
 }
 function markSeen(ids) {
@@ -112,7 +112,11 @@ function markSeen(ids) {
 
 // ------------------------------------------------------------------ game
 const state = { mode: 'tap', game: null, tab: 'level' };
-const secsOf = (it) => data.levels.find((l) => l.level === it.level).seconds + (state.mode === 'say' ? SAY_BONUS_SECONDS : 0);
+/** Seconds for a picture, at the learner's pace; 0: no clock. */
+const secsFor = (lv) => (get('picTime') ? Math.round(lv.seconds * get('picTime')) + (state.mode === 'say' ? SAY_BONUS_SECONDS : 0) : 0);
+const secsOf = (it) => secsFor(data.levels.find((l) => l.level === it.level));
+/** Records are kept for ten pictures, whatever the length of the round. */
+const perTen = (n, total) => Math.round((n / total) * 10);
 
 export async function mountPictures(root, ctx) {
   put(root, h('div', { class: 'skel big' }));
@@ -127,7 +131,7 @@ export async function mountPictures(root, ctx) {
   const stopAll = () => { clearTimers(); listening?.stop(); listening = null; stopAudio(); };
 
   const head = () => h('div', { class: 'vhead' }, ctx.header(),
-    h('p', { class: 'note' }, `${data.count.toLocaleString('en-GB')} pictures in ${data.themes.length} themes and ${data.levels.length} levels. A picture appears: name it before the time runs out. The game moves on by itself.`));
+    h('p', { class: 'note' }, `${data.count.toLocaleString('en-GB')} pictures in ${data.themes.length} themes and ${data.levels.length} levels. A picture appears: name it! You choose the pace in the settings.`));
 
   // ------------------------------------------------------------ menu
   function menu(msg = '') {
@@ -156,7 +160,7 @@ export async function mountPictures(root, ctx) {
           h('span', { class: 'lvtext' },
             h('strong', {}, `${lv.level} · ${lv.name}`),
             h('span', {}, lv.desc),
-            h('span', { class: 'lvmeta' }, `${list.length} pictures · ${lv.seconds + (state.mode === 'say' ? SAY_BONUS_SECONDS : 0)} s each${best ? ` · best ${best.right}/${ROUND}` : ''}`)));
+            h('span', { class: 'lvmeta' }, `${list.length} pictures · `, live(() => (secsFor(lv) ? `${secsFor(lv)} s each` : 'no time limit')), best ? ` · best ${best.right}/10` : '')));
         b.addEventListener('click', () => start({ level: lv.level }));
         return b;
       }));
@@ -166,7 +170,7 @@ export async function mountPictures(root, ctx) {
         const icon = data.items.find((x) => x.theme === t.id && x.s === 'f') || data.items.find((x) => x.theme === t.id && x.s === 'g');
         const b = h('button', { type: 'button', class: `thcard th-${t.id}` },
           icon ? pic(icon, 'thpic') : null,
-          h('span', { class: 'thtext' }, h('strong', {}, t.title), h('span', {}, `${t.count} pictures${best ? ` · best ${best.right}/${ROUND}` : ''}`)));
+          h('span', { class: 'thtext' }, h('strong', {}, t.title), h('span', {}, `${t.count} pictures${best ? ` · best ${best.right}/10` : ''}`)));
         b.addEventListener('click', () => start({ theme: t.id }));
         return b;
       }));
@@ -175,7 +179,7 @@ export async function mountPictures(root, ctx) {
       msg ? h('p', { class: 'msg' }, msg) : null,
       h('div', { class: 'row pmenu-segs' }, tabs, modes),
       h('p', { class: 'note' }, state.mode === 'say'
-        ? 'Say the name out loud as soon as you see the picture. Your voice stays on your device.'
+        ? 'Say the name out loud as soon as you see the picture. '
         : 'Tap the right name among four. The quicker you are, the more points you get.'),
       body,
       h('p', { class: 'note credits' }, 'Pictures: Microsoft Fluent Emoji (MIT); silhouettes from game-icons.net (CC BY 3.0, credited under each one); photos from Wikimedia Commons via Wikipedia (author and licence under each photo).'));
@@ -233,7 +237,7 @@ export async function mountPictures(root, ctx) {
       h('p', { class: 'pq' }, 'What is this called?'),
       h('div', { class: `pframe ${it.s}` }, pic(it)),
       credit(it),
-      timer, answerArea, reveal);
+      secs ? timer : null, answerArea, reveal);
     // During a round: no titles, so the picture and the answers fit on a phone screen.
     put(root, h('div', { class: 'row pgametop' }, h('button', { type: 'button', class: 'link-btn', onclick: () => menu() }, '← Stop'), hud(g)), card);
     root.scrollIntoView({ block: 'start' });
@@ -253,7 +257,7 @@ export async function mountPictures(root, ctx) {
       clearTimers();
       listening?.stop();
       listening = null;
-      const left = Math.max(0, 1 - (performance.now() - t0) / (secs * 1000));
+      const left = secs ? Math.max(0, 1 - (performance.now() - t0) / (secs * 1000)) : 0;
       fill.style.transitionDuration = '0s';
       fill.style.width = getComputedStyle(fill).width;
       fill.classList.remove('run');
@@ -283,14 +287,14 @@ export async function mountPictures(root, ctx) {
       nextB.addEventListener('click', go);
       pause.addEventListener('click', () => { clearTimers(); pause.remove(); });
       put(reveal,
-        h('p', { class: ok ? 'good' : 'bad' }, ok ? `Right! +${gained}` : given || heard ? 'Not quite.' : 'Time’s up!'),
+        h('p', { class: ok ? 'good' : 'bad' }, ok ? `Right! +${gained}` : given || heard ? 'Not quite.' : secs ? 'Time’s up!' : 'Here it is:'),
         heard ? h('p', { class: 'note' }, `Heard: “${heard}”`) : null,
         h('p', { class: 'pname' }, h('strong', { lang: 'en' }, it.en), ' ', h('span', { class: 'fr' }, `(${it.fr})`), ' ', withSayIt(listen, it.en)),
         it.alts.length ? h('p', { class: 'note' }, `Also: ${it.alts.join(', ')}`) : null,
         h('div', { class: 'row' }, nextB, pause));
-      ctx.playWord(it.en, listen);
+      if (get('autoplay')) ctx.playWord(it.en, listen);
       // Then it moves on by itself (a little longer after a mistake).
-      later(go, ok ? 2200 : 3600);
+      if (get('picNext')) later(go, ok ? 2200 : 3600); else pause.remove();
     };
 
     if (state.mode === 'tap') {
@@ -301,33 +305,38 @@ export async function mountPictures(root, ctx) {
       });
       put(answerArea, h('div', { class: 'popts' }, opts));
     } else {
+      const listenNow = () => {
       const status = h('p', { class: 'plisten' }, h('span', { class: 'si-ic', 'aria-hidden': 'true' }), 'Listening… say the name');
       put(answerArea, status);
       listening = hearOnce({
-        maxMs: secs * 1000,
+        maxMs: (secs || 15) * 1000,
         onLevel: (l) => status.style.setProperty('--lv', l.toFixed(2)),
         onThinking: () => { status.lastChild.textContent = 'Checking…'; status.classList.add('thinking'); },
       });
       listening.done.then((heard) => {
         if (answered) return;
+        // No clock: nothing heard is not an answer.
+        if (!heard && !secs) { put(answerArea, h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: listenNow }, 'Try again'), h('button', { type: 'button', class: 'link-btn', onclick: () => finish(false) }, 'I don’t know'))); return; }
         if (!heard) { finish(false); return; }
         const best = Math.max(...[...accepted(it)].map((a) => scoreSpeech(a, heard).score));
         finish(best >= 60, '', heard);
       }).catch(() => finish(false));
+      };
+      listenNow();
     }
-    later(() => finish(false), secs * 1000 + (state.mode === 'say' ? 4000 : 0));
+    if (secs) later(() => finish(false), secs * 1000 + (state.mode === 'say' ? 4000 : 0));
   }
 
   function results() {
     stopAll();
     const g = state.game;
     const key = g.sel.theme ? `t-${g.sel.theme}` : String(g.sel.level);
-    saveBest(key, state.mode, g.points, g.right);
+    saveBest(key, state.mode, perTen(g.points, g.items.length), perTen(g.right, g.items.length));
     stepDone('pictures', 1, g.sel.theme ? {} : { score: g.right / g.items.length, level: g.sel.level });
     const again = h('button', { type: 'button', class: 'primary' }, 'Play again');
     again.addEventListener('click', () => start(g.sel));
     const nextLv = !g.sel.theme && data.levels.find((x) => x.level === g.sel.level + 1);
-    const up = g.right >= 7 && nextLv ? h('button', { type: 'button', class: 'primary' }, `Next level: ${nextLv.name} →`) : null;
+    const up = g.right / g.items.length >= 0.7 && nextLv ? h('button', { type: 'button', class: 'primary' }, `Next level: ${nextLv.name} →`) : null;
     up?.addEventListener('click', () => start({ level: nextLv.level }));
     const back = h('button', { type: 'button', class: 'ghost' }, g.sel.theme ? 'Themes' : 'Levels');
     back.addEventListener('click', () => menu());
@@ -335,7 +344,7 @@ export async function mountPictures(root, ctx) {
       h('p', { class: 'pq' }, g.label),
       h('p', { class: 'big-score' }, `${g.right} / ${g.items.length}`),
       h('p', {}, h('b', {}, `${g.points} points`), g.best >= 3 ? ` · best streak ${g.best}` : ''),
-      h('p', {}, g.right === g.items.length ? 'Perfect!' : g.right >= 7 ? 'Very good!' : 'Keep going: the missed pictures are in your reviews.'),
+      h('p', {}, g.right === g.items.length ? 'Perfect!' : g.right / g.items.length >= 0.7 ? 'Very good!' : 'Keep going: the missed pictures are in your reviews.'),
       g.missed.length ? h('div', { class: 'pmissed' }, g.missed.map((it) => h('figure', {}, pic(it, 'pmini'), h('figcaption', { lang: 'en' }, it.en)))) : null,
       h('div', { class: 'row' }, up, again, back)));
   }

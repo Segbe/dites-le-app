@@ -1,0 +1,103 @@
+// The plain pages: sources and licences, legal notices, code of conduct; and
+// the short welcome shown once. Reached from the footer (?m=infos&p=…).
+import { h } from './dom.js';
+
+const REPO = 'https://github.com/Segbe/dites-le-app';
+const a = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+const p = (...x) => h('p', {}, x);
+const ul = (...x) => h('ul', {}, x.map((y) => h('li', {}, y)));
+const sec = (title, ...x) => h('section', { class: 'card' }, h('h2', {}, title), x);
+
+/** Raise it when the summary changes in a way people should read again. */
+export const CHARTER = 1;
+const CHARTER_KEY = 'dl.charter.v1';
+/** The summary: shown on the first visit, and at the top of the full text. */
+const SUMMARY = [
+  ['On apprend en se trompant.', 'Les notes sont des repères, pas des jugements.'],
+  ['Restez respectueux avec l’IA.', 'Pas de propos haineux, sexuels ou menaçants dans les conversations.'],
+  ['Protégez-vous.', 'Ne donnez jamais vos vraies informations : inventez un nom, une date, un numéro.'],
+  ['L’app et l’IA peuvent se tromper.', 'Rien ici n’est un avis médical, juridique ou financier.'],
+  ['Vos progrès restent sur cet appareil.', 'Votre voix et vos conversations ne sont envoyées que si vous le choisissez.'],
+];
+const summary = () => h('ul', { class: 'csum' }, SUMMARY.map(([b, t]) => h('li', {}, h('b', {}, b), ' ', t)));
+
+const PAGES = {
+  sources: ['Sources et licences', () => [
+    sec('Le dictionnaire',
+      ul([a('https://fr.wiktionary.org', 'Wiktionnaire'), ' et ', a('https://en.wiktionary.org', 'Wiktionary'), ' (CC BY-SA) : sens, exemples, phonétique.'],
+        [a('https://commons.wikimedia.org', 'Wikimedia Commons'), ' et ', a('https://lingualibre.org', 'Lingua Libre'), ' : voix humaines. L’auteur et la licence sont indiqués sous chaque mot.'],
+        [a('https://github.com/cmusphinx/cmudict', 'CMUdict'), ' : prononciations américaines.'],
+        [a('https://tatoeba.org', 'Tatoeba'), ' : phrases dites par de vraies personnes.'],
+        [a('https://archive.org/details/tv', 'Internet Archive'), ' et ', a('https://joinpeertube.org', 'PeerTube'), ' : extraits vidéo.'])),
+    sec('Les modules',
+      p('Verbes irréguliers : fiches et exercices du dossier « Irregular verbs » (116 verbes, 9 familles de sons).'),
+      p('Expressions : 100 expressions courantes, vérifiées dans le Wiktionary.'),
+      p('Atelier : 20 leçons sur les sons de l’anglais, 41 jeux de rôle originaux, 474 mots et expressions et 173 phrases de la vie courante, 109 leçons de grammaire originales (679 exercices), 72 faux amis et 100 phrasal verbs vérifiés dans le Wiktionary, 63 phrases de parler naturel. La plupart des mots d’argot ont été vérifiés dans des dictionnaires et des guides, cités sous chaque liste.'),
+      p('« What is this called? » : 2 201 images. Fluent Emoji de Microsoft (MIT), silhouettes de ', a('https://game-icons.net', 'game-icons.net'), ' (CC BY 3.0) et 1 098 photos de Wikimedia Commons, créditées sous chacune.')),
+    sec('La voix et l’IA',
+      ul(['Sur votre appareil : ', a('https://github.com/usefulsensors/moonshine', 'Moonshine'), ' (MIT) pour l’écoute, LFM2.5 1.2B de ', a('https://www.liquid.ai', 'Liquid AI'), ' (LFM Open License v1.0) pour les conversations, avec ', a('https://github.com/huggingface/transformers.js', 'Transformers.js'), '. Les modèles viennent de Hugging Face.'],
+        ['En ligne, si vous le choisissez : Whisper large d’OpenAI (MIT) pour l’écoute et Gemma 4 de Google pour les conversations, chez ', a('https://developers.cloudflare.com/workers-ai/platform/data-usage/', 'Cloudflare'), '.'])),
+    sec('Les contenus de Dites-le',
+      p('Les textes, leçons, dialogues et exercices écrits pour Dites-le sont sous licence ', a('https://creativecommons.org/licenses/by-nc/4.0/deed.fr', 'CC BY-NC 4.0'), ' : vous pouvez les reprendre en citant Dites-le, sans usage commercial. Le détail est dans le ', a(REPO, 'dépôt public'), '.')),
+  ]],
+  mentions: ['Mentions légales', () => [
+    sec('Éditeur',
+      p('Dites-le est un site personnel, gratuit et sans but commercial, édité par un particulier sous le nom de Segbe.'),
+      p('Contact, signalement d’un problème ou demande de retrait : ', a(`${REPO}/issues`, 'la page des demandes, sur GitHub'), '. Cette page est publique : n’y écrivez rien de personnel.')),
+    sec('Hébergement',
+      p('Le site : GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis. ', a('https://github.com', 'github.com')),
+      p('Le relais des conversations et de l’écoute en ligne : Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis. ', a('https://www.cloudflare.com', 'cloudflare.com'))),
+    sec('Conception',
+      p('Ce site a été conçu et développé avec Claude, l’IA d’', a('https://www.anthropic.com', 'Anthropic'), '. Une grande partie des textes, des leçons et des dialogues a été écrite avec son aide : des erreurs sont possibles, signalez-les.'),
+      p('Dites-le n’est affilié ni à Anthropic, ni aux éditeurs, dictionnaires et services cités.')),
+    sec('Vos données',
+      ul('Pas de compte, pas de cookie, pas de publicité, pas de mesure d’audience.',
+        'Vos progrès et vos réglages sont enregistrés dans votre navigateur, sur votre appareil. Nous n’y avons pas accès. Vous pouvez les effacer en supprimant les données du site.',
+        'Écoute en ligne et IA en ligne, seulement si vous les choisissez : l’enregistrement ou le texte passe par Cloudflare pour être traité, et nous ne le conservons pas. Votre adresse IP sert un instant à limiter les abus.',
+        'Comme tout hébergeur, GitHub enregistre l’adresse IP des visiteurs pour des raisons de sécurité.',
+        'Pour afficher un mot, une image ou une vidéo, votre navigateur interroge directement les sources citées (Wikimedia, Tatoeba, Internet Archive, PeerTube, Hugging Face…), qui voient votre adresse IP.'),
+      p('Vous pouvez changer vos choix dans les ', h('a', { href: '?m=reglages' }, 'Réglages'), '.')),
+    sec('Responsabilité',
+      p('Dites-le est un outil d’apprentissage, fourni tel quel. Les scènes sur la santé, le travail ou l’argent sont des exercices de langue : elles ne remplacent pas l’avis d’un professionnel.')),
+  ]],
+  charte: ['Charte d’utilisation', () => [
+    h('section', { class: 'card' }, h('h2', {}, 'En bref'), summary()),
+    sec('Apprendre',
+      ul('Se tromper fait partie du jeu : personne ne voit vos erreurs.',
+        'La reconnaissance vocale se trompe aussi, surtout avec un accent ou du bruit. Une note basse ne veut pas dire que vous parlez mal.',
+        'Tous les accents se valent. Le but est d’être compris, pas d’effacer le vôtre.')),
+    sec('Les conversations avec l’IA',
+      ul('Vous parlez à un programme qui joue un rôle, jamais à une vraie personne.',
+        'Pas de propos haineux, sexuels, menaçants ou illégaux. L’IA refuse d’y répondre.',
+        'Ne donnez pas de vraies informations, ni sur vous ni sur quelqu’un d’autre : nom complet, adresse, date de naissance, numéro de carte, dossier médical.',
+        'N’essayez pas de détourner l’IA, ni de surcharger le service : il est gratuit, et partagé entre tous.',
+        'Avant 15 ans, utilisez les conversations avec un adulte.')),
+    sec('Ce que Dites-le n’est pas',
+      ul('Un avis médical, juridique ou financier.',
+        'Un service d’urgence. En danger, appelez le 112 en Europe, le 999 au Royaume-Uni, le 000 en Australie.',
+        'Un examen : les niveaux et les étoiles n’ont pas de valeur officielle.')),
+    sec('Partager',
+      ul('Vous pouvez partager l’app et ses contenus, sans en faire commerce, en citant Dites-le et ses sources.',
+        'Ne reprenez pas les voix, les photos et les vidéos sans vérifier leur licence, indiquée à côté.')),
+    sec('Un problème ?', p('Une erreur, un contenu gênant, une idée ? ', a(`${REPO}/issues`, 'Dites-le-nous sur GitHub'), '. La page est publique : n’y mettez rien de personnel.')),
+  ]],
+};
+export const pageTitle = (id) => (PAGES[id] || PAGES.sources)[0];
+export function mountPage(root, id, back) {
+  const [title, body] = PAGES[id] || PAGES.sources;
+  root.replaceChildren(h('div', { class: 'settop' }, h('button', { type: 'button', class: 'link-btn', onclick: back }, '← Retour'), h('h1', {}, title)), ...body());
+}
+
+/** The first visit (or a new version of the charter): the summary, once. */
+export function welcome() {
+  let read = 0;
+  try { read = Number(localStorage.getItem(CHARTER_KEY)) || 0; } catch { return; /* storage blocked: it would come back every time */ }
+  if (read >= CHARTER || document.querySelector('dialog[open]')) return;
+  const done = () => { try { localStorage.setItem(CHARTER_KEY, String(CHARTER)); } catch { /* private mode */ } };
+  const d = h('dialog', { class: 'voicebox', 'aria-labelledby': 'welcome-t' });
+  d.append(h('h2', { id: 'welcome-t' }, 'Bienvenue dans Dites-le'), h('p', {}, 'Cinq choses à savoir avant de commencer.'), summary(),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary big', onclick: () => d.close() }, 'J’ai compris'), h('a', { href: '?m=infos&p=charte', onclick: () => d.close() }, 'Lire la charte')));
+  d.addEventListener('close', () => { done(); d.remove(); });
+  document.body.append(d);
+  d.showModal();
+}

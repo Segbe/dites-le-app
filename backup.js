@@ -5,14 +5,13 @@
 //    an old file never wipes newer progress.
 //  • A restored file is outside data: only known records are read, with checked
 //    shapes and sizes, and it is only ever shown as text.
-import { voiceSetting } from './online.js';
+import { get, mergeSettings, portable } from './settings.js';
 import { h } from './dom.js';
 import { today } from './review.js';
 
-export const STORES = ['dl.review.v1', 'dl.grammar.v1', 'dl.pictures.v1', 'dl.fauxamis.v1', 'dl.phrasal.v1', 'dl.idioms.v1', 'dl.verbs.v1', 'dl.pron.v1', 'dl.sounds.v1', 'dl.roleplay.v1', 'dl.terms.v1', 'dl.daily.v1', 'dl.recent.v1'];
+export const STORES = ['dl.review.v1', 'dl.grammar.v1', 'dl.pictures.v1', 'dl.fauxamis.v1', 'dl.phrasal.v1', 'dl.idioms.v1', 'dl.verbs.v1', 'dl.pron.v1', 'dl.sounds.v1', 'dl.roleplay.v1', 'dl.terms.v1', 'dl.daily.v1', 'dl.recent.v1', 'dl.settings.v1'];
 const META = 'dl.backup.v1';
 const MAX_BYTES = 2_000_000;
-const REMIND_DAYS = 21;
 const FIRST_REMIND_DAYS = 7;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -56,6 +55,7 @@ export function mergeStore(key, mine, file) {
     return [...new Set([...(Array.isArray(mine) ? mine : []), ...words])].slice(0, 10);
   }
   if (!isObj(file)) return mine;
+  if (key === 'dl.settings.v1') return mergeSettings(mine, file);
   if (key === 'dl.review.v1') {
     // A card seen on both sides: the one scheduled later was reviewed last.
     const items = { ...(isObj(mine?.items) ? mine.items : {}) };
@@ -86,10 +86,10 @@ export function parseBackup(text) {
 }
 
 // ------------------------------------------------------------- this device
-const has = () => STORES.some((k) => k !== 'dl.recent.v1' && localStorage.getItem(k));
+const has = () => STORES.some((k) => !['dl.recent.v1', 'dl.settings.v1'].includes(k) && localStorage.getItem(k));
 function makeBackup() {
   const data = {};
-  for (const k of STORES) { const v = read(k); if (v !== null) data[k] = v; }
+  for (const k of STORES) { const v = read(k); if (v !== null) data[k] = k === 'dl.settings.v1' ? portable(v) : v; }
   return JSON.stringify({ app: 'dites-le', v: 1, date: new Date().toISOString(), data });
 }
 const fileName = (ext) => {
@@ -117,12 +117,13 @@ function ago(day) {
 }
 /** Is it time to suggest a copy? */
 export function backupDue() {
-  if (!has()) return false;
+  const every = get('remind');
+  if (!every || !has()) return false;
   const m = meta();
   const t = today();
   if (!Number.isInteger(m.first)) { setMeta({ first: t }); return false; }
   if (m.snooze > t) return false;
-  return Number.isInteger(m.at) ? t - m.at >= REMIND_DAYS : t - m.first >= FIRST_REMIND_DAYS;
+  return Number.isInteger(m.at) ? t - m.at >= every : t - m.first >= FIRST_REMIND_DAYS;
 }
 export const snoozeBackup = () => setMeta({ snooze: today() + 7 });
 export function saveCopy() {
@@ -176,6 +177,6 @@ export function backupCard(done) {
     h('h2', {}, 'Vos progrès'),
     h('p', {}, 'Ils restent sur cet appareil et ne nous sont jamais envoyés. Gardez-en une copie pour les retrouver sur un autre téléphone.'),
     line, safe,
-    h('div', { class: 'row' }, save, share, load), input, msg, voiceSetting());
+    h('div', { class: 'row' }, save, share, load), input, msg);
   return { el, say };
 }

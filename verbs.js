@@ -6,7 +6,8 @@
 //  • S'entraîner: (1) type the past simple and past participle;
 //    (2) translate the French sentences, say which form you used, and compare
 //    with the model answer. Progress stays on this device.
-import { h } from './dom.js';
+import { get } from './settings.js';
+import { h, live } from './dom.js';
 import { sayButton, humanSentences, loadSentences } from './sentences.js';
 import { watchCards } from './prefetch.js';
 import { addReview, reviewToggle } from './review.js';
@@ -234,13 +235,13 @@ function startRun(mode, items) {
 function practiceSetup() {
   const verbs = practiceVerbs();
   const formsBtn = h('button', { type: 'button', class: 'choice' },
-    h('strong', {}, 'The forms'), h('span', {}, `Write the past simple and the past participle of ${Math.min(verbs.length, 20)} verbs.`));
-  formsBtn.addEventListener('click', () => startRun('forms', shuffle([...verbs]).slice(0, 20)));
+    h('strong', {}, 'The forms'), h('span', {}, live(() => `Write the past simple and the past participle of ${Math.min(verbs.length, get('round') * 2)} verbs.`)));
+  formsBtn.addEventListener('click', () => startRun('forms', shuffle([...verbs]).slice(0, get('round') * 2)));
   const trBtn = h('button', { type: 'button', class: 'choice' },
-    h('strong', {}, 'Translation'), h('span', {}, 'Translate 10 sentences from French into English and say which verb form you used.'));
+    h('strong', {}, 'Translation'), h('span', {}, 'Translate ', live(() => String(get('round'))), ' sentences from French into English and say which verb form you used.'));
   trBtn.addEventListener('click', () => {
     const ex = verbs.flatMap((name) => data.data[name].ex.map((e) => ({ ...e, inf: name })));
-    startRun('translate', shuffle(ex).slice(0, 10));
+    startRun('translate', shuffle(ex).slice(0, get('round')));
   });
   return [
     h('p', { class: 'note' }, 'Pick a family (or all verbs), then an exercise.'),

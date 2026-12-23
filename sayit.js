@@ -11,6 +11,7 @@ import { h } from './dom.js';
 import { scoreSpeech, verdict } from './score.js';
 import { stopAudio } from './audio.js';
 import { scriptURL } from './trust.js';
+import { get } from './settings.js';
 import { chooseVoice, voiceChoice, voiceOnline, hearOnline } from './online.js';
 
 const READY_KEY = 'dl.stt.v1';
@@ -297,7 +298,7 @@ export const stopListening = () => active?.cancel();
 export function hearOnce({ maxMs, talk = false, onLevel, onThinking } = {}) {
   stopAudio();
   if (active) active.cancel();
-  const s = record({ maxMs, onLevel, ...(talk ? { pauseMs: 1900 } : {}) });
+  const s = record({ maxMs, onLevel, ...(talk ? { pauseMs: get('talkPause') } : {}) });
   const done = s.done.then(async (audio) => {
     if (!audio) return null;
     onThinking?.();
