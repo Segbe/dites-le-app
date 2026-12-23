@@ -286,12 +286,14 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     theirs.b.classList.add('wait');
     down();
     let out;
-    try { out = await askOnline(scene, history, done); } catch (e) {
+    // What the scene's own rules already recognise: the AI won't ask for it again.
+    const { met } = readTurn(scene, new Set(done), said);
+    try { out = await askOnline(scene, history, new Set([...done, ...met])); } catch (e) {
       if (e.message === 'daily limit') net = false;
       return false;
     }
     if (!live) return true;
-    tick(out.goals);
+    tick([...met, ...out.goals]);
     const all = done.size === scene.turns.length;
     const over = all || turns >= MAX_TURNS + 4;
     const reply = over && !all ? scene.end : out.reply;
