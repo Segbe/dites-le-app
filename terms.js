@@ -94,7 +94,7 @@ export async function mountTerms(root, ctx) {
     const list = words(p);
     const scenes = data.scenes.filter((s) => s.pack === p.id);
     const go = () => btn('primary big', 'Play →', () => { game(p); top(); });
-    show(h('div', { class: 'gtop' }, btn('link-btn', '← Tous les thèmes', () => { menu(); top(); }), stars(progress().best[p.id] || 0)),
+    show(h('div', { class: 'gtop' }, ['Émotions', 'Amour'].includes(p.group) ? btn('link-btn', '← Le cœur', () => document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: 'heart', id: '' } }))) : btn('link-btn', '← Tous les thèmes', () => { menu(); top(); }), stars(progress().best[p.id] || 0)),
       h('div', { class: 'ttitle' }, h('h2', {}, `${p.icon} ${p.title}`), go()),
       h('h3', {}, 'Real-life sentences'), sentences(p.say),
       h('h3', {}, `Words (${list.length})`), h('div', { class: 'tcards' }, list.map((t) => card(t, p))),

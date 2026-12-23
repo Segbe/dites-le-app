@@ -1,7 +1,9 @@
-// Module "Atelier" (?m=atelier): eleven workshops in one place.
+// Module "Atelier" (?m=atelier): thirteen workshops in one place.
 //   ?m=atelier                 the hub (tiles, progress, cards to review)
 //   ?m=atelier&s=sounds        Les sons (20 lessons and the sound map; &l=th opens one)
 //   ?m=atelier&s=roleplay      Role-plays (spoken conversations)
+//   ?m=atelier&s=heart         Le cœur (feelings, love, dating)
+//   ?m=atelier&s=podcasts      Podcasts de la BBC (Apple's player)
 //   ?m=atelier&s=terms         Mots de la vie (health, pay and money words)
 //   ?m=atelier&s=grammar       Grammaire (109 lessons and games)
 //   ?m=atelier&s=fauxamis      Faux amis
@@ -22,6 +24,8 @@ import { mountShadowing } from './shadowing.js';
 import { mountSounds } from './sounds.js';
 import { mountRoleplay } from './roleplay.js';
 import { mountTerms } from './terms.js';
+import { mountHeart } from './heart.js';
+import { mountPodcasts } from './podcasts.js';
 import { mountGrammar } from './grammar.js';
 import { mountPictures } from './pictures.js';
 import { mountReview, reviewCounts, onReviewChange, registerDeck } from './review.js';
@@ -29,8 +33,10 @@ import { withSayIt } from './sayit.js';
 
 export const SUBS = [
   { id: 'sounds', title: 'Les sons', glyph: 'θ', desc: 'Th, h, ship ou sheep… Voir la bouche, entendre la différence, le dire. Et votre carte des sons.', mount: mountSounds, stat: '20 sons' },
-  { id: 'roleplay', title: 'Role-plays', glyph: '…', desc: 'Au café, chez le médecin, à la banque, face à votre patron : on vous parle, vous répondez à voix haute.', mount: mountRoleplay, stat: '35 scènes' },
-  { id: 'terms', title: 'Mots de la vie', glyph: '“”', desc: 'Santé, salaire, argent : les mots, les expressions et les phrases du quotidien, au Royaume-Uni et en Australie.', mount: mountTerms, stat: '474 mots · 173 phrases' },
+  { id: 'roleplay', title: 'Role-plays', glyph: '…', desc: 'Au café, chez le médecin, à la banque, face à votre patron : on vous parle, vous répondez à voix haute.', mount: mountRoleplay, stat: '49 scènes' },
+  { id: 'heart', title: 'Le cœur', glyph: '♥\uFE0E', desc: 'Dire ce que vous ressentez, séduire, consoler. Et apprendre la grammaire, la Lune ou le hors-jeu dans des lettres d’amour.', mount: mountHeart, stat: '55 déclarations · 12 lettres' },
+  { id: 'podcasts', title: 'Podcasts de la BBC', glyph: '▶\uFE0E', desc: 'De 6 Minute English à Desert Island Discs : des émissions choisies par niveau, à écouter ici.', mount: mountPodcasts, stat: '51 émissions' },
+  { id: 'terms', title: 'Mots de la vie', glyph: '“”', desc: 'Santé, salaire, argent, émotions : les mots, les expressions et les phrases du quotidien, au Royaume-Uni et en Australie.', mount: mountTerms, stat: '669 mots · 250 phrases' },
   { id: 'grammar', title: 'Grammaire', glyph: 'if', desc: 'Toute la grammaire anglaise en leçons d’une minute et en jeux, avec les pièges français.', mount: mountGrammar, stat: '109 leçons · 679 exercices' },
   { id: 'fauxamis', title: 'Faux amis', glyph: '≠', desc: 'Actually n’est pas « actuellement ». Les pièges qui trompent les francophones.', bank: fauxamisBank, store: 'dl.fauxamis.v1', unit: 'mots' },
   { id: 'pictures', title: 'What is this called?', glyph: '?', desc: 'A picture, a few seconds: name it! Drawings, silhouettes and real photos, by theme or by level.', mount: mountPictures, stat: '2,201 pictures · 25 themes' },
@@ -50,12 +56,15 @@ function knownOf(store) {
 /** Quick links: the hub, and every workshop (the current one starts again). */
 function subnav(sub, go) {
   const due = reviewCounts().due;
-  return h('nav', { class: 'asubnav', 'aria-label': 'Ateliers' },
+  const nav = h('nav', { class: 'asubnav', 'aria-label': 'Ateliers' },
       h('a', { href: '?m=atelier', class: 'ahome', onclick: (e) => { e.preventDefault(); go(null); } }, '← Atelier'),
       SUBS.map((s) => h('a', {
         href: `?m=atelier&s=${s.id}`, class: `apill a-${s.id}`, 'aria-current': s.id === sub.id ? 'page' : null,
         onclick: (e) => { e.preventDefault(); go(s.id, { fresh: s.id === sub.id }); },
       }, s.title, s.id === 'revisions' && due ? h('span', { class: 'abadge' }, String(due)) : null)));
+  // The current one in sight, wherever it is in the row.
+  requestAnimationFrame(() => { const a = nav.querySelector('[aria-current]'); if (a) nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 60; });
+  return nav;
 }
 /** Header of a workshop: quick links and title. */
 function header(sub, go) {
@@ -88,7 +97,7 @@ function hub(root, go) {
     h('section', { class: 'ahero' },
       h('p', { class: 'akicker' }, 'Atelier'),
       h('h1', {}, 'Aller plus loin que le mot.'),
-      h('p', {}, 'Onze ateliers pour comprendre l’anglais tel qu’on le parle et le dire avec naturel. Chacun avec de vraies voix, des exercices, et des révisions qui reviennent au bon moment.'),
+      h('p', {}, 'Treize ateliers pour comprendre l’anglais tel qu’on le parle et le dire avec naturel. Chacun avec de vraies voix, des exercices, et des révisions qui reviennent au bon moment.'),
       due ? h('a', { href: '?m=atelier&s=revisions', class: 'acta', onclick: (e) => { e.preventDefault(); go('revisions'); } }, `↻ ${due} carte${due > 1 ? 's' : ''} à revoir aujourd’hui`) : null),
     h('div', { class: 'agrid' }, SUBS.map(tile)),
     h('p', { class: 'note acredits' }, 'Faux amis et phrasal verbs vérifiés dans le Wiktionary ; phrases et voix de Tatoeba ; extraits télévisés de l’Internet Archive. Vos progrès restent sur cet appareil.'));

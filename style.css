@@ -849,3 +849,18 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .welcome { padding-bottom: 0; } .welcome h2 { outline: none; } .welcome .csum { margin-bottom: 8px; } .welcome .row { position: sticky; bottom: 0; margin-inline: -22px; padding: 12px 22px 18px; background: var(--card); }
 .treal summary { padding: 6px 0; color: var(--muted); font-size: 15px; font-weight: 600; cursor: pointer; } .treal .hs { margin: 8px 0 0; }
 .setpanel:empty { display: none; } .aibox { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; } .aibox p { margin: 0; } .aibox code { overflow-wrap: anywhere; } .ailist { display: flex; flex-wrap: wrap; gap: 8px; } .aibox summary { font-weight: 600; cursor: pointer; padding: 6px 0; } .aibox details .ailist { margin-top: 8px; } .aihow ol { margin: 6px 0; padding-left: 1.3em; display: grid; gap: 4px; } .aiform { display: grid; gap: 10px; margin-top: 8px; } .aibox select, .aibox input { width: 100%; min-width: 0; }
+.a-heart { --a1: #4a1230; --a2: #c2416b; } .atelier:has(.a-heart[aria-current]) { --w: #b8325f; }
+.a-podcasts { --a1: #0f2350; --a2: #3d5fa8; } .atelier:has(.a-podcasts[aria-current]) { --w: var(--accent); }
+.pyramid { display: grid; gap: 6px; justify-items: center; }
+.pyr { display: grid; gap: 2px; justify-items: center; text-align: center; min-height: 58px; padding: 10px 14px; border: 0; border-radius: 14px; color: #fff; font: inherit; cursor: pointer; } .pyr strong { font-size: 17px; line-height: 1.2; } .pyr span { font-size: 14px; }
+.p1 { width: 56%; background: #a32a55; } .p2 { width: 67%; background: #8c2c62; } .p3 { width: 78%; background: #6f2f70; } .p4 { width: 89%; background: #45357c; } .p5 { width: 100%; background: #1b3a86; }
+.pyr:hover { filter: brightness(1.12); }
+.hno { color: var(--muted); font-size: 16px; }
+.letter { display: grid; gap: 10px; } .ltext { margin: 0; font-size: 19px; line-height: 1.65; } .lgap { padding: 1px 6px; border-radius: 7px; background: var(--sea); font-weight: 600; } .lgap.now { outline: 2px solid var(--accent); } .lgap.right { color: var(--ok); } .lgap.wrong { color: var(--t-ps); }
+.ldock { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 2; box-shadow: 0 6px 24px rgb(0 0 0 / .18); } .lask { display: grid; gap: 10px; } .lask p { margin: 0; }
+.plv { display: inline-block; margin-top: 6px; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--sea); color: var(--ink); } .rpcard .note { display: block; margin: 2px 0 0; } .pfav { color: #c2416b; font-size: 20px; }
+.pstage iframe { display: block; width: 100%; max-width: 660px; margin: 0 auto; border: 0; border-radius: 14px; background: var(--sea); }
+.peps { display: grid; gap: 8px; } .pep { display: grid; gap: 2px; text-align: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; } .pep[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); } .pep .note { margin: 0; }
+.pword { flex-wrap: nowrap; } .pword input { flex: 1; min-width: 0; } .phow { display: grid; gap: 6px; padding-left: 1.3em; }
+.hpart { display: grid; gap: 14px; } .hpart > p { margin: 0; } .lgap { scroll-margin: 100px 0 360px; } .trow > .link-btn { margin-inline-start: 6px; }
+.htabs { gap: 0; } .htabs .seg { padding-inline: 10px; }

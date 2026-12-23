@@ -9,7 +9,7 @@ import { get, mergeSettings, portable } from './settings.js';
 import { h } from './dom.js';
 import { today } from './review.js';
 
-export const STORES = ['dl.review.v1', 'dl.grammar.v1', 'dl.pictures.v1', 'dl.fauxamis.v1', 'dl.phrasal.v1', 'dl.idioms.v1', 'dl.verbs.v1', 'dl.pron.v1', 'dl.sounds.v1', 'dl.roleplay.v1', 'dl.terms.v1', 'dl.daily.v1', 'dl.recent.v1', 'dl.settings.v1'];
+export const STORES = ['dl.review.v1', 'dl.grammar.v1', 'dl.pictures.v1', 'dl.fauxamis.v1', 'dl.phrasal.v1', 'dl.idioms.v1', 'dl.verbs.v1', 'dl.pron.v1', 'dl.sounds.v1', 'dl.roleplay.v1', 'dl.terms.v1', 'dl.heart.v1', 'dl.podcasts.v1', 'dl.daily.v1', 'dl.recent.v1', 'dl.settings.v1'];
 const META = 'dl.backup.v1';
 const MAX_BYTES = 2_000_000;
 const FIRST_REMIND_DAYS = 7;

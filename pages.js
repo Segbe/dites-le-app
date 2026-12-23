@@ -11,7 +11,7 @@ const sec = (title, ...x) => h('section', { class: 'card' }, h('h2', {}, title),
 /** Raise it when the summary changes in a way people should read again. */
 export const CHARTER = 2;
 /** In the legal notice and in the welcome: the same words. */
-const NOT_ADVICE = 'Les scènes sur la santé, le travail ou l’argent sont des exercices de langue : elles ne remplacent pas l’avis d’un professionnel.';
+const NOT_ADVICE = 'Les scènes sur la santé, l’amour, le travail ou l’argent sont des exercices de langue : elles ne remplacent pas l’avis d’un professionnel.';
 const CHARTER_KEY = 'dl.charter.v1';
 /** The summary: shown on the first visit, and at the top of the full text. */
 const SUMMARY = [
@@ -34,7 +34,9 @@ const PAGES = {
     sec('Les modules',
       p('Verbes irréguliers : fiches et exercices du dossier « Irregular verbs » (116 verbes, 9 familles de sons).'),
       p('Expressions : 100 expressions courantes, vérifiées dans le Wiktionary.'),
-      p('Atelier : 20 leçons sur les sons de l’anglais, 41 jeux de rôle originaux, 474 mots et expressions et 173 phrases de la vie courante, 109 leçons de grammaire originales (679 exercices), 72 faux amis et 100 phrasal verbs vérifiés dans le Wiktionary, 63 phrases de parler naturel. La plupart des mots d’argot ont été vérifiés dans des dictionnaires et des guides, cités sous chaque liste.'),
+      p('Le cœur : 55 phrases et 12 lettres originales. Les besoins viennent des travaux d’Abraham Maslow. L’argot amoureux a été vérifié dans les dictionnaires Merriam-Webster, Cambridge, Collins et Dictionary.com ; rien n’en est recopié.'),
+      p('Podcasts : les émissions, leurs noms et leurs images appartiennent à la BBC. Elles s’écoutent dans le lecteur qu’Apple Podcasts propose pour les autres sites, et la liste des épisodes vient de l’annuaire d’Apple. Dites-le n’en garde aucune copie. Nos descriptions sont originales.'),
+      p('Atelier : 20 leçons sur les sons de l’anglais, 49 jeux de rôle originaux, 669 mots et expressions et 250 phrases de la vie courante, 109 leçons de grammaire originales (679 exercices), 72 faux amis et 100 phrasal verbs vérifiés dans le Wiktionary, 63 phrases de parler naturel. La plupart des mots d’argot ont été vérifiés dans des dictionnaires et des guides, cités sous chaque liste.'),
       p('« What is this called? » : 2 201 images. Fluent Emoji de Microsoft (MIT), silhouettes de ', a('https://game-icons.net', 'game-icons.net'), ' (CC BY 3.0) et 1 098 photos de Wikimedia Commons, créditées sous chacune.')),
     sec('La voix et l’IA',
       ul(['Sur votre appareil : ', a('https://github.com/usefulsensors/moonshine', 'Moonshine'), ' (MIT) pour l’écoute, LFM2.5 1.2B de ', a('https://www.liquid.ai', 'Liquid AI'), ' (LFM Open License v1.0) pour les conversations, avec ', a('https://github.com/huggingface/transformers.js', 'Transformers.js'), '. Les modèles viennent de Hugging Face.'],
@@ -58,7 +60,7 @@ const PAGES = {
         'Écoute en ligne et IA en ligne, seulement si vous les choisissez : l’enregistrement ou le texte passe par Cloudflare pour être traité, et nous ne le conservons pas. Votre adresse IP sert un instant à limiter les abus.',
         'Si vous connectez votre propre IA : la conversation va directement de votre appareil à ce service, par une connexion chiffrée, selon ses règles de confidentialité et à vos frais. Nous ne la voyons pas. La clé reste sur votre appareil ; nous ne la recevons jamais.',
         'Comme tout hébergeur, GitHub enregistre l’adresse IP des visiteurs pour des raisons de sécurité.',
-        'Pour afficher un mot, une image ou une vidéo, votre navigateur interroge directement les sources citées (Wikimedia, Tatoeba, Internet Archive, PeerTube, Hugging Face…), qui voient votre adresse IP.'),
+        'Pour afficher un mot, une image ou une vidéo, votre navigateur interroge directement les sources citées (Wikimedia, Tatoeba, Internet Archive, PeerTube, Hugging Face, Apple et la BBC pour les podcasts…), qui voient votre adresse IP.'),
       p('Vous pouvez changer vos choix dans les ', h('a', { href: '?m=reglages' }, 'Réglages'), '.')),
     sec('Responsabilité',
       p(`Dites-le est un outil d’apprentissage, fourni tel quel. ${NOT_ADVICE}`)),

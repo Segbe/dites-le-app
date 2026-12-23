@@ -1,0 +1,111 @@
+// Atelier · Podcasts de la BBC: a shelf of shows by level and theme.
+// Nothing of the BBC's is copied here: only names and our own descriptions.
+// The sound, the pictures and the texts stay in Apple's official player, made
+// to be placed on other sites; it streams from the BBC, which counts each play.
+// The list of recent episodes (titles and dates) comes from Apple's directory.
+import { h, placeUrl } from './dom.js';
+import { fold } from './bank.js';
+
+const STORE = 'dl.podcasts.v1';
+const LEVELS = ['Pour apprendre', 'Intermédiaire', 'Comme un natif'];
+const PLAYER = 'https://embed.podcasts.apple.com/gb/podcast/id';
+const PAGE = 'https://podcasts.apple.com/gb/podcast/id';
+let loading = null;
+const load = () => { loading ||= fetch('podcasts.json').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch((e) => { loading = null; throw e; }); return loading; };
+const isObj = (v) => v && typeof v === 'object';
+const kept = () => { try { const p = JSON.parse(localStorage.getItem(STORE) || '{}'); return { fav: isObj(p.fav) ? p.fav : {} }; } catch { return { fav: {} }; } };
+const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ } };
+const btn = (cls, t, fn) => h('button', { type: 'button', class: cls, onclick: fn }, t);
+
+/** Apple's answer → the episodes already out: [{ id, title, day, min }]. */
+export function episodesOf(answer, now = Date.now()) {
+  return (Array.isArray(answer?.results) ? answer.results : [])
+    .filter((e) => e?.wrapperType === 'podcastEpisode' && Number.isInteger(e.trackId) && typeof e.trackName === 'string' && Date.parse(e.releaseDate) <= now)
+    .map((e) => ({ id: e.trackId, title: e.trackName.slice(0, 200), day: new Date(e.releaseDate), min: Math.round((Number(e.trackTimeMillis) || 0) / 60000) }));
+}
+async function episodes(id) {
+  const r = await fetch(`https://itunes.apple.com/lookup?id=${id}&country=gb&media=podcast&entity=podcastEpisode&limit=30`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error(String(r.status));
+  return episodesOf(await r.json());
+}
+
+export async function mountPodcasts(root, ctx) {
+  const top = () => window.scrollTo({ top: 0 });
+  const show = (...kids) => root.replaceChildren(h('div', { class: 'vhead' }, ctx.header()), ...kids.flat().filter(Boolean));
+  const setUrl = (id) => placeUrl(root, `?m=atelier&s=podcasts${id ? `&l=${id}` : ''}`);
+  show(h('p', { class: 'note' }, 'Chargement…'));
+  let data;
+  try { data = await load(); } catch {
+    show(h('p', {}, 'La liste n’a pas pu être chargée.'), h('div', { class: 'row' }, btn('primary', 'Réessayer', () => mountPodcasts(root, ctx))));
+    return;
+  }
+  const all = data.groups.flatMap((g) => g.shows);
+  let level = 0;
+  let q = '';
+
+  function menu() {
+    setUrl(null);
+    const list = h('div', {});
+    const card = (s) => {
+      const b = btn('rpcard', null, () => { listen(s); top(); });
+      b.append(h('span', {}, h('strong', { lang: 'en' }, s.name), h('span', { class: 'note' }, s.about), h('span', { class: `plv l${s.level}` }, LEVELS[s.level - 1])), kept().fav[s.id] ? h('span', { class: 'pfav', role: 'img', 'aria-label': 'Favori' }, '♥\uFE0E') : '');
+      return b;
+    };
+    const paint = () => {
+      const ok = (s) => (!level || s.level === level) && (!q || fold(`${s.name} ${s.about}`).includes(q));
+      const fav = all.filter((s) => kept().fav[s.id] && ok(s));
+      const groups = [...(fav.length ? [{ title: 'Mes favoris', shows: fav }] : []), ...data.groups].map((g) => [g.title, g.shows.filter(ok)]).filter(([, l]) => l.length);
+      list.replaceChildren(...(groups.length ? groups.flatMap(([t, l]) => [h('h3', {}, t), h('div', { class: 'rpgrid' }, l.map(card))]) : [h('p', { class: 'note' }, 'Aucune émission ne correspond.')]));
+    };
+    const segs = [0, 1, 2, 3].map((n) => { const b = btn('seg', n ? LEVELS[n - 1] : 'Tout', () => { level = n; segs.forEach((x, i) => x.setAttribute('aria-pressed', String(i === n))); paint(); }); b.setAttribute('aria-pressed', String(level === n)); return b; });
+    const search = h('input', { type: 'search', class: 'gsearch', placeholder: 'Un nom, un sujet…', 'aria-label': 'Chercher une émission', autocomplete: 'off', value: q });
+    search.addEventListener('input', () => { q = fold(search.value.trim()); paint(); });
+    paint();
+    show(h('p', {}, 'De vraies voix britanniques, choisies par niveau. Commencez court, réécoutez, puis montez d’un cran.'),
+      h('div', { class: 'segs', role: 'group', 'aria-label': 'Niveau' }, segs), search, list,
+      h('p', { class: 'note acredits' }, `${data.count} émissions de la BBC. © BBC pour les émissions, leurs noms et leurs images. Dites-le ne copie, n’enregistre et ne transcrit rien : l’écoute se fait dans le lecteur officiel d’Apple Podcasts. Dites-le n’est lié ni à la BBC, ni à Apple. Nos descriptions sont originales.`));
+  }
+
+  function listen(s) {
+    setUrl(s.id);
+    const stage = h('div', { class: 'pstage' });
+    const play = (id = '') => stage.replaceChildren(h('iframe', {
+      src: `${PLAYER}${s.id}${id ? `?i=${id}` : ''}`, title: `${s.name} : lecteur Apple Podcasts`, height: id ? '175' : '450',
+      allow: 'autoplay; encrypted-media; clipboard-write',
+      // What Apple's own code asks for, without the right to replace our page.
+      sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation',
+      referrerpolicy: 'no-referrer',
+    }));
+    const on = () => Boolean(kept().fav[s.id]);
+    const fav = btn('ghost small', '', () => { const p = kept(); if (p.fav[s.id]) delete p.fav[s.id]; else p.fav[s.id] = 1; save(p); name(); });
+    const name = () => { fav.textContent = on() ? '♥\uFE0E Favori' : '♡\uFE0E Favori'; fav.setAttribute('aria-pressed', String(on())); };
+    name();
+    const list = h('div', { class: 'peps' }, h('p', { class: 'note' }, 'Les épisodes arrivent…'));
+    episodes(s.id).then((l) => {
+      if (!l.length) throw new Error('none');
+      const buttons = l.map((e) => {
+        const b = btn('pep', null, () => { play(e.id); buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); stage.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+        b.setAttribute('aria-pressed', 'false');
+        b.append(h('strong', { lang: 'en' }, e.title), h('span', { class: 'note' }, [e.day.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }), e.min ? `${e.min} min` : ''].filter(Boolean).join(' · ')));
+        return b;
+      });
+      list.replaceChildren(...buttons);
+    }).catch(() => list.replaceChildren(h('p', { class: 'note' }, 'La liste des épisodes n’est pas disponible. Le lecteur ci-dessus propose le dernier.')));
+    const word = h('input', { type: 'text', class: 'gsearch', id: 'pod-word', lang: 'en', autocomplete: 'off', autocapitalize: 'off', maxlength: '48', placeholder: 'Ex. : awkward' });
+    const look = h('form', { class: 'row pword' }, word, h('button', { type: 'submit', class: 'ghost' }, 'Chercher'));
+    look.addEventListener('submit', (e) => { e.preventDefault(); const w = word.value.trim(); if (ctx.canOpen(w)) ctx.openWord(w); });
+    play();
+    show(h('div', { class: 'gtop' }, btn('link-btn', '← Les émissions', () => { menu(); top(); }), fav),
+      h('h2', { lang: 'en' }, s.name), h('p', {}, s.about, ' ', h('span', { class: `plv l${s.level}` }, LEVELS[s.level - 1])),
+      stage,
+      h('details', { class: 'treal' }, h('summary', {}, 'Comment bien écouter ?'), h('ol', { class: 'phow' },
+        h('li', {}, 'Une première fois sans pause : de quoi parle-t-on, et qui parle ?'),
+        h('li', {}, 'Une deuxième fois par morceaux de trente secondes : notez trois mots, même mal écrits.'),
+        h('li', {}, 'Puis résumez l’épisode à voix haute, en anglais, en trois phrases.'))),
+      h('label', { for: 'pod-word' }, h('b', {}, 'Un mot vous a échappé ?')), look,
+      h('h3', {}, 'Episodes'), list,
+      h('p', { class: 'note acredits' }, '© BBC. Écoute dans le lecteur officiel d’Apple Podcasts, qui voit votre adresse IP, comme la BBC. ', h('a', { href: `${PAGE}${s.id}`, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir dans Apple Podcasts'), '.'));
+  }
+  const want = all.find((s) => s.id === new URLSearchParams(location.search).get('l'));
+  if (want) listen(want); else menu();
+}
