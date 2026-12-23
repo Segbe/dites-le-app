@@ -9,7 +9,6 @@ const MODELS = { light: 'LiquidAI/LFM2.5-350M-ONNX', full: 'LiquidAI/LFM2.5-1.2B
 const here = (f) => new URL(`./vendor/${f}`, import.meta.url).href;
 env.allowLocalModels = false;
 env.useBrowserCache = true;
-env.backends.onnx.wasm.wasmPaths = { mjs: here('ort-wasm-simd-threaded.asyncify.mjs'), wasm: here('ort-wasm-simd-threaded.asyncify.wasm') };
 env.backends.onnx.wasm.numThreads = 1;
 env.backends.onnx.wasm.proxy = false;
 
@@ -19,7 +18,7 @@ async function backend() {
     const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     if (a) return { device: 'webgpu', dtype: a.features.has('shader-f16') ? 'q4f16' : 'q4' };
   } catch { /* no WebGPU */ }
-  return { device: 'wasm', dtype: 'q8' }; // the 4-bit files need a graphics chip
+  return { device: 'wasm', dtype: 'q4' };
 }
 
 let engine = null; // { size, tokenizer, model, device }
@@ -33,6 +32,10 @@ async function load(size) {
     if (engine) { await engine.model.dispose?.(); engine = null; }
     const id = MODELS[size];
     const where = await backend();
+    // Two builds of the runtime: only the plain one has every 4-bit operation
+    // for the processor; only the other one can use the graphics chip.
+    const build = `ort-wasm-simd-threaded${where.device === 'webgpu' ? '.asyncify' : ''}`;
+    env.backends.onnx.wasm.wasmPaths = { mjs: here(`${build}.mjs`), wasm: here(`${build}.wasm`) };
     const files = new Map();
     let last = 0;
     const progress_callback = (p) => {
