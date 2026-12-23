@@ -56,7 +56,7 @@ const PAGES = {
       p('Dites-le n’est affilié ni à Anthropic, ni aux éditeurs, dictionnaires et services cités.')),
     sec('Vos données',
       ul('Pas de compte, pas de cookie, pas de publicité, pas de mesure d’audience.',
-        'Vos progrès et vos réglages sont enregistrés dans votre navigateur, sur votre appareil. Nous n’y avons pas accès. Vous pouvez les effacer en supprimant les données du site.',
+        'Vos progrès et vos réglages sont enregistrés dans votre navigateur, sur votre appareil. Nous n’y avons pas accès. Vous pouvez tout effacer en bas de la page Réglages.',
         'Écoute en ligne et IA en ligne, seulement si vous les choisissez : l’enregistrement ou le texte passe par Cloudflare pour être traité, et nous ne le conservons pas. Votre adresse IP sert un instant à limiter les abus.',
         'Si vous connectez votre propre IA : la conversation va directement de votre appareil à ce service, par une connexion chiffrée, selon ses règles de confidentialité et à vos frais. Nous ne la voyons pas. La clé reste sur votre appareil ; nous ne la recevons jamais.',
         'Comme tout hébergeur, GitHub enregistre l’adresse IP des visiteurs pour des raisons de sécurité.',

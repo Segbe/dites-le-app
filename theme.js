@@ -3,6 +3,13 @@
 // choice itself is made in the side tab (quick.js) or on the settings page
 // ("theme" in settings.js).
 (() => {
+  // Just after "Tout effacer" (wipe.js): what the old page saved while closing.
+  try {
+    if (sessionStorage.getItem('dl.wipe')) {
+      sessionStorage.removeItem('dl.wipe');
+      for (const k of Object.keys(localStorage)) if (k.startsWith('dl.')) localStorage.removeItem(k);
+    }
+  } catch { /* storage blocked */ }
   const root = document.documentElement;
   const system = matchMedia('(prefers-color-scheme: dark)');
   const known = (c) => (c === 'light' || c === 'dark' || c === 'auto' ? c : null);

@@ -884,3 +884,6 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .atelier .stickybar { top: 56px; } html:has(#atelier:not([hidden])) { scroll-padding-top: 68px; }
 /* Home: the podcasts */
 .podcard { max-width: 1000px; margin-top: 22px; display: grid; gap: 12px; } .podcard h2, .podcard p { margin: 0; } .podcard .chips { margin: 0; }
+.danger { min-height: 48px; padding: 10px 22px; border: 0; border-radius: 999px; background: #b3261e; color: #fff; font: inherit; font-weight: 700; cursor: pointer; } .danger:hover { background: #8f1d17; } .danger:disabled { opacity: .6; }
+.setzero { border-color: color-mix(in srgb, #b3261e 45%, var(--line)); margin-bottom: 24px; } .setzero p { margin: 0; }
+.voicebox .row + .note:empty { display: none; } .voicebox .row ~ .row { margin-top: 12px; }

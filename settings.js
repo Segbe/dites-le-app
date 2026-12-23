@@ -160,7 +160,7 @@ export const RECORDS = {
   'dl.fauxamis.v1': 'cards known', 'dl.phrasal.v1': 'cards known', 'dl.idioms.v1': 'cards known', 'dl.verbs.v1': 'verbs known',
   'dl.pron.v1': 'best scores', 'dl.sounds.v1': 'map of sounds', 'dl.roleplay.v1': 'stars, last kind of conversation',
   'dl.terms.v1': 'stars', 'dl.heart.v1': 'stars', 'dl.podcasts.v1': 'favourite shows, last one played', 'dl.daily.v1': 'the daily path and the level (chosen on the home page, it also moves by itself)',
-  'dl.recent.v1': 'last words', 'dl.backup.v1': 'date of the last copy', 'dl.notice': 'a message kept during a reload',
+  'dl.recent.v1': 'last words', 'dl.backup.v1': 'date of the last copy', 'dl.notice': 'a message kept during a reload', 'dl.wipe': 'for one reload, after everything was erased',
   'dl.charter.v1': 'version of the charter already read',
   'dl.stt.v1': 'the recogniser is downloaded', 'dl.chat.v1': 'the conversation AI is downloaded',
   'dl.ai.v1': 'the learner\'s own AI: service, key, model (never in a backup)', 'dl.ai.login.v1': 'for a few minutes, while connecting it',

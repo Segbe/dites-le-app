@@ -4,6 +4,7 @@ import { h } from './dom.js';
 import { api } from './api.js';
 import { GROUPS, SETTINGS, get, set, chosen, resetAll } from './settings.js';
 import { aiPanel } from './ownai-panel.js';
+import { askWipe } from './wipe.js';
 
 // What a value needs besides being chosen ("panel" in settings.js).
 const PANELS = { ownai: aiPanel };
@@ -68,6 +69,7 @@ export function mountSettings(root, go) {
   root.replaceChildren(
     h('div', { class: 'settop' }, h('button', { type: 'button', class: 'link-btn', onclick: go.back }, '← Retour'), h('h1', {}, 'Réglages'), h('p', { class: 'note' }, 'Chaque choix est gardé tout de suite, sur cet appareil. Une partie en cours finit avec les réglages du départ.')),
     ...cards.filter(Boolean),
-    h('div', { class: 'setend' }, reset, msg));
+    h('div', { class: 'setend' }, reset, msg),
+    h('section', { class: 'card setcard setzero' }, h('h2', {}, 'Repartir de zéro'), h('p', {}, 'Efface toutes vos données de cet appareil, comme si vous ouvriez Dites-le pour la première fois.'), h('div', { class: 'row' }, h('button', { type: 'button', class: 'danger', onclick: askWipe }, 'Tout effacer…'))));
   return { stop: () => document.removeEventListener('dl:setting', onChange), untouched: () => SETTINGS.every((s) => !chosen(s.id)) };
 }
