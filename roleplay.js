@@ -8,7 +8,8 @@ import { sayButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { judge, starsOf } from './roleplay-judge.js';
-import { freeTalk, setupCard, installed, ready, online, agreed, setAgreed, uninstall, release, MEGABYTES } from './freetalk.js';
+import { online } from './online.js';
+import { freeTalk, setupCard, installed, ready, agreed, setAgreed, uninstall, release, MEGABYTES } from './freetalk.js';
 
 const STORE = 'dl.roleplay.v1';
 const WHERE = { UK: 'Royaume-Uni', AU: 'Australie' };
@@ -57,7 +58,7 @@ export async function mountRoleplay(root, ctx) {
       }))]),
       free && agreed() && !installed() ? h('p', { class: 'note' }, 'L’IA (Gemma, de Google) répond en ligne, chez Cloudflare\u00a0: seul le texte est envoyé, il n’est pas conservé. Elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', btn('link-btn', 'Ne plus l’utiliser en ligne', () => { setAgreed(false); menu(); })) : null,
       free && (installed() || !online()) ? h('p', { class: 'note' }, 'Une petite IA (LFM2.5, de Liquid AI) tourne sur votre appareil : elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', installed() ? btn('link-btn', `Supprimer l’IA (libérer ${MEGABYTES} Mo)`, async () => { await uninstall(); menu(); }) : null) : null,
-      h('p', { class: 'note' }, 'La réponse est jugée sur les mots importants : plusieurs façons de dire sont acceptées. Votre voix ne quitte pas l’appareil.'));
+      h('p', { class: 'note' }, 'La réponse est jugée sur les mots importants : plusieurs façons de dire sont acceptées.'));
   }
 
   const wordsOf = (s) => h('details', { class: 'rpwords' }, h('summary', {}, 'Mots utiles'),
@@ -147,7 +148,7 @@ export async function mountRoleplay(root, ctx) {
               if (!here() || !mic.isConnected) return;
               mic.dataset.state = 'on';
               label.textContent = 'Listening… tap to stop';
-              rec = hearOnce({ maxMs: 12000, onLevel: (l) => mic.style.setProperty('--lv', l.toFixed(2)), onThinking: () => { mic.dataset.state = 'think'; label.textContent = 'Checking…'; } });
+              rec = hearOnce({ maxMs: 18000, talk: true, onLevel: (l) => mic.style.setProperty('--lv', l.toFixed(2)), onThinking: () => { mic.dataset.state = 'think'; label.textContent = 'Checking…'; } });
               const heard = await rec.done;
               rec = null;
               if (!here() || !mic.isConnected) return;
@@ -156,7 +157,7 @@ export async function mountRoleplay(root, ctx) {
               rec = null;
               if (!here() || !mic.isConnected) return;
               idle('Try again');
-              out.replaceChildren(h('p', { class: 'bad' }, e?.name === 'NotAllowedError' ? 'The microphone is blocked: allow it in the browser settings, or tap an answer instead.' : 'Something went wrong. Try again, or tap an answer instead.'));
+              if (e?.name !== 'AbortError') out.replaceChildren(h('p', { class: 'bad' }, e?.name === 'NotAllowedError' ? 'The microphone is blocked: allow it in the browser settings, or tap an answer instead.' : 'Something went wrong. Try again, or tap an answer instead.'));
             }
           });
           const answer = (heard) => {

@@ -194,7 +194,8 @@ export async function mountPictures(root, ctx) {
       put(root, h('section', { class: 'card pready' }, h('p', { class: 'pq' }, label), h('div', { class: 'pbar' }, bar, status)));
       try {
         await prepareRecognition((f) => { bar.style.width = `${Math.round(f * 100)}%`; status.textContent = `Getting the speech recogniser ready… ${Math.round(f * 100)}%`; });
-      } catch {
+      } catch (e) {
+        if (e?.name === 'AbortError') { menu(); return; }
         state.mode = 'tap';
         menu('The speech recogniser could not start here. Tap mode it is!');
         return;

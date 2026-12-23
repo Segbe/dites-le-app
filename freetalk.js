@@ -1,6 +1,6 @@
 // Role-plays · Free talk: the learner says what they like, an AI answers in
 // character. Two ways: online (relay/index.js on Cloudflare: nothing to
-// install, only the text is sent, after the learner agreed), or on the device
+// install, after the learner agreed), or on the device
 // (chat-worker.js, one download of about 760 MB, for full privacy). Without
 // either, the written scene goes on by itself (freetalk-brain.js).
 import { h, stepDone } from './dom.js';
@@ -9,7 +9,7 @@ import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { scriptURL } from './trust.js';
 import { starsOf } from './roleplay-judge.js';
-import { api } from './api.js';
+import { online, relay } from './online.js';
 import { MAX_TURNS, DISTRESS, readTurn, reactionMessages, cleanReaction, plan, compose, fixMessages, cleanFix } from './freetalk-brain.js';
 
 const READY_KEY = 'dl.chat.v1';
@@ -27,25 +27,18 @@ const jobs = new Map();
 const onProgress = new Set();
 
 // ------------------------------------------------------------- online
-const RELAY = 'https://parler.dites-le.workers.dev/talk';
 const ONLINE_KEY = 'dl.chat.online.v1';
-/** The relay only answers the public site; the home server edition has the on-device AI. */
-export const online = () => api.edition === 'static';
 export const agreed = () => { try { return online() && localStorage.getItem(ONLINE_KEY) === '1'; } catch { return false; } };
 export const setAgreed = (v) => { try { if (v) localStorage.setItem(ONLINE_KEY, '1'); else localStorage.removeItem(ONLINE_KEY); } catch { /* private mode */ } };
 /** Can a conversation start now, without a set-up card? */
 export const ready = () => installed() || agreed();
 
-/** One turn, online: { reply, goals, correction, why }. Throws 'daily limit', 'slow down', 'busy'… */
+/** One turn, online: { reply, goals, check }. Throws 'daily limit', 'slow down', 'busy'… */
 async function askOnline(scene, history, done) {
-  const res = await fetch(RELAY, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000),
-    body: JSON.stringify({ scene: scene.id, talk: history.slice(-9), done: [...done].map((i) => i + 1) }),
-  });
-  const out = await res.json();
-  if (!res.ok) throw new Error(String(out.error));
+  const out = await relay('/talk', JSON.stringify({ scene: scene.id, talk: history.slice(-9), done: [...done].map((i) => i + 1) }), 15000);
   if (typeof out.reply !== 'string' || !out.reply) throw new Error('busy');
-  return { reply: out.reply, goals: (Array.isArray(out.goals) ? out.goals : []).map((n) => n - 1).filter((i) => i >= 0 && i < scene.turns.length), correction: String(out.correction || ''), why: String(out.why || '') };
+  const c = out.check || {};
+  return { reply: out.reply, goals: (Array.isArray(out.goals) ? out.goals : []).map((n) => n - 1).filter((i) => i >= 0 && i < scene.turns.length), check: { kind: String(c.kind || 'none'), word: String(c.word || ''), better: String(c.better || ''), correction: String(c.correction || ''), why: String(c.why || '') } };
 }
 
 export const installed = () => { try { return localStorage.getItem(READY_KEY) === '1'; } catch { return false; } };
@@ -123,7 +116,7 @@ function onlineCard(done) {
   box.append(h('h2', {}, 'Parlez librement'),
     h('p', {}, 'Une IA joue l’autre personne. Vous dites ce que vous voulez, elle vous répond vraiment et corrige vos phrases. Rien à installer.'),
     h('ul', { class: 'ftfacts' },
-      h('li', {}, 'Seul le texte de la conversation est envoyé, à un serveur de Cloudflare. Il n’est ni conservé, ni utilisé pour entraîner une IA. Votre voix, elle, reste sur votre appareil.'),
+      h('li', {}, 'Seul le texte de la conversation est envoyé, à un serveur de Cloudflare. Il n’est ni conservé, ni utilisé pour entraîner une IA.'),
       h('li', {}, 'Ne donnez pas vos vraies informations\u00a0: inventez un nom, une date, un numéro.'),
       h('li', {}, 'L’IA peut se tromper, et ne donne ni avis médical ni conseil financier.')),
     h('div', { class: 'row' }, btn('primary big', 'D’accord, commencer', () => { setAgreed(true); done(); })),
@@ -218,17 +211,42 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
 
   const tip = (after, { why, better, ai }) => {
     if (better) notes.push({ better, why });
-    after.after(h('div', { class: 'fttip' }, why ? h('p', {}, why) : null, better ? h('p', {}, h('span', { class: 'note' }, ai === 'net' ? 'Mieux\u00a0: ' : ai ? 'Suggestion\u00a0: ' : 'Par exemple\u00a0: '), h('b', { lang: 'en' }, better), ' ', sayButton(better)) : null));
+    after.after(h('div', { class: 'fttip' }, why ? h('p', {}, why) : null, better ? h('p', {}, h('span', { class: 'note' }, ai === 'sound' ? '' : ai === 'net' ? 'Mieux\u00a0: ' : ai ? 'Suggestion\u00a0: ' : 'Par exemple\u00a0: '), h('b', { lang: 'en' }, better), ' ', sayButton(better)) : null));
   };
 
-  async function say(text) {
+  // Misheard: take the sentence back, put it right, send it again.
+  let before = null;
+  const back = (b, said) => {
+    const at = before;
+    b.append(btn('link-btn ftback', 'Mal entendu ? Corriger', () => {
+      if (busy || !live || before !== at) return;
+      stopAudio();
+      while (log.children.length > at.shown) log.lastElementChild.remove();
+      history.length = at.said;
+      notes.length = at.notes;
+      asked.splice(0, asked.length, ...at.asked);
+      turns = at.turns;
+      done.clear();
+      for (const i of at.done) done.add(i);
+      [...goals.children].forEach((li, i) => li.classList.toggle('done', done.has(i)));
+      count.textContent = `${done.size} / ${scene.turns.length}`;
+      field.value = said;
+      field.focus();
+      status.textContent = 'Fix the words, then tap Send.';
+    }));
+  };
+
+  async function say(text, spoken = false) {
     const said = text.replace(/\s+/g, ' ').trim();
     if (!said || busy || !live) return;
     stopAudio();
     if (fixing) worker?.postMessage({ type: 'stop' }); // the reply comes first
     hints.replaceChildren();
     field.value = '';
+    log.querySelector('.ftback')?.remove();
+    before = { shown: log.children.length, said: history.length, notes: notes.length, asked: [...asked], turns, done: [...done] };
     const mine = bubble(true, said);
+    if (spoken) back(mine.b, said);
     if (DISTRESS.test(said)) {
       live = false;
       dock.replaceWith(h('section', { class: 'card' }, h('p', {}, h('b', {}, 'On arrête le jeu un instant.')), h('p', {}, 'Si c’est vraiment ce que vous ressentez, vous comptez, et quelqu’un peut vous écouter tout de suite\u00a0: 3114 en France, 116 123 (Samaritans) au Royaume-Uni, 13 11 14 (Lifeline) en Australie. En danger immédiat, appelez les urgences.'), h('p', {}, 'Si c’était seulement une phrase d’exercice, tout va bien\u00a0: vous pouvez reprendre une scène.'), h('div', { class: 'row' }, buttons.menu())));
@@ -301,8 +319,10 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     theirs.p.textContent = reply;
     history.push({ me: false, text: reply });
     voice(theirs.b, reply);
-    const better = cleanFix(said, out.correction);
-    if (better) tip(mine.b, { better, why: out.why, ai: 'net' });
+    const c = out.check;
+    if (c.kind === 'sound') tip(mine.b, { why: `On a entendu « ${c.word} ». Vous vouliez dire « ${c.better} » ? Redites-le.`, better: c.correction, ai: 'sound' });
+    else if (c.kind === 'habit') tip(mine.b, { why: c.why, better: c.correction });
+    else if (c.kind === 'english' && cleanFix(said, c.correction)) tip(mine.b, { better: c.correction, why: c.why, ai: 'net' });
     lock(over);
     down();
     if (over) finish();
@@ -332,14 +352,14 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
       if (!live || !mic.isConnected) return;
       mic.dataset.state = 'on';
       label.textContent = 'Listening… tap to stop';
-      rec = hearOnce({ maxMs: 15000, onLevel: (l) => mic.style.setProperty('--lv', l.toFixed(2)), onThinking: () => { mic.dataset.state = 'think'; label.textContent = 'Checking…'; } });
+      rec = hearOnce({ maxMs: 20000, talk: true, onLevel: (l) => mic.style.setProperty('--lv', l.toFixed(2)), onThinking: () => { mic.dataset.state = 'think'; label.textContent = 'Checking…'; } });
       const heard = await rec.done;
       rec = null;
       idle(heard ? '' : 'I didn’t hear anything. Try again?');
-      if (heard) say(heard);
+      if (heard) say(heard, true);
     } catch (e) {
       rec = null;
-      idle(e?.name === 'NotAllowedError' ? 'The microphone is blocked. You can type instead.' : 'Something went wrong. Try again, or type.');
+      idle(e?.name === 'AbortError' ? '' : e?.name === 'NotAllowedError' ? 'The microphone is blocked. You can type instead.' : 'Something went wrong. Try again, or type.');
     }
   });
   dock.addEventListener('submit', (e) => { e.preventDefault(); say(field.value); });

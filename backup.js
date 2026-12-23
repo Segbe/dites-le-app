@@ -5,6 +5,7 @@
 //    an old file never wipes newer progress.
 //  • A restored file is outside data: only known records are read, with checked
 //    shapes and sizes, and it is only ever shown as text.
+import { voiceSetting } from './online.js';
 import { h } from './dom.js';
 import { today } from './review.js';
 
@@ -175,6 +176,6 @@ export function backupCard(done) {
     h('h2', {}, 'Vos progrès'),
     h('p', {}, 'Ils restent sur cet appareil et ne nous sont jamais envoyés. Gardez-en une copie pour les retrouver sur un autre téléphone.'),
     line, safe,
-    h('div', { class: 'row' }, save, share, load), input, msg);
+    h('div', { class: 'row' }, save, share, load), input, msg, voiceSetting());
   return { el, say };
 }
