@@ -70,7 +70,7 @@ export async function mountPodcasts(root, ctx) {
     setUrl(s.id);
     const stage = h('div', { class: 'pstage' });
     const play = (id = '') => stage.replaceChildren(h('iframe', {
-      src: `${PLAYER}${s.id}${id ? `?i=${id}` : ''}`, title: `${s.name} : lecteur Apple Podcasts`, height: id ? '175' : '450',
+      src: `${PLAYER}${s.id}${id ? `?i=${id}` : ''}`, title: `${s.name} : lecteur Apple Podcasts`, class: id ? 'pone' : 'pshow',
       allow: 'autoplay; encrypted-media; clipboard-write',
       // What Apple's own code asks for, without the right to replace our page.
       sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation',

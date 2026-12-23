@@ -864,3 +864,4 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .pword { flex-wrap: nowrap; } .pword input { flex: 1; min-width: 0; } .phow { display: grid; gap: 6px; padding-left: 1.3em; }
 .hpart { display: grid; gap: 14px; } .hpart > p { margin: 0; } .lgap { scroll-margin: 100px 0 360px; } .trow > .link-btn { margin-inline-start: 6px; }
 .htabs { gap: 0; } .htabs .seg { padding-inline: 10px; }
+.pstage .pone { height: 175px; } .pstage .pshow { aspect-ratio: 16 / 9; }
