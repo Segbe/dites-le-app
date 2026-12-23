@@ -90,7 +90,8 @@ export async function mountTerms(root, ctx) {
         b.append(h('span', { class: 'rpicon', 'aria-hidden': 'true' }, s.icon), h('span', {}, h('strong', {}, s.title), h('span', { class: 'glv' }, 'Role-play')));
         return b;
       }))] : null,
-      h('div', { class: 'row gmid' }, go()));
+      h('div', { class: 'row gmid' }, go()),
+      p.src ? h('p', { class: 'note acredits' }, 'Sources : ', p.src.flatMap((x, i) => [i ? ', ' : null, h('a', { href: x.u, target: '_blank', rel: 'noopener noreferrer' }, x.t)]).filter(Boolean), '. Nos textes et nos exemples sont originaux.') : null);
   }
 
   // -------------------------------------------------------------- the game
