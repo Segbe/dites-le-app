@@ -43,7 +43,8 @@ export function podcastCard() {
   const paint = () => load().then((d) => {
     const all = new Map(d.groups.flatMap((g) => g.shows).map((s) => [s.id, s]));
     const { fav, last } = kept();
-    const ids = [...new Set([last, ...Object.keys(fav), ...FIRST])].filter((id) => all.has(id)).slice(0, 3);
+    // These three never move or leave; the learner's own come after them.
+    const ids = [...new Set([...FIRST, last, ...Object.keys(fav)])].filter((id) => all.has(id)).slice(0, 7);
     chips.replaceChildren(...ids.map((id) => btn('', all.get(id).nick || all.get(id).name, () => open(id))));
   }).catch(() => {});
   paint();
