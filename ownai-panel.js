@@ -44,7 +44,10 @@ export function aiPanel(done = () => {}) {
     const s = serviceOf(ai.s);
     put(h('p', { class: 'note', role: 'status' }, 'Vos modèles arrivent…'));
     let list;
-    try { list = await models(ai); if (!list.length) throw new Error('model'); } catch (e) { waiting = null; form(s, say(e)); return; }
+    try { list = await models(ai); if (!list.length) throw new Error('model'); } catch (e) {
+      if (waiting) { waiting = null; failed = say(e); choose(); } else form(s, say(e));
+      return;
+    }
     const field = h('select', { class: 'gsearch', id: 'ai-model' }, list.map((m) => h('option', { value: m.id }, `${m.name}${price(m.cost)}`)));
     field.value = list.some((m) => m.id === ai.model) ? ai.model : propose(s, list);
     const state = h('p', { class: 'note', role: 'status' });
@@ -91,18 +94,20 @@ export function aiPanel(done = () => {}) {
       field.value = '';
       pick({ s: s.id, key, base: s.base });
     });
-    put(s.login ? [h('p', {}, h('b', {}, s.name)), h('p', { class: 'note' }, s.hint),
-      h('div', { class: 'row' }, btn('primary', 'Se connecter avec OpenRouter →', async () => { location.assign(await loginUrl(`${location.origin}${location.pathname}?m=ia`)); })),
-      h('details', {}, h('summary', { class: 'note' }, 'Ou coller une clé'), h('p', { class: 'note' }, link(s.keys, 'Créer une clé sur OpenRouter')), how, f), error ? h('p', { class: 'note', role: 'status' }, error) : null]
-      : [h('p', { class: 'note' }, 'Créez une clé ', link(s.keys, `sur le site de ${s.name.replace(/ \(.*/, '')}`), ', puis collez-la ici.', s.hint ? ` ${s.hint}` : '', s.bill ? ' L’usage est payé à part\u00a0: un abonnement ChatGPT ou Claude ne suffit pas.' : ''), how, f]);
+    put(h('p', { class: 'note' }, 'Créez une clé ', link(s.keys, `sur le site de ${s.name.replace(/ \(.*/, '')}`), ', puis collez-la ici.', s.hint ? ` ${s.hint}` : '', s.bill ? ' L’usage est payé à part\u00a0: un abonnement ChatGPT ou Claude ne suffit pas.' : ''), how, f);
   }
 
   function choose() {
     const error = failed;
     failed = '';
-    put(error ? h('p', { role: 'status' }, error) : null, h('p', { class: 'note' }, 'Choisissez où se trouve votre IA. Dites-le lui parle directement, sans passer par notre serveur.'),
-      h('div', { class: 'ailist' }, SERVICES.map((s) => btn('ghost small', s.name, () => form(s)))),
-      h('p', { class: 'note' }, 'Votre clé reste sur cet appareil et n’est envoyée qu’au service choisi. Prenez une clé réservée à Dites-le, avec une limite de dépense\u00a0: une personne qui utilise votre appareil pourrait la lire.'));
+    const easy = SERVICES.find((s) => s.login);
+    const go = btn('primary', 'Se connecter en un clic →', async () => { go.disabled = true; location.assign(await loginUrl(`${location.origin}${location.pathname}?m=ia`)); });
+    put(error ? h('p', { role: 'status' }, error) : null,
+      go,
+      h('p', { class: 'note' }, h('b', {}, `Avec ${easy.name}. `), easy.hint, ' Vous vous identifiez sur leur page, vous acceptez, et vous revenez ici. Aucune clé à copier.'),
+      h('details', {}, h('summary', {}, 'J’ai déjà une clé, ou une IA sur mon ordinateur'),
+        h('div', { class: 'ailist' }, SERVICES.map((s) => btn('ghost small', s.name, () => form(s))))),
+      h('p', { class: 'note' }, 'Dites-le parle directement à votre IA, sans passer par notre serveur. Votre clé reste sur cet appareil. Fixez une limite de dépense\u00a0: une personne qui utilise votre appareil pourrait la lire.'));
   }
 
   if (waiting) pick(waiting); else if (mine()) connected(); else choose();
