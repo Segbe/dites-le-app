@@ -7,6 +7,7 @@
 // open dictionaries directly from the browser.
 import { get, set } from './settings.js';
 import { playerFor } from './player.js';
+import { podcastCard } from './podcasts.js';
 import './quick.js';
 import { api } from './api.js';
 import { h, $, parkFrames, unparkFrames } from './dom.js';
@@ -538,7 +539,7 @@ function pronScreen(params) {
   } else if (w && WORD_RE.test(w)) lookup(w);
   else {
     $('band').classList.remove('compact');
-    $('result').replaceChildren(dailyCard(), pronMenu((k) => navigate(`?ex=${k}`, { fresh: true })), progressCard());
+    $('result').replaceChildren(dailyCard(), podcastCard(), pronMenu((k) => navigate(`?ex=${k}`, { fresh: true })), progressCard());
     $('q').value = '';
     document.title = 'Dites-le · prononciation anglaise';
     renderRecent();

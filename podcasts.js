@@ -14,7 +14,7 @@ const PAGE = 'https://podcasts.apple.com/gb/podcast/id';
 let loading = null;
 const load = () => { loading ||= fetch('podcasts.json').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch((e) => { loading = null; throw e; }); return loading; };
 const isObj = (v) => v && typeof v === 'object';
-const kept = () => { try { const p = JSON.parse(localStorage.getItem(STORE) || '{}'); return { fav: isObj(p.fav) ? p.fav : {} }; } catch { return { fav: {} }; } };
+const kept = () => { try { const p = JSON.parse(localStorage.getItem(STORE) || '{}'); return { fav: isObj(p.fav) ? p.fav : {}, last: typeof p.last === 'string' ? p.last : '' }; } catch { return { fav: {}, last: '' }; } };
 const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ } };
 const btn = (cls, t, fn) => h('button', { type: 'button', class: cls, onclick: fn }, t);
 
@@ -31,6 +31,24 @@ async function episodes(id) {
   const r = await fetch(`https://itunes.apple.com/lookup?id=${id}&country=gb&media=podcast&entity=podcastEpisode&limit=30`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error(String(r.status));
   return episodesOf(await r.json());
+}
+
+/** On the home page: straight to the shelf, or to a show already chosen. */
+const FIRST = ['262026947', '1460036160', '1514880062'];
+export function podcastCard() {
+  const open = (id) => document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: 'podcasts', id } }));
+  const chips = h('div', { class: 'chips' });
+  const el = h('section', { class: 'card podcard' }, h('h2', {}, 'Podcasts'), h('p', { class: 'note' }, 'Juste écouter : de vraies voix, et l’app continue de marcher à côté.'), chips,
+    h('div', { class: 'row' }, btn('primary', '▶\uFE0E Écouter un podcast', () => open(''))));
+  const paint = () => load().then((d) => {
+    const all = new Map(d.groups.flatMap((g) => g.shows).map((s) => [s.id, s]));
+    const { fav, last } = kept();
+    const ids = [...new Set([last, ...Object.keys(fav), ...FIRST])].filter((id) => all.has(id)).slice(0, 3);
+    chips.replaceChildren(...ids.map((id) => btn('', all.get(id).nick || all.get(id).name, () => open(id))));
+  }).catch(() => {});
+  paint();
+  document.addEventListener('dl:player', () => { if (el.isConnected) paint(); });
+  return el;
 }
 
 export async function mountPodcasts(root, ctx) {
@@ -77,7 +95,7 @@ export async function mountPodcasts(root, ctx) {
   function listen(s) {
     setUrl(s.id);
     const real = s.nick || s.name;
-    const play = (e) => openPlayer(e ? { id: `${s.id}/${e.id}`, src: `${PLAYER}${s.id}?i=${e.id}`, title: e.title, show: real } : { id: s.id, src: `${PLAYER}${s.id}`, title: s.name, show: 'Dernier épisode' });
+    const play = (e) => { save({ ...kept(), last: s.id }); openPlayer(e ? { id: `${s.id}/${e.id}`, src: `${PLAYER}${s.id}?i=${e.id}`, title: e.title, show: real } : { id: s.id, src: `${PLAYER}${s.id}`, title: s.name, show: 'Dernier épisode' }); };
     let latest = null; // without the list, Apple's player still has the last one
     const start = btn('primary', '▶\uFE0E Dernier épisode', () => play(latest));
     const on = () => Boolean(kept().fav[s.id]);

@@ -63,7 +63,7 @@ function subnav(sub, go) {
         onclick: (e) => { e.preventDefault(); go(s.id, { fresh: s.id === sub.id }); },
       }, s.title, s.id === 'revisions' && due ? h('span', { class: 'abadge' }, String(due)) : null)));
   // The current one in sight, wherever it is in the row.
-  requestAnimationFrame(() => { const a = nav.querySelector('[aria-current]'); if (a) nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 60; });
+  requestAnimationFrame(() => { const b = nav.querySelector('[aria-current]')?.previousElementSibling; if (b) nav.scrollLeft = b.offsetLeft + b.offsetWidth - 60; }); // from its neighbour: the current one is pinned (style.css)
   return nav;
 }
 /** Header of a workshop: quick links and title. */

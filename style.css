@@ -877,3 +877,10 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .foot { margin-bottom: var(--dock, 0px); } .totop { margin-bottom: var(--dock, 0px); }
 @media (max-width: 720px) { .pdock { right: 0; width: 100%; border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / .25); } }
 .settab[aria-expanded="true"] { opacity: 0; }
+/* Atelier: the row of workshops stays at the top, and the current one stays in the row. */
+.atelier > .vhead, .atelier .ahead { display: contents; }
+.asubnav { position: sticky; top: 0; z-index: 12; margin-inline: calc(-1 * clamp(16px, 4vw, 40px)); padding: 8px clamp(16px, 4vw, 40px); background: var(--bg); box-shadow: 0 1px 0 var(--line); scrollbar-width: none; }
+.asubnav a[aria-current="page"], .gchips [aria-pressed="true"], .gchips [aria-current="true"], .gparts [aria-pressed="true"] { position: sticky; left: 0; right: 0; z-index: 1; }
+.atelier .stickybar { top: 56px; } html:has(#atelier:not([hidden])) { scroll-padding-top: 68px; }
+/* Home: the podcasts */
+.podcard { max-width: 1000px; margin-top: 22px; display: grid; gap: 12px; } .podcard h2, .podcard p { margin: 0; } .podcard .chips { margin: 0; }
