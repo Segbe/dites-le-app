@@ -94,9 +94,11 @@ export function welcome() {
   try { read = Number(localStorage.getItem(CHARTER_KEY)) || 0; } catch { return; /* storage blocked: it would come back every time */ }
   if (read >= CHARTER || document.querySelector('dialog[open]')) return;
   const done = () => { try { localStorage.setItem(CHARTER_KEY, String(CHARTER)); } catch { /* private mode */ } };
+  // Kept at the tap: "close" comes a moment later, maybe after the page is gone.
+  const leave = () => { done(); d.close(); };
   const d = h('dialog', { class: 'voicebox', 'aria-labelledby': 'welcome-t' });
   d.append(h('h2', { id: 'welcome-t' }, 'Bienvenue dans Dites-le'), h('p', {}, 'Cinq choses à savoir avant de commencer.'), summary(),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary big', onclick: () => d.close() }, 'J’ai compris'), h('a', { href: '?m=infos&p=charte', onclick: () => d.close() }, 'Lire la charte')));
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary big', onclick: leave }, 'J’ai compris'), h('a', { href: '?m=infos&p=charte', onclick: leave }, 'Lire la charte')));
   d.addEventListener('close', () => { done(); d.remove(); });
   document.body.append(d);
   d.showModal();
