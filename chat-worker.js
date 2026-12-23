@@ -5,7 +5,10 @@
 // Runtime: Transformers.js + ONNX Runtime Web, served from this site (vendor/).
 import { AutoTokenizer, AutoModelForCausalLM, TextStreamer, InterruptableStoppingCriteria, env } from './vendor/transformers.min.js';
 
-const MODELS = { light: 'LiquidAI/LFM2.5-350M-ONNX', full: 'LiquidAI/LFM2.5-1.2B-Instruct-ONNX' };
+const MODELS = {
+  light: 'onnx-community/LFM2-350M-ONNX', full: 'onnx-community/LFM2-1.2B-ONNX',
+  q06: 'onnx-community/Qwen3-0.6B-Instruct-ONNX', q15: 'onnx-community/Qwen2.5-1.5B-Instruct', l1: 'onnx-community/Llama-3.2-1B-Instruct-ONNX',
+};
 const here = (f) => new URL(`./vendor/${f}`, import.meta.url).href;
 env.allowLocalModels = false;
 env.useBrowserCache = true;

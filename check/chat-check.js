@@ -1,5 +1,5 @@
 import { scriptURL } from '../trust.js';
-const size = new URLSearchParams(location.search).get('size') === 'full' ? 'full' : 'light';
+const size = new URLSearchParams(location.search).get('size') || 'light';
 const st = document.getElementById('st');
 const out = document.getElementById('out');
 const sys = `You are the receptionist at Park Road Surgery, a doctor's surgery in London. You are on the phone with a patient who is learning English.
