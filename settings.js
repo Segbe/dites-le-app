@@ -22,6 +22,8 @@ export const GROUPS = [
  * device   true: belongs to this phone (a consent, a connection), so it is
  *          never copied to another one with a backup
  * site     true: only for the public site (needs our small server)
+ * panel    { value: name }: more to fill in when this value is chosen
+ *          (PANELS in settings-page.js)
  * old()    a value kept by an earlier version, read once
  */
 export const SETTINGS = [
@@ -29,8 +31,8 @@ export const SETTINGS = [
     help: 'En ligne : bien plus juste avec un accent français ; l’enregistrement est envoyé à Cloudflare, écrit en texte, puis effacé. Sur mon appareil : rien n’est envoyé, mais c’est moins précis (63 Mo à télécharger une fois).',
     options: [['net', 'En ligne'], ['phone', 'Sur mon appareil']], old: (read) => read('dl.voice.v1') },
   { id: 'talk', group: 'voice', label: 'L’IA des conversations libres', def: null, device: true, site: true,
-    help: 'En ligne : la plus douée ; le texte de la conversation est envoyé à Cloudflare, et n’est pas conservé. Sur mon appareil : rien n’est envoyé, mais elle est plus limitée. Elle s’installe à la première conversation (760 Mo).',
-    options: [['net', 'En ligne'], ['phone', 'Sur mon appareil']],
+    help: 'En ligne : la plus douée ; le texte de la conversation est envoyé à Cloudflare, et n’est pas conservé. Sur mon appareil : rien n’est envoyé, mais elle est plus limitée. Elle s’installe à la première conversation (760 Mo). Ma propre IA : le compte que vous avez chez un service d’IA, à vos frais ; le texte lui est envoyé directement, selon ses règles.',
+    options: [['net', 'En ligne'], ['phone', 'Sur mon appareil'], ['own', 'Ma propre IA']], panel: { own: 'ownai' },
     old: (read) => (read('dl.chat.v1') === '1' ? 'phone' : read('dl.chat.online.v1') === '1' ? 'net' : null) },
   { id: 'talkPause', group: 'voice', label: 'Temps pour chercher vos mots', def: 1900,
     help: 'Dans les conversations, le micro s’arrête après ce silence. Vous pouvez toujours l’arrêter vous-même.',
@@ -160,5 +162,6 @@ export const RECORDS = {
   'dl.recent.v1': 'last words', 'dl.backup.v1': 'date of the last copy', 'dl.notice': 'a message kept during a reload',
   'dl.charter.v1': 'version of the charter already read',
   'dl.stt.v1': 'the recogniser is downloaded', 'dl.chat.v1': 'the conversation AI is downloaded',
+  'dl.ai.v1': 'the learner\'s own AI: service, key, model (never in a backup)', 'dl.ai.login.v1': 'for a few minutes, while connecting it',
   'dl.voice.v1': 'old: now the setting "voice"', 'dl.chat.online.v1': 'old: now the setting "talk"', 'dl.theme.v1': 'old: now the setting "theme"',
 };

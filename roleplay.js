@@ -9,7 +9,7 @@ import { sayButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { judge, starsOf } from './roleplay-judge.js';
-import { freeTalk, setupCard, installed, ready, usesNet, uninstall, release, MEGABYTES } from './freetalk.js';
+import { freeTalk, setupCard, installed, ready, usesNet, usesOwn, led, myAiName, uninstall, release, MEGABYTES } from './freetalk.js';
 
 const STORE = 'dl.roleplay.v1';
 const WHERE = { UK: 'Royaume-Uni', AU: 'Australie' };
@@ -43,8 +43,10 @@ export async function mountRoleplay(root, ctx) {
   const setUrl = (id) => placeUrl(root, `?m=atelier&s=roleplay${id ? `&l=${id}` : ''}`);
 
   let atMenu = false;
-  const onSetting = (e) => { if (e.detail.id === 'talk' && atMenu) menu(); };
+  const onSetting = (e) => { if (e.detail.id === 'talk' && atMenu && root.offsetParent === null) menu(); };
+  const onAi = () => { if (atMenu && root.offsetParent === null) menu(); }; // connected on the settings page
   document.addEventListener('dl:setting', onSetting);
+  document.addEventListener('dl:ownai', onAi);
   function menu() {
     atMenu = true;
     const best = progress().best;
@@ -61,7 +63,8 @@ export async function mountRoleplay(root, ctx) {
         return b;
       }))]),
       free && usesNet() ? h('p', { class: 'note' }, 'L’IA (Gemma, de Google) répond en ligne, chez Cloudflare\u00a0: seul le texte est envoyé, il n’est pas conservé. Elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', h('a', { href: '?m=reglages' }, 'Changer →')) : null,
-      free && !usesNet() && ready() ? h('p', { class: 'note' }, 'Une petite IA (LFM2.5, de Liquid AI) tourne sur votre appareil : elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', installed() ? btn('link-btn', `Supprimer l’IA (libérer ${MEGABYTES} Mo)`, async () => { await uninstall(); menu(); }) : null) : null,
+      free && usesOwn() ? h('p', { class: 'note' }, `Votre IA répond (${myAiName()})\u00a0: le texte de la conversation lui est envoyé directement, à vos frais et selon ses règles. Elle peut se tromper, et ne donne ni avis médical ni conseil financier. `, h('a', { href: '?m=reglages' }, 'Changer →')) : null,
+      free && !led() && ready() ? h('p', { class: 'note' }, 'Une petite IA (LFM2.5, de Liquid AI) tourne sur votre appareil : elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', installed() ? btn('link-btn', `Supprimer l’IA (libérer ${MEGABYTES} Mo)`, async () => { await uninstall(); menu(); }) : null) : null,
       h('p', { class: 'note' }, 'La réponse est jugée sur les mots importants : plusieurs façons de dire sont acceptées.'));
   }
 
@@ -82,7 +85,7 @@ export async function mountRoleplay(root, ctx) {
         buttons: { stars, again: () => btn('primary', 'Play again', () => { playFree(s); top(); }), menu: () => btn('ghost', 'Toutes les scènes', () => { menu(); top(); }) },
       });
     };
-    if (usesNet()) { queueMicrotask(begin); return; }
+    if (led()) { queueMicrotask(begin); return; }
     box.append(setupCard(begin));
     if (installed()) box.querySelector('.ftsetup').dataset.auto = '1';
   }
@@ -211,7 +214,7 @@ export async function mountRoleplay(root, ctx) {
   const want = data.scenes.find((s) => s.id === new URLSearchParams(location.search).get('l'));
   if (want) play(want); else menu();
   // Parked while another module is open: the scene goes on when the learner is back.
-  return { stop: () => { document.removeEventListener('dl:setting', onSetting); quiet(); release(); }, pause: () => { rec?.stop(); talk?.pause(); stopAudio(); } };
+  return { stop: () => { document.removeEventListener('dl:setting', onSetting); document.removeEventListener('dl:ownai', onAi); quiet(); release(); }, pause: () => { rec?.stop(); talk?.pause(); stopAudio(); } };
 }
 
 registerDeck({

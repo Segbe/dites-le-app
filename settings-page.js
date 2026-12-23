@@ -3,6 +3,10 @@
 import { h } from './dom.js';
 import { api } from './api.js';
 import { GROUPS, SETTINGS, get, set, chosen, resetAll } from './settings.js';
+import { aiPanel } from './ownai-panel.js';
+
+// What a value needs besides being chosen ("panel" in settings.js).
+const PANELS = { ownai: aiPanel };
 
 const shown = (s) => !s.site || api.edition === 'static';
 
@@ -10,10 +14,13 @@ function row(s) {
   const id = `set-${s.id}`;
   const box = h('div', { class: 'segs setopts', role: 'radiogroup', 'aria-labelledby': id });
   const state = h('p', { class: 'note setask' }, 'Pas encore choisi : l’app vous le demandera.');
+  const extra = h('div', { class: 'setpanel' });
   const paint = () => {
     const now = get(s.id);
     for (const b of box.children) { const on = b.value0 === now; b.setAttribute('aria-checked', String(on)); b.tabIndex = on || (now === null && b === box.firstChild) ? 0 : -1; }
     state.hidden = now !== null;
+    const name = s.panel?.[now] || '';
+    if (extra.dataset.panel !== name) { extra.dataset.panel = name; extra.replaceChildren(...(name ? [PANELS[name]()] : [])); }
   };
   for (const [v, label] of s.options) {
     const b = h('button', { type: 'button', class: 'seg', role: 'radio', 'data-v': String(v) }, label);
@@ -31,7 +38,7 @@ function row(s) {
     next.focus();
   });
   paint();
-  return { id: s.id, paint, el: h('div', { class: 'setrow', 'data-setting': s.id }, h('h3', { id }, s.label), box, state, s.help ? h('p', { class: 'note' }, s.help) : null) };
+  return { id: s.id, paint, el: h('div', { class: 'setrow', 'data-setting': s.id }, h('h3', { id }, s.label), box, state, extra, s.help ? h('p', { class: 'note' }, s.help) : null) };
 }
 
 /** go: { back(), level(), backup() } from app.js. */

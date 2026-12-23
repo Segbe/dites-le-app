@@ -5,7 +5,7 @@
 // All data goes through ./api.js. The server edition's api.js calls our own
 // /api/ routes; the GitHub Pages edition swaps in site/api.js, which calls the
 // open dictionaries directly from the browser.
-import { get } from './settings.js';
+import { get, set } from './settings.js';
 import { api } from './api.js';
 import { h, $, parkFrames, unparkFrames } from './dom.js';
 import { mountVerbs } from './verbs.js';
@@ -15,6 +15,8 @@ import { sayIt, stopListening } from './sayit.js';
 import { mountAtelier, paneUrl, noteUrl, parkAtelier, isSub, watchDue, SUBS } from './atelier.js';
 import { dailyCard, progressCard, initDaily, refreshDaily, openLevel } from './daily.js';
 import { mountSettings } from './settings-page.js';
+import { finishLogin } from './ownai.js';
+import { resume } from './ownai-panel.js';
 import { mountPage, pageTitle, welcome } from './pages.js';
 import { initSoundMap, openLesson } from './soundmap.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
@@ -634,6 +636,17 @@ document.addEventListener('click', (e) => {
 });
 route();
 welcome();
+// Back from OpenRouter's page (ownai.js): the code in the address is used once
+// and leaves the address bar at once.
+if (new URLSearchParams(location.search).get('m') === 'ia') {
+  const params = new URLSearchParams(location.search);
+  history.replaceState(null, '', '?m=reglages');
+  finishLogin(params).then(resume, () => resume(null, 'La connexion à OpenRouter n’a pas abouti. Réessayez.')).finally(() => {
+    set('talk', 'own');
+    route({ fresh: true });
+    document.querySelector('[data-setting="talk"]')?.scrollIntoView({ block: 'start' });
+  });
+}
 
 // Installable app (Android "Add to home screen" / Play Store). The Trusted
 // Types policy (trust.js) accepts our service worker and the speech worker only.

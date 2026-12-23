@@ -1,8 +1,8 @@
 // Role-plays · Free talk: the learner says what they like, an AI answers in
-// character. Two ways: online (relay/index.js on Cloudflare: nothing to
-// install, after the learner agreed), or on the device
-// (chat-worker.js, one download of about 760 MB, for full privacy). Without
-// either, the written scene goes on by itself (freetalk-brain.js).
+// character. Three ways: online (relay/index.js on Cloudflare: nothing to
+// install, after the learner agreed), the learner's own AI (ownai.js), or on
+// the device (chat-worker.js, one download of about 760 MB, for full privacy).
+// Without any, the written scene goes on by itself (freetalk-brain.js).
 import { get, set } from './settings.js';
 import { h, stepDone, WHOLE } from './dom.js';
 import { sayButton } from './sentences.js';
@@ -11,6 +11,8 @@ import { stopAudio } from './audio.js';
 import { scriptURL } from './trust.js';
 import { starsOf } from './roleplay-judge.js';
 import { online, relay } from './online.js';
+import { mine as myAi, turn as askMine, label as myAiName, WORDS as AI_WORDS } from './ownai.js';
+import { aiPanel } from './ownai-panel.js';
 import { MAX_TURNS, DISTRESS, readTurn, reactionMessages, cleanReaction, plan, compose, fixMessages, cleanFix } from './freetalk-brain.js';
 
 const READY_KEY = 'dl.chat.v1';
@@ -28,11 +30,15 @@ const jobs = new Map();
 const onProgress = new Set();
 
 // ------------------------------------------------------------- online
-/** Which AI: 'net', 'phone', or null when never chosen (settings.js). */
+/** Which AI: 'net', 'phone', 'own', or null when never chosen (settings.js). */
 const engineOf = () => (online() ? get('talk') : 'phone');
 export const usesNet = () => engineOf() === 'net';
+export const usesOwn = () => engineOf() === 'own' && Boolean(myAi());
+export { myAiName };
+/** A large AI leads the whole conversation (the small one only reacts). */
+export const led = () => usesNet() || usesOwn();
 /** Can a conversation start now, without a set-up card? */
-export const ready = () => (usesNet() || (engineOf() === 'phone' && installed()));
+export const ready = () => led() || (engineOf() === 'phone' && installed());
 
 /** One turn, online: { reply, goals, check }. Throws 'daily limit', 'slow down', 'busy'… */
 async function askOnline(scene, history, done) {
@@ -110,6 +116,7 @@ export async function uninstall() {
 /** The card shown before the first use. done(): ready to talk. */
 export function setupCard(done) {
   if (!engineOf()) return onlineCard(done);
+  if (engineOf() === 'own') return ownCard(done);
   return installCard(done);
 }
 function onlineCard(done) {
@@ -121,7 +128,14 @@ function onlineCard(done) {
       h('li', {}, 'Ne donnez pas vos vraies informations\u00a0: inventez un nom, une date, un numéro.'),
       h('li', {}, 'L’IA peut se tromper, et ne donne ni avis médical ni conseil financier.')),
     h('div', { class: 'row' }, btn('primary big', 'D’accord, commencer', () => { set('talk', 'net'); done(); })),
-    btn('link-btn', `Je préfère tout garder sur mon appareil (${MEGABYTES} Mo)`, () => { set('talk', 'phone'); box.replaceWith(installCard(done)); }));
+    btn('link-btn', `Je préfère tout garder sur mon appareil (${MEGABYTES} Mo)`, () => { set('talk', 'phone'); box.replaceWith(installCard(done)); }),
+    btn('link-btn', 'Utiliser ma propre IA (ChatGPT, Claude, Gemini, Mistral…)', () => { set('talk', 'own'); if (usesOwn()) done(); else box.replaceWith(ownCard(done)); }));
+  return box;
+}
+function ownCard(done) {
+  const box = h('section', { class: 'card ftsetup' });
+  box.append(h('h2', {}, 'Parlez librement, avec votre IA'), aiPanel(() => { if (box.isConnected) done(); }),
+    btn('link-btn', 'Utiliser plutôt l’IA de Dites-le', () => box.replaceWith(onlineCard(done))));
   return box;
 }
 function installCard(done) {
@@ -170,8 +184,10 @@ function installCard(done) {
  */
 export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
   const lang = scene.c === 'AU' ? 'en-AU' : 'en-GB';
-  let net = usesNet(); // online, until the day's allowance is used up
+  const own = usesOwn();
+  let net = led(); // until the day's allowance, or the learner's credit, is used up
   const lead = net;
+  let why = LIMIT;
   const done = new Set();
   const history = [];
   const asked = [1]; // the scene's lines already said
@@ -289,7 +305,7 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     history.push({ me: false, text: reply });
     voice(theirs.b, reply);
     if (slip) tip(mine.b, { why: slip.why, better: slip.model });
-    if (over) lock(true); else lock(false, net || !lead ? '' : LIMIT);
+    if (over) lock(true); else lock(false, net || !lead ? '' : why);
     down();
     if (!lead && !slip && said.split(' ').length > 2) {
       try {
@@ -312,8 +328,12 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     let out;
     // What the scene's own rules already recognise: the AI won't ask for it again.
     const { met } = readTurn(scene, new Set(done), said);
-    try { out = await askOnline(scene, history, new Set([...done, ...met])); } catch (e) {
+    try {
+      const settled = new Set([...done, ...met]);
+      out = own ? await askMine(scene, history, settled, { check: get('fixes') !== 'off' }) : await askOnline(scene, history, settled);
+    } catch (e) {
       if (e.message === 'daily limit') net = false;
+      if (own && ['key', 'money', 'model'].includes(e.message)) { net = false; why = `Votre IA ne répond plus. ${AI_WORDS[e.message]} La scène continue avec ses répliques écrites.`; }
       return false;
     }
     if (!live) return true;
