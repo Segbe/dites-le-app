@@ -857,12 +857,18 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .pyr:hover { filter: brightness(1.12); }
 .hno { color: var(--muted); font-size: 16px; }
 .letter { display: grid; gap: 10px; } .ltext { margin: 0; font-size: 19px; line-height: 1.65; } .lgap { padding: 1px 6px; border-radius: 7px; background: var(--sea); font-weight: 600; } .lgap.now { outline: 2px solid var(--accent); } .lgap.right { color: var(--ok); } .lgap.wrong { color: var(--t-ps); }
-.ldock { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 2; box-shadow: 0 6px 24px rgb(0 0 0 / .18); } .lask { display: grid; gap: 10px; } .lask p { margin: 0; }
+.ldock { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom) + var(--dock, 0px)); z-index: 2; box-shadow: 0 6px 24px rgb(0 0 0 / .18); } .lask { display: grid; gap: 10px; } .lask p { margin: 0; }
 .plv { display: inline-block; margin-top: 6px; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--sea); color: var(--ink); } .rpcard .note { display: block; margin: 2px 0 0; } .pfav { color: #c2416b; font-size: 20px; }
-.pstage iframe { display: block; width: 100%; max-width: 660px; margin: 0 auto; border: 0; border-radius: 14px; background: var(--sea); }
 .peps { display: grid; gap: 8px; } .pep { display: grid; gap: 2px; text-align: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; } .pep[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); } .pep .note { margin: 0; }
 .pword { flex-wrap: nowrap; } .pword input { flex: 1; min-width: 0; } .phow { display: grid; gap: 6px; padding-left: 1.3em; }
 .hpart { display: grid; gap: 14px; } .hpart > p { margin: 0; } .lgap { scroll-margin: 100px 0 360px; } .trow > .link-btn { margin-inline-start: 6px; }
 .htabs { gap: 0; } .htabs .seg { padding-inline: 10px; }
-.pstage .pone { height: 175px; } .pstage .pshow { aspect-ratio: 16 / 9; }
 .preal { display: block; margin: 0; color: var(--muted); font-size: 15px; font-weight: 600; }
+.pdock { position: fixed; z-index: 18; right: 16px; width: min(440px, calc(100vw - 32px)); overflow: hidden; border: 1px solid #ffffff33; border-radius: 16px; background: #0f2350; color: #fff; box-shadow: 0 8px 30px rgb(0 0 0 / .35); }
+.phead { display: flex; align-items: stretch; } .pbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 6px 6px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.ptxt { min-width: 0; display: grid; line-height: 1.25; } .ptxt > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ptxt b { font-size: 15px; } .ptxt span { font-size: 13px; color: #c9d5f5; }
+.pchev { flex: none; width: 10px; height: 10px; margin-top: -5px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .folded .pchev { margin-top: 5px; transform: rotate(225deg); }
+.pclose { width: 52px; border: 0; background: none; color: inherit; font-size: 18px; cursor: pointer; } .pdock button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.pbox { height: 175px; overflow: hidden; } .folded .pbox { height: 1px; opacity: 0; } .pbox iframe { display: block; width: 100%; height: 175px; border: 0; background: #0f2350; }
+.foot { margin-bottom: var(--dock, 0px); } .totop { margin-bottom: var(--dock, 0px); }
+@media (max-width: 720px) { .pdock { right: 0; width: 100%; border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / .25); } }

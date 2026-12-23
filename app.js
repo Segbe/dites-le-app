@@ -6,6 +6,7 @@
 // /api/ routes; the GitHub Pages edition swaps in site/api.js, which calls the
 // open dictionaries directly from the browser.
 import { get, set } from './settings.js';
+import { playerFor } from './player.js';
 import { api } from './api.js';
 import { h, $, parkFrames, unparkFrames } from './dom.js';
 import { mountVerbs } from './verbs.js';
@@ -492,6 +493,7 @@ function route({ fresh = false, open = false, back = false } = {}) {
   const was = last[m];
   last[m] = { url: location.search };
   view = { mod: m, key };
+  playerFor(sub === 'podcasts');
   stopAudio();
   hideSugg();
   showModule(m);

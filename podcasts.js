@@ -5,6 +5,7 @@
 // The list of recent episodes (titles and dates) comes from Apple's directory.
 import { h, placeUrl } from './dom.js';
 import { fold } from './bank.js';
+import { openPlayer, playing } from './player.js';
 
 const STORE = 'dl.podcasts.v1';
 const LEVELS = ['Pour apprendre', 'Intermédiaire', 'Comme un natif'];
@@ -46,6 +47,10 @@ export async function mountPodcasts(root, ctx) {
   let level = 0;
   let q = '';
 
+  // The episode being played, in its list.
+  const mark = () => { for (const b of root.querySelectorAll('.pep')) b.setAttribute('aria-pressed', String(b.dataset.ep === playing())); };
+  document.addEventListener('dl:player', mark);
+
   function menu() {
     setUrl(null);
     const list = h('div', {});
@@ -71,15 +76,10 @@ export async function mountPodcasts(root, ctx) {
 
   function listen(s) {
     setUrl(s.id);
-    const stage = h('div', { class: 'pstage' });
-    const play = (id = '') => stage.replaceChildren(h('iframe', {
-      src: `${PLAYER}${s.id}${id ? `?i=${id}` : ''}`, title: `${s.name} : lecteur Apple Podcasts`, class: id ? 'pone' : 'pshow',
-      allow: 'autoplay; encrypted-media; clipboard-write',
-      // The player plays, and nothing else: a tap on its picture or its title
-      // can't open another page (no popups, no top navigation).
-      sandbox: 'allow-scripts allow-same-origin',
-      referrerpolicy: 'no-referrer',
-    }));
+    const real = s.nick || s.name;
+    const play = (e) => openPlayer(e ? { id: `${s.id}/${e.id}`, src: `${PLAYER}${s.id}?i=${e.id}`, title: e.title, show: real } : { id: s.id, src: `${PLAYER}${s.id}`, title: s.name, show: 'Dernier épisode' });
+    let latest = null; // without the list, Apple's player still has the last one
+    const start = btn('primary', '▶\uFE0E Dernier épisode', () => play(latest));
     const on = () => Boolean(kept().fav[s.id]);
     const fav = btn('ghost small', '', () => { const p = kept(); if (p.fav[s.id]) delete p.fav[s.id]; else p.fav[s.id] = 1; save(p); name(); });
     const name = () => { fav.textContent = on() ? '♥\uFE0E Favori' : '♡\uFE0E Favori'; fav.setAttribute('aria-pressed', String(on())); };
@@ -88,20 +88,21 @@ export async function mountPodcasts(root, ctx) {
     episodes(s.id).then((l) => {
       if (!l.length) throw new Error('none');
       const buttons = l.map((e) => {
-        const b = btn('pep', null, () => { play(e.id); buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b))); stage.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
-        b.setAttribute('aria-pressed', 'false');
+        const b = btn('pep', null, () => play(e));
+        b.dataset.ep = `${s.id}/${e.id}`;
         b.append(h('strong', { lang: 'en' }, e.title), h('span', { class: 'note' }, [e.day.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }), e.min ? `${e.min} min` : ''].filter(Boolean).join(' · ')));
         return b;
       });
+      [latest] = l;
       list.replaceChildren(...buttons);
-    }).catch(() => list.replaceChildren(h('p', { class: 'note' }, 'La liste des épisodes n’est pas disponible. Le lecteur ci-dessus propose le dernier.')));
+      mark();
+    }).catch(() => list.replaceChildren(h('p', { class: 'note' }, 'La liste des épisodes n’est pas disponible. Le bouton ci-dessus lance le dernier.')));
     const word = h('input', { type: 'text', class: 'gsearch', id: 'pod-word', lang: 'en', autocomplete: 'off', autocapitalize: 'off', maxlength: '48', placeholder: 'Ex. : awkward' });
     const look = h('form', { class: 'row pword' }, word, h('button', { type: 'submit', class: 'ghost' }, 'Chercher'));
     look.addEventListener('submit', (e) => { e.preventDefault(); const w = word.value.trim(); if (ctx.canOpen(w)) ctx.openWord(w); });
-    play();
     show(h('div', { class: 'gtop' }, btn('link-btn', '← Les émissions', () => { menu(); top(); }), fav),
       h('h2', s.nick ? {} : { lang: 'en' }, s.nick || s.name), s.nick ? h('p', { class: 'preal', lang: 'en' }, s.name) : null, h('p', {}, s.about, ' ', h('span', { class: `plv l${s.level}` }, LEVELS[s.level - 1])),
-      stage,
+      h('div', { class: 'row' }, start), h('p', { class: 'note' }, 'Le lecteur reste en bas de l’écran : cherchez un mot ou changez de page, l’écoute continue.'),
       h('details', { class: 'treal' }, h('summary', {}, 'Comment bien écouter ?'), h('ol', { class: 'phow' },
         h('li', {}, 'Une première fois sans pause : de quoi parle-t-on, et qui parle ?'),
         h('li', {}, 'Une deuxième fois par morceaux de trente secondes : notez trois mots, même mal écrits.'),
@@ -112,4 +113,5 @@ export async function mountPodcasts(root, ctx) {
   }
   const want = all.find((s) => s.id === new URLSearchParams(location.search).get('l'));
   if (want) listen(want); else menu();
+  return { stop: () => document.removeEventListener('dl:player', mark) };
 }
