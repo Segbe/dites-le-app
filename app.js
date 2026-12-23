@@ -7,6 +7,7 @@
 // open dictionaries directly from the browser.
 import { get, set } from './settings.js';
 import { playerFor } from './player.js';
+import './quick.js';
 import { api } from './api.js';
 import { h, $, parkFrames, unparkFrames } from './dom.js';
 import { mountVerbs } from './verbs.js';

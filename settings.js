@@ -24,6 +24,7 @@ export const GROUPS = [
  * site     true: only for the public site (needs our small server)
  * panel    { value: name }: more to fill in when this value is chosen
  *          (PANELS in settings-page.js)
+ * quick    also in the side tab (quick.js); { value: shorter word } when needed
  * old()    a value kept by an earlier version, read once
  */
 export const SETTINGS = [
@@ -44,7 +45,7 @@ export const SETTINGS = [
   { id: 'autoplay', group: 'sound', label: 'Lire à voix haute tout seul', def: true,
     help: 'Les répliques des conversations et les mots des exercices d’écoute. Sinon, touchez « Listen ».',
     options: [[true, 'Oui'], [false, 'Non']] },
-  { id: 'speed', group: 'sound', label: 'Vitesse des voix', def: 1,
+  { id: 'speed', group: 'sound', label: 'Vitesse des voix', def: 1, quick: {},
     help: 'Le bouton « Lent » d’un mot reste disponible.',
     options: [[0.7, 'Lente'], [0.85, 'Posée'], [1, 'Normale']] },
   { id: 'accent', group: 'sound', label: 'Accent préféré', def: 'en-GB',
@@ -74,7 +75,7 @@ export const SETTINGS = [
   { id: 'remind', group: 'daily', label: 'Me rappeler de sauvegarder mes progrès', def: 21,
     options: [[7, 'Chaque semaine'], [21, 'Toutes les 3 semaines'], [0, 'Jamais']] },
 
-  { id: 'theme', group: 'look', label: 'Thème', def: 'auto',
+  { id: 'theme', group: 'look', label: 'Thème', def: 'auto', quick: { auto: 'Auto' },
     options: [['light', 'Clair'], ['dark', 'Sombre'], ['auto', 'Comme le téléphone']], old: (read) => read('dl.theme.v1') },
   { id: 'country', group: 'look', label: 'Vocabulaire de quel pays ?', def: '',
     help: 'Dans « Mots de la vie ».',

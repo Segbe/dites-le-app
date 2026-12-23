@@ -10,8 +10,9 @@ const PANELS = { ownai: aiPanel };
 
 const shown = (s) => !s.site || api.edition === 'static';
 
-function row(s) {
-  const id = `set-${s.id}`;
+/** One setting. quick: in the side tab (short words, no explanation). */
+export function row(s, quick = false) {
+  const id = `${quick ? 'quick' : 'set'}-${s.id}`;
   const box = h('div', { class: 'segs setopts', role: 'radiogroup', 'aria-labelledby': id });
   const state = h('p', { class: 'note setask' }, 'Pas encore choisi : l’app vous le demandera.');
   const extra = h('div', { class: 'setpanel' });
@@ -23,7 +24,7 @@ function row(s) {
     if (extra.dataset.panel !== name) { extra.dataset.panel = name; extra.replaceChildren(...(name ? [PANELS[name]()] : [])); }
   };
   for (const [v, label] of s.options) {
-    const b = h('button', { type: 'button', class: 'seg', role: 'radio', 'data-v': String(v) }, label);
+    const b = h('button', { type: 'button', class: 'seg', role: 'radio', 'data-v': String(v) }, (quick && s.quick[v]) || label);
     b.value0 = v;
     b.addEventListener('click', () => set(s.id, v));
     box.append(b);
@@ -38,7 +39,7 @@ function row(s) {
     next.focus();
   });
   paint();
-  return { id: s.id, paint, el: h('div', { class: 'setrow', 'data-setting': s.id }, h('h3', { id }, s.label), box, state, extra, s.help ? h('p', { class: 'note' }, s.help) : null) };
+  return { id: s.id, paint, el: h('div', { class: 'setrow', [quick ? 'data-quick' : 'data-setting']: s.id }, h('h3', { id }, s.label), box, ...(quick ? [] : [state, extra, s.help ? h('p', { class: 'note' }, s.help) : null])) };
 }
 
 /** go: { back(), level(), backup() } from app.js. */
