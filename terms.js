@@ -91,7 +91,7 @@ export async function mountTerms(root, ctx) {
         return b;
       }))] : null,
       h('div', { class: 'row gmid' }, go()),
-      p.src ? h('p', { class: 'note acredits' }, 'Sources : ', p.src.flatMap((x, i) => [i ? ', ' : null, h('a', { href: x.u, target: '_blank', rel: 'noopener noreferrer' }, x.t)]).filter(Boolean), '. Nos textes et nos exemples sont originaux.') : null);
+      p.src ? h('p', { class: 'note acredits' }, 'Sources consultées : ', p.src.flatMap((x, i) => [i ? ', ' : null, h('a', { href: x.u, target: '_blank', rel: 'noopener noreferrer' }, x.t)]).filter(Boolean), '. Nos textes et nos exemples sont originaux.') : null);
   }
 
   // -------------------------------------------------------------- the game
