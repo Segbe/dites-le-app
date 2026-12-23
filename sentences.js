@@ -26,6 +26,17 @@ export function findRecording(text) {
   return recordings.get(text);
 }
 
+// Tatoeba has no French for some sentences used in Expressions and Phrasal
+// verbs: ours are in sentences-fr.json ({ Tatoeba id: French }), written from
+// the list made by scripts/harvest-sentences.mjs. Empty: a sentence to hide.
+let ours = null;
+const loadOurs = () => (ours ??= fetch('sentences-fr.json').then((r) => (r.ok ? r.json() : {})).catch(() => { ours = null; return {}; }));
+const idOf = (s) => String(s.id ?? /\/show\/(\d+)$/.exec(s.page || '')?.[1] ?? '');
+const hidden = (s, map) => map[idOf(s)] === '';
+/** Adds our translation where Tatoeba has none (frBy: who wrote it); drops the sentences to hide. */
+export const addFrench = (list, map) => list.filter((s) => !hidden(s, map)).map((s) => (!s.fr && typeof map[idOf(s)] === 'string' ? { ...s, fr: map[idOf(s)], frBy: 'Dites-le' } : s));
+const frBy = (s) => (s.frBy ? ` · traduction : ${s.frBy}` : '');
+
 /** Resolves with the promise's value, or with null after ms (the promise keeps going). */
 export const within = (p, ms) => Promise.race([p, new Promise((r) => { setTimeout(() => r(null), ms); })]);
 
@@ -93,7 +104,7 @@ function humanItem(s, forms, re) {
       h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms, re)),
       s.fr ? h('span', { class: 'fr' }, s.fr) : null,
       h('span', { class: 'credit' }, h('span', { class: 'tag human-tag' }, 'voix humaine'), ` ${s.audio.author || 'anonyme'} · ${s.audio.license}`,
-        page ? [' · ', h('a', { href: page, rel: 'noopener noreferrer' }, 'Tatoeba')] : ' · Tatoeba')));
+        page ? [' · ', h('a', { href: page, rel: 'noopener noreferrer' }, 'Tatoeba')] : ' · Tatoeba', frBy(s))));
 }
 
 function writtenItem(s, forms, re) {
@@ -105,7 +116,7 @@ function writtenItem(s, forms, re) {
     h('span', { class: 'hs-t' },
       h('span', { class: 'en', lang: 'en' }, highlight(s.en, forms, re)),
       s.fr ? h('span', { class: 'fr' }, s.fr) : null,
-      h('span', { class: 'credit' }, h('span', { class: 'tag' }, 'voix de synthèse'), ' ', s.credit ? `${s.credit} · ` : '', src, ` · ${s.license}`)));
+      h('span', { class: 'credit' }, h('span', { class: 'tag' }, 'voix de synthèse'), ' ', s.credit ? `${s.credit} · ` : '', src, ` · ${s.license}`, frBy(s))));
 }
 
 /**
@@ -126,18 +137,24 @@ export function loadSentences(forms, { limit = 6, extra = [], phrase = false, ma
   const filter = phrase ? idiomFilter(match, avoid) : null;
   const keep = (s) => !filter || filter.ok(s.en);
   const p = (async () => {
+    const map = phrase ? await loadOurs() : {};
     let human;
+    let spare = []; // no French: shown only when there is nothing else
     if (phrase && api.phraseSearch) {
       // Idioms: fast search, keep real uses, then fetch those recordings.
       // A few extra: some recordings can't be reused (no licence) and are skipped.
-      const found = (await api.phraseSearch(forms).catch(() => [])).filter(keep).slice(0, limit + 4);
-      human = (await Promise.all(found.map((x) => api.sentenceById(x.id).catch(() => null)))).filter(Boolean).slice(0, limit);
+      const found = (await api.phraseSearch(forms).catch(() => [])).filter((x) => keep(x) && !hidden(x, map)).slice(0, limit + 4);
+      human = (await Promise.all(found.map((x) => api.sentenceById(x.id).catch(() => null)))).filter(Boolean);
+      human = addFrench(human, map);
+      spare = human.filter((x) => !x.fr);
+      human = human.filter((x) => x.fr).slice(0, limit);
     } else {
       human = (await api.sentences(forms, { phrase }).catch(() => [])).filter(keep).slice(0, limit);
     }
     const written = [];
     if (human.length < limit) {
-      const more = api.moreSentences ? (await api.moreSentences(forms, { phrase }).catch(() => [])).filter(keep) : [];
+      let more = api.moreSentences ? (await api.moreSentences(forms, { phrase }).catch(() => [])).filter(keep) : [];
+      if (phrase) more = addFrench(more, map).filter((x) => x.fr || !spare.push(x));
       const seen = new Set(human.map((s) => plainKey(s.en)));
       // Mix: alternate Wiktionary quotations with the other written sources.
       const a = [...extra];
@@ -150,6 +167,7 @@ export function loadSentences(forms, { limit = 6, extra = [], phrase = false, ma
         }
       }
     }
+    if (!human.length && !written.length) for (const s of spare.slice(0, limit)) (s.audio ? human : written).push(s);
     return { human, written, re: filter?.hl || null };
   })();
   loaded.set(key, p);

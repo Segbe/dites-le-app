@@ -96,7 +96,7 @@ export const phrasalBank = createBank({
   feedback: (it, ctx) => [
     h('p', { class: 'row' }, listenButton(ctx, it.en), stressLine(it.say)),
     h('p', {}, h('strong', {}, it.equiv), ' : ', it.sens),
-    h('p', { class: 'en', lang: 'en' }, marked(it.ex.en, re(it)), ' ', ctx.sayButton(it.ex.en)),
+    example(it, ctx),
   ],
   flash: (it, ctx) => ({
     front: [h('p', { class: 'fq' }, 'What does this verb mean?'), h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, it.en, ''))],
