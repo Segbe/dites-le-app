@@ -1,0 +1,272 @@
+// Role-plays · Free talk: the learner says what they like, an on-device
+// language model answers in character (chat-worker.js), the scene keeps the
+// goals (freetalk-brain.js). Needs a graphics chip the browser can use, and
+// one download of about 760 MB, only when the learner asks for it.
+import { h, stepDone } from './dom.js';
+import { sayButton } from './sentences.js';
+import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
+import { stopAudio } from './audio.js';
+import { scriptURL } from './trust.js';
+import { starsOf } from './roleplay-judge.js';
+import { MAX_TURNS, DISTRESS, readTurn, reactionMessages, cleanReaction, plan, compose, fixMessages, cleanFix } from './freetalk-brain.js';
+
+const READY_KEY = 'dl.chat.v1';
+const SIZE = 'full';
+export const MEGABYTES = 760;
+const btn = (cls, t, fn) => h('button', { type: 'button', class: cls, onclick: fn }, t);
+
+// ------------------------------------------------------------- the engine
+let worker = null;
+let loaded = false;
+let nextId = 1;
+let loadJob = null;
+const jobs = new Map();
+const onProgress = new Set();
+
+export const installed = () => { try { return localStorage.getItem(READY_KEY) === '1'; } catch { return false; } };
+const setInstalled = (v) => { try { if (v) localStorage.setItem(READY_KEY, '1'); else localStorage.removeItem(READY_KEY); } catch { /* private mode */ } };
+
+let gpu = null;
+/** Can this device run it at a speaking pace? */
+export function capable() {
+  gpu ||= (async () => {
+    if (!globalThis.Worker || !navigator.gpu) return false;
+    try { return Boolean(await navigator.gpu.requestAdapter()); } catch { return false; }
+  })();
+  return gpu;
+}
+
+function drop(message) {
+  worker?.terminate();
+  worker = null;
+  loaded = false;
+  loadJob?.reject(new Error(message));
+  loadJob = null;
+  for (const j of jobs.values()) j.reject(new Error(message));
+  jobs.clear();
+}
+/** Frees the memory (about 1 GB). The download stays. */
+export const release = () => { if (worker && !loadJob) drop('released'); };
+
+function engine() {
+  if (worker) return worker;
+  worker = new Worker(scriptURL('./chat-worker.js'), { type: 'module', name: 'free-talk' });
+  worker.addEventListener('message', ({ data: m }) => {
+    if (m.type === 'progress') for (const fn of onProgress) fn(m.loaded, m.total);
+    else if (m.type === 'ready') { loaded = true; setInstalled(true); loadJob?.resolve(); loadJob = null; } else if (m.type === 'text') jobs.get(m.id)?.onText?.(m.text);
+    else if (m.type === 'result') { jobs.get(m.id)?.resolve(m.text); jobs.delete(m.id); } else if (m.type === 'error') {
+      if (m.id === undefined) { const j = loadJob; loadJob = null; j?.reject(new Error(m.message)); } else { jobs.get(m.id)?.reject(new Error(m.message)); jobs.delete(m.id); }
+    }
+  });
+  worker.addEventListener('error', () => drop('worker'));
+  return worker;
+}
+export function prepare(progress) {
+  if (loaded) return Promise.resolve();
+  if (progress) onProgress.add(progress);
+  if (!loadJob) {
+    loadJob = {};
+    loadJob.promise = new Promise((resolve, reject) => { loadJob.resolve = resolve; loadJob.reject = reject; });
+    engine().postMessage({ type: 'load', size: SIZE });
+  }
+  return loadJob.promise.finally(() => onProgress.delete(progress));
+}
+function ask(messages, { max, greedy, onText } = {}) {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    jobs.set(id, { resolve, reject, onText });
+    engine().postMessage({ type: 'run', id, size: SIZE, messages, max, greedy });
+  });
+}
+export async function uninstall() {
+  drop('removed');
+  setInstalled(false);
+  try {
+    const c = await caches.open('transformers-cache');
+    for (const r of await c.keys()) if (r.url.includes('LFM2.5-1.2B')) await c.delete(r);
+  } catch { /* nothing kept */ }
+}
+
+// -------------------------------------------------------------- the set-up
+/** The card shown before the first use. done(): ready to talk. */
+export function setupCard(done) {
+  const box = h('section', { class: 'card ftsetup' });
+  const intro = [h('h2', {}, 'Parlez librement'), h('p', {}, 'Une petite IA joue l’autre personne. Vous dites ce que vous voulez, elle vous répond vraiment.')];
+  box.append(...intro, h('p', { class: 'note' }, 'Vérification de votre appareil…'));
+  capable().then((ok) => {
+    if (!ok) {
+      box.replaceChildren(...intro, h('p', {}, 'Cet appareil ne peut pas la faire tourner\u00a0: il faut une version récente de Chrome et une puce graphique compatible. Les scènes guidées marchent partout.'));
+      return;
+    }
+    const bar = h('span', { class: 'dfill' });
+    const state = h('p', { class: 'note', role: 'status' });
+    const start = btn('primary big', installed() ? 'Ouvrir la conversation' : 'Installer', async () => {
+      start.disabled = true;
+      bar.parentElement.hidden = false;
+      state.textContent = 'Préparation…';
+      try {
+        await prepare((l, t) => {
+          if (t < 5e7) return; // small files first
+          bar.style.width = `${Math.min(100, (l / t) * 100).toFixed(0)}%`;
+          state.textContent = l < t ? `${Math.round(l / 1e6)} sur ${Math.round(t / 1e6)} Mo. Gardez l’app ouverte.` : 'Presque prêt…';
+        });
+        if (box.isConnected) done();
+      } catch (e) {
+        start.disabled = false;
+        start.textContent = 'Réessayer';
+        bar.parentElement.hidden = true;
+        state.textContent = /memory|alloc|lost|worker/i.test(e.message) ? 'Pas assez de mémoire libre sur l’appareil. Fermez d’autres applications, puis réessayez.' : 'Le téléchargement s’est arrêté. Ce qui est déjà arrivé est gardé en partie\u00a0: réessayez avec une bonne connexion.';
+      }
+    });
+    box.replaceChildren(...[...intro,
+      installed() ? null : h('ul', { class: 'ftfacts' }, h('li', {}, `Un seul téléchargement, environ ${MEGABYTES} Mo\u00a0: passez en Wi-Fi.`), h('li', {}, 'Tout se passe sur votre appareil\u00a0: vos paroles n’en sortent jamais. Gratuit, sans compte.'), h('li', {}, 'C’est une petite IA\u00a0: elle peut dire une bêtise. Les buts et les explications viennent de l’app.')),
+      h('div', { class: 'dbar', hidden: true }, bar), state, h('div', { class: 'row' }, start)].filter(Boolean));
+    if (box.dataset.auto) start.click();
+  });
+  return box;
+}
+
+// --------------------------------------------------------- the conversation
+/**
+ * Fills box with a free conversation on a scene. ctx: the app's helpers;
+ * onEnd(stars): the scene is over. Returns { stop }.
+ */
+export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
+  const lang = scene.c === 'AU' ? 'en-AU' : 'en-GB';
+  const done = new Set();
+  const history = [];
+  const asked = [1]; // the scene's lines already said
+  const notes = []; // corrections, for the recap
+  let live = true;
+  let busy = false;
+  let rec = null;
+  let turns = 0;
+  let fixing = false;
+  const log = h('div', { class: 'rplog' });
+  const goals = h('ul', { class: 'ftgoals' }, scene.turns.map((t) => h('li', {}, h('span', { class: 'dtick', 'aria-hidden': 'true' }), h('span', {}, t.goal))));
+  const count = h('span', {}, `0 / ${scene.turns.length}`);
+  const sheet = h('details', { class: 'rpwords', open: true }, h('summary', {}, 'Vos buts, dans l’ordre que vous voulez · ', count), goals);
+  const status = h('p', { class: 'note', role: 'status', 'aria-live': 'polite' });
+  const field = h('input', { type: 'text', class: 'gsearch', lang: 'en', placeholder: 'Or type here…', 'aria-label': 'Your answer, in English', maxlength: '240', autocomplete: 'off', enterkeyhint: 'send' });
+  const label = h('span', {}, 'Speak');
+  const mic = h('button', { type: 'button', class: 'rpmic', hidden: !canRecognise() }, h('span', { class: 'si-ic', 'aria-hidden': 'true' }), label);
+  const hint = btn('link-btn', 'Un indice', () => {
+    const t = scene.turns.find((x, i) => !done.has(i) && asked[i]) || scene.turns.find((x, i) => !done.has(i));
+    if (t) hints.replaceChildren(h('p', { class: 'note' }, t.goal), ...t.ok.map((a) => h('p', { lang: 'en' }, a, ' ', sayButton(a))));
+  });
+  const hints = h('div', { class: 'rphint fthint' });
+  const dock = h('form', { class: 'card rpdock' }, h('div', { class: 'row' }, mic), h('div', { class: 'row ftrow' }, field, h('button', { type: 'submit', class: 'ghost' }, 'Send')), status, h('div', { class: 'row' }, hint), hints);
+  box.replaceChildren(sheet, log, dock);
+  const down = () => dock.scrollIntoView({ block: 'nearest' });
+
+  const bubble = (me, text) => {
+    const p = h('p', { lang: 'en' }, text);
+    const b = h('div', { class: `rpb ${me ? 'you' : 'them'}` }, h('small', {}, me ? 'Vous' : scene.who), p);
+    log.append(b);
+    return { b, p };
+  };
+  const voice = (b, text) => {
+    const again = h('button', { type: 'button', class: 'rpplay', 'aria-label': 'Listen again' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
+    again.addEventListener('click', () => ctx.speak(text, lang, again));
+    b.append(again);
+    ctx.speak(text, lang, again);
+  };
+  const lock = (on, text = '') => { busy = on; mic.disabled = on; status.textContent = text; };
+
+  const tip = (after, { why, better, ai }) => {
+    if (better) notes.push({ better, why });
+    after.after(h('div', { class: 'fttip' }, why ? h('p', {}, why) : null, better ? h('p', {}, h('span', { class: 'note' }, ai ? 'Suggestion\u00a0: ' : 'Par exemple\u00a0: '), h('b', { lang: 'en' }, better), ' ', sayButton(better)) : null));
+  };
+
+  async function say(text) {
+    const said = text.replace(/\s+/g, ' ').trim();
+    if (!said || busy || !live) return;
+    stopAudio();
+    if (fixing) worker?.postMessage({ type: 'stop' }); // the reply comes first
+    hints.replaceChildren();
+    field.value = '';
+    const mine = bubble(true, said);
+    if (DISTRESS.test(said)) {
+      live = false;
+      dock.replaceWith(h('section', { class: 'card' }, h('p', {}, h('b', {}, 'On arrête le jeu un instant.')), h('p', {}, 'Si c’est vraiment ce que vous ressentez, vous comptez, et quelqu’un peut vous écouter tout de suite\u00a0: 3114 en France, 116 123 (Samaritans) au Royaume-Uni, 13 11 14 (Lifeline) en Australie. En danger immédiat, appelez les urgences.'), h('p', {}, 'Si c’était seulement une phrase d’exercice, tout va bien\u00a0: vous pouvez reprendre une scène.'), h('div', { class: 'row' }, buttons.menu())));
+      return;
+    }
+    turns++;
+    history.push({ me: true, text: said });
+    const { met, slip } = readTurn(scene, done, said);
+    for (const i of met) { done.add(i); goals.children[i].classList.add('done'); }
+    count.textContent = `${done.size} / ${scene.turns.length}`;
+    const p = plan(scene, done, asked, said, met.length);
+    if (turns >= MAX_TURNS && p.n >= 0) Object.assign(p, { n: -1, line: scene.end, again: false });
+    const over = p.n < 0;
+    lock(true, p.react ? `${scene.who} is thinking…` : '');
+    const theirs = bubble(false, '…');
+    theirs.b.classList.add('wait');
+    down();
+    let reaction = '';
+    if (p.react) {
+      // Too long is worse than a plain answer: after 12 seconds the scene goes on.
+      const late = new Promise((r) => { setTimeout(() => r(''), 12000); });
+      try { reaction = cleanReaction(scene, said, await Promise.race([ask(reactionMessages(scene, history), { max: 32, greedy: true }), late])); } catch { /* the written line keeps the scene going */ }
+    } else await new Promise((r) => { setTimeout(r, 350); });
+    if (!live) return;
+    const reply = compose(p, reaction, said);
+    theirs.b.classList.remove('wait');
+    theirs.p.textContent = reply;
+    history.push({ me: false, text: reply });
+    voice(theirs.b, reply);
+    if (slip) tip(mine.b, { why: slip.why, better: slip.model });
+    if (over) lock(true); else lock(false);
+    down();
+    if (!slip && said.split(' ').length > 2) {
+      try {
+        fixing = true;
+        const mineNow = turns;
+        const better = cleanFix(said, await ask(fixMessages(said), { max: 40, greedy: true }));
+        if (mineNow === turns) fixing = false;
+        if (better && live && /[.?!]$/.test(better)) { tip(mine.b, { better, ai: true }); down(); }
+      } catch { /* no suggestion */ }
+    }
+    if (over && live) finish();
+  }
+
+  function finish() {
+    live = false;
+    const stars = starsOf(done.size, scene.turns.length);
+    stepDone('say', 3, { score: done.size / scene.turns.length, level: scene.level });
+    onEnd(stars);
+    dock.replaceWith(h('div', { class: 'card gresult' }, h('div', { class: 'gbig' }, buttons.stars(stars)), h('p', { class: 'big-score' }, `${done.size} / ${scene.turns.length}`), h('p', {}, done.size === scene.turns.length ? 'Tous vos buts sont atteints !' : 'La conversation s’arrête ici. Rejouez pour atteindre les autres buts.')),
+      notes.length ? h('section', { class: 'card' }, h('h3', {}, 'À retenir'), notes.map((x) => h('p', { lang: 'en' }, x.better, ' ', sayButton(x.better)))) : h('p', { class: 'note' }, 'Rien à corriger cette fois.'),
+      h('div', { class: 'row gmid' }, buttons.again(), buttons.menu()));
+    log.lastElementChild?.scrollIntoView({ block: 'nearest' });
+  }
+
+  mic.addEventListener('click', async () => {
+    if (mic.dataset.state === 'on') { rec?.stop(); return; }
+    if (mic.dataset.state || busy) return;
+    stopAudio();
+    const idle = (msg = '') => { mic.dataset.state = ''; label.textContent = 'Speak'; status.textContent = msg; };
+    try {
+      mic.dataset.state = 'load';
+      label.textContent = 'Getting ready…';
+      await prepareRecognition((f) => { if (mic.dataset.state === 'load') label.textContent = `Loading ${Math.round(f * 100)}%`; });
+      if (!live || !mic.isConnected) return;
+      mic.dataset.state = 'on';
+      label.textContent = 'Listening… tap to stop';
+      rec = hearOnce({ maxMs: 15000, onLevel: (l) => mic.style.setProperty('--lv', l.toFixed(2)), onThinking: () => { mic.dataset.state = 'think'; label.textContent = 'Checking…'; } });
+      const heard = await rec.done;
+      rec = null;
+      idle(heard ? '' : 'I didn’t hear anything. Try again?');
+      if (heard) say(heard);
+    } catch (e) {
+      rec = null;
+      idle(e?.name === 'NotAllowedError' ? 'The microphone is blocked. You can type instead.' : 'Something went wrong. Try again, or type.');
+    }
+  });
+  dock.addEventListener('submit', (e) => { e.preventDefault(); say(field.value); });
+
+  // The other person opens the scene with its written line: no wait.
+  history.push({ me: false, text: scene.turns[0].say });
+  voice(bubble(false, scene.turns[0].say).b, scene.turns[0].say);
+  return { stop: () => { live = false; rec?.stop(); worker?.postMessage({ type: 'stop' }); }, pause: () => { rec?.stop(); } };
+}

@@ -8,6 +8,7 @@ import { sayButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { judge, starsOf } from './roleplay-judge.js';
+import { freeTalk, setupCard, installed, uninstall, release, MEGABYTES } from './freetalk.js';
 
 const STORE = 'dl.roleplay.v1';
 const WHERE = { UK: 'Royaume-Uni', AU: 'Australie' };
@@ -18,7 +19,8 @@ function load() {
   loading ||= fetch('roleplay.json').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((d) => { data = d; return d; }).catch((e) => { loading = null; throw e; });
   return loading;
 }
-const progress = () => { try { const p = JSON.parse(localStorage.getItem(STORE) || '{}'); return { best: p.best && typeof p.best === 'object' ? p.best : {} }; } catch { return { best: {} }; } };
+const progress = () => { try { const p = JSON.parse(localStorage.getItem(STORE) || '{}'); return { best: p.best && typeof p.best === 'object' ? p.best : {}, free: p.free === true }; } catch { return { best: {}, free: false }; } };
+const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ } };
 const btn = (cls, t, fn) => h('button', { type: 'button', class: cls, onclick: fn }, t);
 const stars = (n) => h('span', { class: 'gstars', role: 'img', 'aria-label': `${n} étoiles sur 3` }, [1, 2, 3].map((i) => h('span', { class: i <= n ? 'on' : '' }, '★')));
 
@@ -26,7 +28,9 @@ export async function mountRoleplay(root, ctx) {
   let live = 0; // changes when the learner leaves a scene: late answers are dropped
   let rec = null;
   let mode = canRecognise() ? 'say' : 'pick';
-  const quiet = () => { live++; rec?.stop(); rec = null; stopAudio(); };
+  let free = installed() && progress().free; // free talk (AI) or guided scenes
+  let talk = null;
+  const quiet = () => { live++; talk?.stop(); talk = null; rec?.stop(); rec = null; stopAudio(); };
   const top = () => window.scrollTo({ top: 0 });
   const show = (...kids) => { quiet(); root.replaceChildren(h('div', { class: 'vhead' }, ctx.header()), ...kids.flat().filter(Boolean)); };
   show(h('p', { class: 'note' }, 'Chargement…'));
@@ -41,13 +45,17 @@ export async function mountRoleplay(root, ctx) {
     const best = progress().best;
     const seg = (v, t) => { const b = btn('seg', t, () => { mode = v; menu(); }); b.setAttribute('aria-pressed', String(mode === v)); return b; };
     setUrl(null);
-    show(h('p', {}, 'Une vraie petite conversation : on vous parle, vous répondez avec vos mots. Pas de phrase à répéter, juste un but à atteindre.'),
-      canRecognise() ? h('div', { class: 'segs', role: 'group', 'aria-label': 'How to answer' }, seg('say', 'Say it'), seg('pick', 'Tap the answer')) : null,
+    const kind = (v, t) => { const b = btn('seg', t, () => { free = v; save({ ...progress(), free }); menu(); }); b.setAttribute('aria-pressed', String(free === v)); return b; };
+    show(h('div', { class: 'segs', role: 'group', 'aria-label': 'Type de conversation' }, kind(false, 'Scène guidée'), kind(true, 'Libre, avec l’IA')),
+      h('p', {}, free ? 'Dites ce que vous voulez : l’IA vous répond en restant dans son rôle. Vos buts se cochent au fur et à mesure.' : 'Une vraie petite conversation : on vous parle, vous répondez avec vos mots. Pas de phrase à répéter, juste un but à atteindre.'),
+      free && !installed() ? setupCard(menu) : null,
+      !free && canRecognise() ? h('div', { class: 'segs', role: 'group', 'aria-label': 'How to answer' }, seg('say', 'Say it'), seg('pick', 'Tap the answer')) : null,
       [...new Set(data.scenes.map((s) => s.group))].flatMap((g) => [h('h3', {}, g), h('div', { class: 'rpgrid' }, data.scenes.filter((s) => s.group === g).map((s) => {
         const b = btn('rpcard', null, () => { play(s); top(); });
         b.append(h('span', { class: 'rpicon', 'aria-hidden': 'true' }, s.icon), h('span', {}, h('strong', {}, s.title, s.c ? [' ', h('span', { class: `tflag ${s.c}` }, WHERE[s.c])] : null), h('span', { class: `glv l${s.level}` }, `${LEVELS[s.level]} · ${s.turns.length} répliques`)), stars(best[s.id] || 0));
         return b;
       }))]),
+      free ? h('p', { class: 'note' }, 'Une petite IA (LFM2.5, de Liquid AI) tourne sur votre appareil : elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', installed() ? btn('link-btn', `Supprimer l’IA (libérer ${MEGABYTES} Mo)`, async () => { await uninstall(); menu(); }) : null) : null,
       h('p', { class: 'note' }, 'La réponse est jugée sur les mots importants : plusieurs façons de dire sont acceptées. Votre voix ne quitte pas l’appareil.'));
   }
 
@@ -55,7 +63,24 @@ export async function mountRoleplay(root, ctx) {
     s.words.map((w) => h('div', {}, h('p', {}, h('b', { lang: 'en' }, w.en), ` · ${w.fr}`), sayButton(w.en))),
     btn('link-btn', 'Tout le thème →', () => document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: 'terms', id: s.pack } }))));
 
+  function playFree(s) {
+    setUrl(s.id);
+    const box = h('div', { class: 'ftbox' });
+    show(h('div', { class: 'gtop' }, btn('link-btn', '← Stop', () => { menu(); top(); }), h('strong', {}, `${s.icon} ${s.title}`), h('span', {})), h('p', { class: 'gidea' }, s.intro), s.words ? wordsOf(s) : null, box);
+    const me = live;
+    const begin = () => {
+      if (me !== live || !box.isConnected) return;
+      talk = freeTalk(box, s, ctx, {
+        onEnd: (n) => { const p = progress(); p.best[s.id] = Math.max(p.best[s.id] || 0, n); save(p); },
+        buttons: { stars, again: () => btn('primary', 'Play again', () => { playFree(s); top(); }), menu: () => btn('ghost', 'Toutes les scènes', () => { menu(); top(); }) },
+      });
+    };
+    box.append(setupCard(begin));
+    if (installed()) box.querySelector('.ftsetup').dataset.auto = '1';
+  }
+
   function play(s) {
+    if (free) { playFree(s); return; }
     setUrl(s.id);
     let i = 0;
     let good = 0;
@@ -177,7 +202,7 @@ export async function mountRoleplay(root, ctx) {
   const want = data.scenes.find((s) => s.id === new URLSearchParams(location.search).get('l'));
   if (want) play(want); else menu();
   // Parked while another module is open: the scene goes on when the learner is back.
-  return { stop: quiet, pause: () => { rec?.stop(); stopAudio(); } };
+  return { stop: () => { quiet(); release(); }, pause: () => { rec?.stop(); talk?.pause(); stopAudio(); } };
 }
 
 registerDeck({

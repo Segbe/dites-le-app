@@ -829,3 +829,9 @@ details.en ol { margin-top: 6px; }
 .dlevel .seg[aria-pressed="true"] { background: light-dark(#0f2350, #8fb4ff); color: var(--on-accent); }
 .dsent p.dwhy { font-size: 14px; font-weight: 400; } .dalt { padding-top: 4px; }
 @media (max-width: 420px) { .dlevel .seg { padding-inline: 11px; font-size: 14.5px; } }
+
+/* Role-plays: free talk with the on-device AI */
+.ftbox { display: grid; gap: 14px; } .ftsetup { display: grid; gap: 12px; } .ftsetup > * { margin: 0; } .ftfacts { display: grid; gap: 8px; padding-inline-start: 20px; } .ftsetup .dbar { height: 10px; border-radius: 99px; overflow: hidden; } .ftsetup .dbar > span { width: 0; }
+.ftgoals { display: grid; gap: 8px; margin: 0; padding: 8px 0 12px; list-style: none; } .ftgoals li { display: flex; align-items: center; gap: 12px; } .ftgoals li.done { color: var(--muted); } .ftgoals li.done .dtick { border-color: var(--ok); background: var(--ok); }
+.ftrow { flex-wrap: nowrap; } .ftrow .gsearch { flex: 1; min-width: 0; } .fthint:empty { display: none; } .rpb.wait { opacity: .7; }
+.fttip { justify-self: end; max-width: 88%; padding: 10px 14px; border-inline-end: 4px solid #f59e0b; border-radius: 12px; background: color-mix(in srgb, #f59e0b 12%, var(--card)); font-size: 15.5px; } .fttip p { margin: 0; } .fttip p + p { margin-top: 6px; }
