@@ -67,9 +67,9 @@ function warmUp() {
 }
 
 /** Samples → words, by the ear the learner chose. */
-async function understand(audio, talk) {
+async function understand(audio) {
   if (voiceOnline()) {
-    try { return await hearOnline(audio, talk); } catch (e) { if (e.message !== 'daily limit' && !wasReady()) throw e; }
+    try { return await hearOnline(audio); } catch (e) { if (e.message !== 'daily limit' && !wasReady()) throw e; }
   }
   if (!ready) await warmUp();
   return transcribe(audio);
@@ -245,7 +245,7 @@ export function sayIt(text, { mini = false } = {}) {
       if (active !== api) return;
       if (!audio) { fail('No sound', 'Nothing heard. Check the microphone and tap to try again.'); return; }
       paint('thinking', 'Checking…', '', 'Checking your pronunciation');
-      const heard = await understand(audio, false);
+      const heard = await understand(audio);
       if (active !== api) return;
       const r = scoreSpeech(target, heard);
       const prev = best.get(target);
@@ -301,7 +301,7 @@ export function hearOnce({ maxMs, talk = false, onLevel, onThinking } = {}) {
   const done = s.done.then(async (audio) => {
     if (!audio) return null;
     onThinking?.();
-    return understand(audio, talk);
+    return understand(audio);
   });
   return { done, stop: s.stop };
 }

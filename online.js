@@ -77,10 +77,10 @@ function wav(x) {
     r.readAsDataURL(new Blob([v]));
   });
 }
-/** What was said, heard online. talk: free speech, mistakes kept as said. */
-export async function hearOnline(samples, talk) {
+/** What was said, heard online. */
+export async function hearOnline(samples) {
   try {
-    return String((await relay(`/hear${talk ? '?k=talk' : ''}`, await wav(samples), 12000)).text || '');
+    return String((await relay('/hear', await wav(samples), 12000)).text || '');
   } catch (e) {
     if (e.message === 'daily limit') spentOn = today();
     throw e;
