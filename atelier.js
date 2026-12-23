@@ -3,7 +3,7 @@
 //   ?m=atelier&s=sounds        Les sons (20 lessons and the sound map; &l=th opens one)
 //   ?m=atelier&s=roleplay      Role-plays (spoken conversations)
 //   ?m=atelier&s=heart         Le cœur (feelings, love, dating)
-//   ?m=atelier&s=podcasts      Podcasts de la BBC (Apple's player)
+//   ?m=atelier&s=podcasts      Podcasts, mostly the BBC's (Apple's player)
 //   ?m=atelier&s=terms         Mots de la vie (health, pay and money words)
 //   ?m=atelier&s=grammar       Grammaire (109 lessons and games)
 //   ?m=atelier&s=fauxamis      Faux amis
@@ -35,7 +35,7 @@ export const SUBS = [
   { id: 'sounds', title: 'Les sons', glyph: 'θ', desc: 'Th, h, ship ou sheep… Voir la bouche, entendre la différence, le dire. Et votre carte des sons.', mount: mountSounds, stat: '20 sons' },
   { id: 'roleplay', title: 'Role-plays', glyph: '…', desc: 'Au café, chez le médecin, à la banque, face à votre patron : on vous parle, vous répondez à voix haute.', mount: mountRoleplay, stat: '49 scènes' },
   { id: 'heart', title: 'Le cœur', glyph: '♥\uFE0E', desc: 'Dire ce que vous ressentez, séduire, consoler. Et apprendre la grammaire, la Lune ou le hors-jeu dans des lettres d’amour.', mount: mountHeart, stat: '55 déclarations · 12 lettres' },
-  { id: 'podcasts', title: 'Podcasts de la BBC', glyph: '▶\uFE0E', desc: 'De 6 Minute English à Desert Island Discs : des émissions choisies par niveau, à écouter ici.', mount: mountPodcasts, stat: '51 émissions' },
+  { id: 'podcasts', title: 'Podcasts', glyph: '▶\uFE0E', desc: 'La BBC et quelques autres voix : des émissions choisies par niveau, à écouter ici.', mount: mountPodcasts, stat: '53 émissions' },
   { id: 'terms', title: 'Mots de la vie', glyph: '“”', desc: 'Santé, salaire, argent, émotions : les mots, les expressions et les phrases du quotidien, au Royaume-Uni et en Australie.', mount: mountTerms, stat: '669 mots · 250 phrases' },
   { id: 'grammar', title: 'Grammaire', glyph: 'if', desc: 'Toute la grammaire anglaise en leçons d’une minute et en jeux, avec les pièges français.', mount: mountGrammar, stat: '109 leçons · 679 exercices' },
   { id: 'fauxamis', title: 'Faux amis', glyph: '≠', desc: 'Actually n’est pas « actuellement ». Les pièges qui trompent les francophones.', bank: fauxamisBank, store: 'dl.fauxamis.v1', unit: 'mots' },

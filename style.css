@@ -865,3 +865,4 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .hpart { display: grid; gap: 14px; } .hpart > p { margin: 0; } .lgap { scroll-margin: 100px 0 360px; } .trow > .link-btn { margin-inline-start: 6px; }
 .htabs { gap: 0; } .htabs .seg { padding-inline: 10px; }
 .pstage .pone { height: 175px; } .pstage .pshow { aspect-ratio: 16 / 9; }
+.preal { display: block; margin: 0; color: var(--muted); font-size: 15px; font-weight: 600; }
