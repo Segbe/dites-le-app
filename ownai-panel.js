@@ -80,10 +80,12 @@ export function aiPanel(done = () => {}) {
     }
     const field = h('input', { type: 'password', class: 'gsearch', id: 'ai-key', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Collez la clé ici', maxlength: '400' });
     const go = h('button', { type: 'submit', class: 'primary' }, 'Connecter');
+    const how = h('div', { class: 'note aihow' }, h('b', {}, 'Quelles options choisir ?'), h('ol', {}, s.make.map((t) => h('li', {}, t.replace(/ ([:?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0')))), h('span', {}, 'Copiez la clé tout de suite\u00a0: elle n’est montrée qu’une fois.'));
     const f = h('form', { class: 'aiform' }, h('label', { for: 'ai-key' }, h('b', {}, `Clé ${s.name}`)), field, state, h('div', { class: 'row' }, go, back));
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const key = field.value.trim();
+      if (/^sk-(?:ant-)?admin/.test(key)) { state.textContent = 'C’est une clé «\u00a0Admin\u00a0»\u00a0: elle gère le compte et ne sait pas converser. Créez une clé ordinaire.'; field.value = ''; return; }
       if (!s.key.test(key)) { state.textContent = 'Ce n’est pas une clé de ce service, ou il en manque un morceau.'; return; }
       go.disabled = true;
       field.value = '';
@@ -91,8 +93,8 @@ export function aiPanel(done = () => {}) {
     });
     put(s.login ? [h('p', {}, h('b', {}, s.name)), h('p', { class: 'note' }, s.hint),
       h('div', { class: 'row' }, btn('primary', 'Se connecter avec OpenRouter →', async () => { location.assign(await loginUrl(`${location.origin}${location.pathname}?m=ia`)); })),
-      h('details', {}, h('summary', { class: 'note' }, 'Ou coller une clé'), f), error ? h('p', { class: 'note', role: 'status' }, error) : null]
-      : [h('p', { class: 'note' }, 'Créez une clé ', link(s.keys, `sur le site de ${s.name.replace(/ \(.*/, '')}`), ', puis collez-la ici.', s.hint ? ` ${s.hint}` : '', s.bill ? ' L’usage est payé à part\u00a0: un abonnement ChatGPT ou Claude ne suffit pas.' : ''), f]);
+      h('details', {}, h('summary', { class: 'note' }, 'Ou coller une clé'), h('p', { class: 'note' }, link(s.keys, 'Créer une clé sur OpenRouter')), how, f), error ? h('p', { class: 'note', role: 'status' }, error) : null]
+      : [h('p', { class: 'note' }, 'Créez une clé ', link(s.keys, `sur le site de ${s.name.replace(/ \(.*/, '')}`), ', puis collez-la ici.', s.hint ? ` ${s.hint}` : '', s.bill ? ' L’usage est payé à part\u00a0: un abonnement ChatGPT ou Claude ne suffit pas.' : ''), how, f]);
   }
 
   function choose() {
