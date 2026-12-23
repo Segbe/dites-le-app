@@ -7,6 +7,7 @@
   try {
     if (sessionStorage.getItem('dl.wipe')) {
       sessionStorage.removeItem('dl.wipe');
+      document.documentElement.dataset.wiped = '1'; // the welcome says so (pages.js)
       for (const k of Object.keys(localStorage)) if (k.startsWith('dl.')) localStorage.removeItem(k);
     }
   } catch { /* storage blocked */ }

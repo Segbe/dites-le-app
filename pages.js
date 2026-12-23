@@ -102,8 +102,8 @@ export function welcome() {
   // Kept at the tap: "close" comes a moment later, maybe after the page is gone.
   const leave = () => { done(); d.close(); };
   const d = h('dialog', { class: 'voicebox welcome', 'aria-labelledby': 'welcome-t' });
-  d.append(h('h2', { id: 'welcome-t', tabindex: '-1', autofocus: '' }, 'Bienvenue dans Dites-le'), h('p', {}, 'Cinq choses à savoir avant de commencer.'), summary(),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary big', onclick: leave }, 'J’ai compris'), h('a', { href: '?m=infos&p=charte', onclick: leave }, 'Lire la charte')));
+  d.append(...[h('h2', { id: 'welcome-t', tabindex: '-1', autofocus: '' }, 'Bienvenue dans Dites-le'), document.documentElement.dataset.wiped ? h('p', { class: 'wiped', role: 'status' }, '✓ Tout a été effacé. Vous repartez de zéro.') : null, h('p', {}, 'Cinq choses à savoir avant de commencer.'), summary(),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary big', onclick: leave }, 'J’ai compris'), h('a', { href: '?m=infos&p=charte', onclick: leave }, 'Lire la charte'))].filter(Boolean));
   d.addEventListener('close', () => { done(); d.remove(); });
   document.body.append(d);
   d.showModal();
