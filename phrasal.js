@@ -51,7 +51,7 @@ export const phrasalBank = createBank({
   ],
   media: (it) => ({
     forms: it.search,
-    opts: { level: 'h3', limit: 4, phrase: true, match: it.match, avoid: it.avoid, what: 'ce verbe' },
+    opts: { level: 'h3', limit: 4, match: it.match, what: 'ce verbe' },
     tv: it.search[0],
   }),
   links: (it, ctx) => [

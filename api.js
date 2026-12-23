@@ -228,7 +228,10 @@ export const api = {
   },
 
   /** Playable URLs for a Tatoeba recording. */
-  sentenceSources: (s) => (s?.audio?.url && /^https:\/\/api\.tatoeba\.org\/v1\/audios\/\d+\/file$/.test(s.audio.url) ? [s.audio.url] : []),
+  sentenceSources: (s) => {
+    const a = s?.audio || {};
+    return [a.file, /^https:\/\/audio\.tatoeba\.org\/sentences\/eng\/\d+\.mp3$/.test(a.fast || '') ? a.fast : null, /^https:\/\/api\.tatoeba\.org\/v1\/audios\/\d+\/file$/.test(a.url || '') ? a.url : null].filter(Boolean);
+  },
 
   audioSources: (a) => (a.urls || []).filter((u) => {
     try { const x = new URL(u); return x.protocol === 'https:' && AUDIO_HOSTS.has(x.hostname); } catch { return false; }

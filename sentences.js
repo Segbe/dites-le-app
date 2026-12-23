@@ -5,11 +5,14 @@
 //    device's voice, and says which one it is.
 //  • humanSentences(forms): sentences containing the word: real recordings
 //    first, then written sentences from other open sources when needed,
-//    with French translations, sources and voice credits.
+//    with French translations, sources and voice credits. A card (idiom,
+//    verb…) has its own, chosen in advance; the dictionary searches live.
 import { h } from './dom.js';
 import { api } from './api.js';
 import { playUrl, speak } from './audio.js';
 import { sayIt, withSayIt } from './sayit.js';
+import { cardSentences, voiceOf, wordSentences, race } from './realvoice.js';
+import { get } from './settings.js';
 
 const https = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
 
@@ -18,7 +21,8 @@ const recordings = new Map();
 /** The Tatoeba recording of exactly this sentence, or null. */
 export function findRecording(text) {
   if (!recordings.has(text)) {
-    const p = api.sentenceAudio(text).catch(() => null);
+    // Our own sentences: known at once. Others (the dictionary's): ask Tatoeba.
+    const p = voiceOf(text).then((v) => (v === undefined ? api.sentenceAudio(text) : v)).catch(() => null);
     recordings.set(text, p);
     // No recording (or no network): ask again next time; the API keeps its own cache.
     p.then((r) => { if (!r) recordings.delete(text); });
@@ -26,15 +30,6 @@ export function findRecording(text) {
   return recordings.get(text);
 }
 
-// Tatoeba has no French for some sentences used in Expressions and Phrasal
-// verbs: ours are in sentences-fr.json ({ Tatoeba id: French }), written from
-// the list made by scripts/harvest-sentences.mjs. Empty: a sentence to hide.
-let ours = null;
-const loadOurs = () => (ours ??= fetch('sentences-fr.json').then((r) => (r.ok ? r.json() : {})).catch(() => { ours = null; return {}; }));
-const idOf = (s) => String(s.id ?? /\/show\/(\d+)$/.exec(s.page || '')?.[1] ?? '');
-const hidden = (s, map) => map[idOf(s)] === '';
-/** Adds our translation where Tatoeba has none (frBy: who wrote it); drops the sentences to hide. */
-export const addFrench = (list, map) => list.filter((s) => !hidden(s, map)).map((s) => (!s.fr && typeof map[idOf(s)] === 'string' ? { ...s, fr: map[idOf(s)], frBy: 'Dites-le' } : s));
 const frBy = (s) => (s.frBy ? ` · traduction : ${s.frBy}` : '');
 
 /** Resolves with the promise's value, or with null after ms (the promise keeps going). */
@@ -78,20 +73,8 @@ function highlight(text, forms, re = null) {
   return text.split(re).map((part, i) => (i % 2 ? h('b', {}, part) : part));
 }
 
-/**
- * For idioms: a test that keeps real uses only ("spilled the beans", not "I ate
- * a piece of cake"), and the regular expression that highlights them.
- */
-function idiomFilter(match, avoid) {
-  const res = (match || []).map((m) => { try { return new RegExp(`\\b(?:${m})\\b`, 'i'); } catch { return null; } }).filter(Boolean);
-  if (!res.length) return null;
-  const bad = new Set(avoid || []);
-  const hl = new RegExp(`\\b((?:${match.join(')|(?:')}))\\b`, 'i');
-  return {
-    hl,
-    ok: (t) => res.some((re) => re.test(t)) && !String(t).toLowerCase().split(/[^a-z']+/).some((w) => bad.has(w)),
-  };
-}
+/** For idioms: highlights the words that match one of the patterns ("spilled the beans"). */
+const marker = (match) => { try { return new RegExp(`\\b((?:${match.join(')|(?:')}))\\b`, 'i'); } catch { return null; } };
 
 const plainKey = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -124,55 +107,56 @@ function writtenItem(s, forms, re) {
  * people first (Tatoeba); when there aren't enough, written sentences
  * (Wiktionary quotations, Tatoeba, Wikipedia) read by the device's voice.
  * @param {string[]} forms   word or verb forms to look for
- * @param {{level?: string, limit?: number, extra?: object[], phrase?: boolean, match?: string[], avoid?: string[], what?: string}} [opts]
+ * @param {{level?: string, limit?: number, extra?: object[], card?: string, match?: string[], what?: string}} [opts]
+ *        card: "idioms|call-it-a-day": the sentences chosen for this card,
+ *        shipped with the app (realvoice.js); nothing is searched
+ *        match: patterns to highlight (idioms, phrasal verbs)
  *        extra: written sentences already at hand (Wiktionary quotations)
- *        phrase, match, avoid: idiom mode (search whole phrases, keep real uses)
  * loadSentences fetches (and caches) the list, so the app can fetch it ahead
  * of time while you scroll; humanSentences displays it.
  */
 const loaded = new Map();
-export function loadSentences(forms, { limit = 6, extra = [], phrase = false, match = null, avoid = null } = {}) {
-  const key = JSON.stringify([forms, limit, phrase, match, avoid, extra.length]);
+/** Written sentences to complete a list: Wiktionary quotations and other sources in turn. */
+async function writtenSentences(forms, room, human, extra) {
+  const seen = new Set(human.map((s) => plainKey(s.en)));
+  const out = [];
+  const a = [...extra];
+  const b = api.moreSentences ? [...await api.moreSentences(forms).catch(() => [])] : [];
+  while ((a.length || b.length) && out.length < room) {
+    for (const s of [a.shift(), b.shift()]) {
+      if (!s || out.length >= room || seen.has(plainKey(s.en))) continue;
+      seen.add(plainKey(s.en));
+      out.push(s);
+    }
+  }
+  return out;
+}
+export function loadSentences(forms, { limit = 6, extra = [], card = '', match = null } = {}) {
+  const key = JSON.stringify([forms, limit, card, extra.length]);
   if (loaded.has(key)) return loaded.get(key);
-  const filter = phrase ? idiomFilter(match, avoid) : null;
-  const keep = (s) => !filter || filter.ok(s.en);
   const p = (async () => {
-    const map = phrase ? await loadOurs() : {};
-    let human;
-    let spare = []; // no French: shown only when there is nothing else
-    if (phrase && api.phraseSearch) {
-      // Idioms: fast search, keep real uses, then fetch those recordings.
-      // A few extra: some recordings can't be reused (no licence) and are skipped.
-      const found = (await api.phraseSearch(forms).catch(() => [])).filter((x) => keep(x) && !hidden(x, map)).slice(0, limit + 4);
-      human = (await Promise.all(found.map((x) => api.sentenceById(x.id).catch(() => null)))).filter(Boolean);
-      human = addFrench(human, map);
-      spare = human.filter((x) => !x.fr);
-      human = human.filter((x) => x.fr).slice(0, limit);
-    } else {
-      human = (await api.sentences(forms, { phrase }).catch(() => [])).filter(keep).slice(0, limit);
+    if (card) {
+      const list = (await cardSentences(card)).slice(0, limit);
+      return { human: list.filter((s) => s.audio), written: list.filter((s) => !s.audio), re: match ? marker(match) : null };
     }
-    const written = [];
-    if (human.length < limit) {
-      let more = api.moreSentences ? (await api.moreSentences(forms, { phrase }).catch(() => [])).filter(keep) : [];
-      if (phrase) more = addFrench(more, map).filter((x) => x.fr || !spare.push(x));
-      const seen = new Set(human.map((s) => plainKey(s.en)));
-      // Mix: alternate Wiktionary quotations with the other written sources.
-      const a = [...extra];
-      const b = [...more];
-      while ((a.length || b.length) && human.length + written.length < limit) {
-        for (const s of [a.shift(), b.shift()]) {
-          if (!s || human.length + written.length >= limit || seen.has(plainKey(s.en))) continue;
-          seen.add(plainKey(s.en));
-          written.push(s);
-        }
-      }
-    }
-    if (!human.length && !written.length) for (const s of spare.slice(0, limit)) (s.audio ? human : written).push(s);
-    return { human, written, re: filter?.hl || null };
+    const human = (await race(() => wordSentences(forms[0]), () => api.sentences(forms))).slice(0, limit);
+    // Not enough: written ones follow, without holding back the first.
+    const more = human.length >= limit ? null : writtenSentences(forms, limit - human.length, human, extra);
+    if (more && !human.length) return { human, written: await more, re: null };
+    return { human, written: [], re: null, more };
   })();
   loaded.set(key, p);
   p.catch(() => loaded.delete(key));
   return p;
+}
+
+/** The sentences as a list: listen, say it, French, credits. */
+export const sentenceList = ({ human, written, re }, forms) => h('ul', { class: 'hs' }, human.map((s) => humanItem(s, forms, re)), written.map((s) => writtenItem(s, forms, re)));
+
+/** Voices that come from Tatoeba take a second or more to arrive: ask for the first ones early. */
+function preload(human) {
+  if (!get('ahead')) return;
+  for (const s of human.filter((x) => !x.audio.file).slice(0, 3)) for (const u of api.sentenceSources(s).slice(0, 1)) { const a = new Audio(); a.preload = 'auto'; a.src = u; }
 }
 
 export function humanSentences(forms, opts = {}) {
@@ -180,21 +164,26 @@ export function humanSentences(forms, opts = {}) {
   const box = h('section', { class: `human${level === 'h2' ? ' card' : ''}` },
     h(level, {}, `Phrases avec ${what}`),
     h('div', { class: 'skel' }));
-  (async () => {
-    const { human, written, re } = await loadSentences(forms, opts);
-    const title = written.length ? `Phrases avec ${what}` : 'Phrases dites par de vraies personnes';
+  const show = (human, written, re) => {
     if (!human.length && !written.length) {
-      box.replaceChildren(h(level, {}, title), h('p', { class: 'note' }, 'Aucune phrase trouvée pour l’instant.'));
+      if (opts.card) { box.remove(); return; } // its own example is enough
+      box.replaceChildren(h(level, {}, `Phrases avec ${what}`), h('p', { class: 'note' }, 'Aucune phrase trouvée pour l’instant.'));
       return;
     }
     box.replaceChildren(
-      h(level, {}, title),
-      h('ul', { class: 'hs' }, human.map((s) => humanItem(s, forms, re)), written.map((s) => writtenItem(s, forms, re))),
-      h('p', { class: 'note' }, written.length
-        ? (human.length
-          ? 'D’abord de vraies voix (Tatoeba), puis des phrases écrites (Wiktionary, Tatoeba, Wikipédia) lues par la voix de votre appareil.'
-          : 'Pas encore d’enregistrement humain : phrases écrites (Wiktionary, Tatoeba, Wikipédia) lues par la voix de votre appareil.')
-        : 'Enregistrements de la communauté Tatoeba : de vraies voix, avec leurs auteurs et licences.'));
+      h(level, {}, written.length ? `Phrases avec ${what}` : 'Phrases dites par de vraies personnes'),
+      sentenceList({ human, written, re }, forms),
+      h('p', { class: 'note' }, opts.card ? 'Phrases de la communauté Tatoeba, choisies une par une.'
+        : !written.length ? 'Enregistrements de la communauté Tatoeba : de vraies voix, avec leurs auteurs et licences.'
+          : human.length ? 'D’abord de vraies voix (Tatoeba), puis des phrases écrites (Wiktionary, Tatoeba, Wikipédia) lues par la voix de votre appareil.'
+            : 'Pas encore d’enregistrement humain : phrases écrites (Wiktionary, Tatoeba, Wikipédia) lues par la voix de votre appareil.'));
+  };
+  (async () => {
+    const { human, written, re, more } = await loadSentences(forms, opts);
+    show(human, written, re);
+    preload(human);
+    const late = await more;
+    if (late?.length) show(human, late, re);
   })().catch(() => box.remove());
   return box;
 }

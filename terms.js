@@ -5,7 +5,8 @@ import { get, set } from './settings.js';
 import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle, fold } from './bank.js';
 import { addReview, registerDeck } from './review.js';
-import { sayButton } from './sentences.js';
+import { sayButton, loadSentences, sentenceList } from './sentences.js';
+import { cardsWithSentences } from './realvoice.js';
 
 const STORE = 'dl.terms.v1';
 const WHERE = { UK: 'Royaume-Uni', AU: 'Australie' };
@@ -13,7 +14,7 @@ let data = null;
 let loading = null;
 const json = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
 function load() {
-  loading ||= Promise.all([json('terms.json'), json('roleplay.json')]).then(([d, r]) => { data = { ...d, scenes: r.scenes }; return data; }).catch((e) => { loading = null; throw e; });
+  loading ||= Promise.all([json('terms.json'), json('roleplay.json'), cardsWithSentences()]).then(([d, r, real]) => { data = { ...d, scenes: r.scenes, real }; return data; }).catch((e) => { loading = null; throw e; });
   return loading;
 }
 const isObj = (v) => v && typeof v === 'object';
@@ -44,11 +45,20 @@ export async function mountTerms(root, ctx) {
   const words = (p) => p.terms.filter((t) => !where || !t.c || t.c === where);
   const packs = () => data.packs.filter((p) => words(p).length >= 6);
 
-  const card = (t) => h('article', { class: 'tcard' },
+  /** Folded: sentences by real people with this word, filled when opened. */
+  const real = (p, t) => {
+    const key = `terms|${p.id}.${t.id}`;
+    if (!data.real.has(key)) return null;
+    const box = h('details', { class: 'treal' }, h('summary', {}, 'Dans la vraie vie'));
+    const forms = [t.en.replace(/^(?:an?|the|to) /i, ''), ...t.key];
+    box.addEventListener('toggle', () => loadSentences(forms, { card: key }).then((l) => box.append(sentenceList(l, forms))).catch(() => box.remove()), { once: true });
+    return box;
+  };
+  const card = (t, p) => h('article', { class: 'tcard' },
     h('p', { class: 'ten', lang: 'en' }, t.en, ' ', flag(t)), h('p', { class: 'tfr' }, t.fr),
     h('div', { class: 'trow' }, sayButton(t.en)),
-    h('p', { class: 'tex', lang: 'en' }, bold(t)), h('div', { class: 'trow' }, sayButton(t.ex)),
-    t.note ? h('p', { class: 'tnote' }, t.note) : null);
+    h('p', { class: 'tex', lang: 'en' }, bold(t)), h('p', { class: 'tfr' }, t.exfr), h('div', { class: 'trow' }, sayButton(t.ex)),
+    t.note ? h('p', { class: 'tnote' }, t.note) : null, real(p, t));
 
   function menu() {
     atMenu = true;
@@ -65,15 +75,15 @@ export async function mountTerms(root, ctx) {
     search.addEventListener('input', () => {
       const q = fold(search.value.trim());
       if (q.length < 2) { list.replaceChildren(...groups()); return; }
-      const hits = packs().flatMap((p) => words(p).filter((t) => fold(`${t.en} ${t.fr}`).includes(q))).slice(0, 20);
+      const hits = packs().flatMap((p) => words(p).filter((t) => fold(`${t.en} ${t.fr}`).includes(q)).map((t) => card(t, p))).slice(0, 20);
       const said = packs().flatMap((p) => p.say.filter((x) => fold(`${x.en} ${x.fr}`).includes(q))).slice(0, 10);
-      list.replaceChildren(...(hits.length + said.length ? [h('div', { class: 'tcards' }, hits.map(card)), said.length ? sentences(said) : ''] : [h('p', { class: 'note' }, 'Rien trouvé ici. Le dictionnaire, lui, connaît sûrement ce mot.')]));
+      list.replaceChildren(...(hits.length + said.length ? [h('div', { class: 'tcards' }, hits), said.length ? sentences(said) : ''] : [h('p', { class: 'note' }, 'Rien trouvé ici. Le dictionnaire, lui, connaît sûrement ce mot.')]));
     });
     list.append(...groups());
     show(h('p', {}, 'Les mots et les phrases qui servent vraiment : chez le médecin, au travail, à la banque. On apprend, on joue, puis on passe à la scène.'),
       h('div', { class: 'segs', role: 'group', 'aria-label': 'Pays' }, seg('', 'Tout'), seg('UK', 'Royaume-Uni'), seg('AU', 'Australie')),
       search, list,
-      h('p', { class: 'note acredits' }, `${data.count} mots et expressions, ${data.say} phrases. Textes originaux, faits pour apprendre la langue.`));
+      h('p', { class: 'note acredits' }, `${data.count} mots et expressions, ${data.say} phrases : textes originaux, faits pour apprendre la langue. « Dans la vraie vie » : phrases de la communauté Tatoeba.`));
   }
 
   const sentences = (list) => h('div', { class: 'tsay' }, list.map((x) => h('div', {}, h('p', { class: 'ten', lang: 'en' }, x.en), h('p', { class: 'tfr' }, x.fr), h('div', { class: 'trow' }, sayButton(x.en)))));
@@ -87,7 +97,7 @@ export async function mountTerms(root, ctx) {
     show(h('div', { class: 'gtop' }, btn('link-btn', '← Tous les thèmes', () => { menu(); top(); }), stars(progress().best[p.id] || 0)),
       h('div', { class: 'ttitle' }, h('h2', {}, `${p.icon} ${p.title}`), go()),
       h('h3', {}, 'Real-life sentences'), sentences(p.say),
-      h('h3', {}, `Words (${list.length})`), h('div', { class: 'tcards' }, list.map(card)),
+      h('h3', {}, `Words (${list.length})`), h('div', { class: 'tcards' }, list.map((t) => card(t, p))),
       scenes.length ? [h('h3', {}, 'À vous de jouer la scène'), h('div', { class: 'rpgrid' }, scenes.map((s) => {
         const b = btn('rpcard', null, () => open('roleplay', s.id));
         b.append(h('span', { class: 'rpicon', 'aria-hidden': 'true' }, s.icon), h('span', {}, h('strong', {}, s.title), h('span', { class: 'glv' }, 'Role-play')));
@@ -136,7 +146,7 @@ export async function mountTerms(root, ctx) {
         const b = btn('opt', label(o), () => {
           buttons.forEach((x, n) => { x.disabled = true; if (options[n] === t) x.classList.add('right'); });
           if (o !== t) b.classList.add('wrong');
-          end(o === t, h('p', { lang: 'en' }, h('b', {}, t.en), ' ', flag(t)), h('p', {}, t.fr), h('p', { lang: 'en' }, bold(t), ' ', sayButton(t.ex)), t.note ? h('p', { class: 'note' }, t.note) : null);
+          end(o === t, h('p', { lang: 'en' }, h('b', {}, t.en), ' ', flag(t)), h('p', {}, t.fr), h('p', { lang: 'en' }, bold(t), ' ', sayButton(t.ex)), h('p', { class: 'note' }, t.exfr), t.note ? h('p', { class: 'note' }, t.note) : null);
         });
         if (k !== 'ear') b.lang = 'en';
         return b;
@@ -198,6 +208,6 @@ registerDeck({
   load: async () => { const d = await load(); return new Map(d.packs.flatMap((p) => p.terms.map((t) => [`${p.id}.${t.id}`, { p, t }]))); },
   flash: ({ p, t }) => ({
     front: [h('p', { class: 'fq' }, `${p.icon} How do you say it?`), h('p', { class: 'qsentence' }, t.fr, ' ', flag(t))],
-    back: [h('p', { class: 'fa', lang: 'en' }, h('b', {}, t.en), ' ', sayButton(t.en)), h('p', { lang: 'en' }, bold(t), ' ', sayButton(t.ex)), t.note ? h('p', { class: 'note' }, t.note) : null].filter(Boolean),
+    back: [h('p', { class: 'fa', lang: 'en' }, h('b', {}, t.en), ' ', sayButton(t.en)), h('p', { lang: 'en' }, bold(t), ' ', sayButton(t.ex)), h('p', { class: 'note' }, t.exfr), t.note ? h('p', { class: 'note' }, t.note) : null].filter(Boolean),
   }),
 });

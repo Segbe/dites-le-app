@@ -8,6 +8,8 @@ const API = 'https://api.tatoeba.org/v1/sentences';
 /** Words and apostrophes only: safe inside a search query. */
 const words = (s) => String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** Normalised form of a sentence: two sentences with the same one are the same. */
+export const sentenceKey = (s) => words(s).replace(/-/g, ' ');
 /** Normalised form used to compare two sentences. */
 export const sameSentence = (a, b) => words(a).replace(/-/g, ' ') === words(b).replace(/-/g, ' ');
 
@@ -67,13 +69,16 @@ export function tatoebaExactUrl(sentence) {
 /** Recording file. (The API's own download_url field points to a path that returns 404.) */
 export const tatoebaAudioUrl = (id) => `https://api.tatoeba.org/v1/audios/${Number(id)}/file`;
 
-function pickAudio(audios) {
+/** The same recording on Tatoeba's file host, 4 times faster; only when the sentence has a single one. */
+export const tatoebaFastUrl = (sentenceId) => `https://audio.tatoeba.org/sentences/eng/${Number(sentenceId)}.mp3`;
+
+function pickAudio(audios, sentenceId) {
   for (const a of Array.isArray(audios) ? audios : []) {
     const license = typeof a?.license === 'string' ? a.license.trim() : '';
     // No licence means the author doesn't allow reuse outside Tatoeba.
     if (!Number.isInteger(a?.id) || !license || /PROBLEM/i.test(license)) continue;
     const credit = typeof a.attribution_url === 'string' && /^https?:\/\//.test(a.attribution_url) ? a.attribution_url : '';
-    return { url: tatoebaAudioUrl(a.id), author: String(a.author || '').slice(0, 60), license: license.slice(0, 40), credit };
+    return { url: tatoebaAudioUrl(a.id), ...(audios.length === 1 ? { fast: tatoebaFastUrl(sentenceId) } : {}), author: String(a.author || '').slice(0, 60), license: license.slice(0, 40), credit };
   }
   return null;
 }
@@ -86,7 +91,7 @@ export function parseTatoeba(data) {
   const out = [];
   for (const s of Array.isArray(data?.data) ? data.data : []) {
     if (!Number.isInteger(s?.id) || s.lang !== 'eng' || s.is_unapproved) continue;
-    const audio = pickAudio(s.audios);
+    const audio = pickAudio(s.audios, s.id);
     if (!audio) continue;
     const trans = (Array.isArray(s.translations) ? s.translations : []).filter((t) => t?.lang === 'fra' && !t.is_unapproved);
     const fr = (trans.find((t) => t.is_direct) || trans[0])?.text;

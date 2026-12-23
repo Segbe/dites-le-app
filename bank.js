@@ -124,6 +124,7 @@ export function createBank(cfg) {
     });
 
     const media = cfg.media?.(it) || null;
+    if (media?.forms) media.opts = { ...media.opts, card: `${cfg.id}|${it.id}` };
     const body = h('div', { class: 'vbody ibody' }, cfg.body(it, ctx));
     const tvSlot = h('div', {});
     const links = cfg.links(it, ctx);

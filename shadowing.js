@@ -1,5 +1,5 @@
 // Atelier · Shadowing: listen to a real person, say it the same way right
-// after, compare. Sentences come live from Tatoeba (recorded by volunteers,
+// after, compare. Sentences recorded by Tatoeba volunteers (data/sentences,
 // with French translations), by theme. Your voice never leaves the device.
 import { h } from './dom.js';
 import { api } from './api.js';
@@ -98,7 +98,7 @@ function player(root, ctx, render) {
   next.addEventListener('click', () => { state.i++; render(); });
   // The next recording starts downloading now: no wait when you move on.
   const nx = state.list[state.i + 1];
-  if (nx) for (const u of api.sentenceSources(nx)) { const a = new Audio(); a.preload = 'auto'; a.src = u; }
+  if (nx) for (const u of api.sentenceSources(nx).slice(0, 1)) { const a = new Audio(); a.preload = 'auto'; a.src = u; }
   return [
     h('div', { class: 'row shtop' },
       h('button', { type: 'button', class: 'link-btn', onclick: () => { state.list = null; render(); } }, '← Themes'),
@@ -117,11 +117,11 @@ async function openTheme(t, render, root) {
   state.theme = t.id;
   state.i = 0;
   root.querySelector('.shgrid')?.setAttribute('aria-busy', 'true');
-  const { human } = await loadSentences(t.forms, { limit: 15 }).catch(() => ({ human: [] }));
+  const { human } = await loadSentences(t.forms, { limit: 15, card: `shadowing|${t.id}` }).catch(() => ({ human: [] }));
   state.list = human.filter((s) => s.en.split(/\s+/).length <= 14);
   if (!state.list.length) {
     state.list = null;
-    render('Pas de phrases enregistrées pour l’instant (Tatoeba ne répond pas). Réessayez dans un moment.');
+    render('Les phrases n’ont pas pu être chargées. Vérifiez votre connexion.');
     return;
   }
   render();

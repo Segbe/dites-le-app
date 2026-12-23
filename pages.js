@@ -29,7 +29,7 @@ const PAGES = {
       ul([a('https://fr.wiktionary.org', 'Wiktionnaire'), ' et ', a('https://en.wiktionary.org', 'Wiktionary'), ' (CC BY-SA) : sens, exemples, phonétique.'],
         [a('https://commons.wikimedia.org', 'Wikimedia Commons'), ' et ', a('https://lingualibre.org', 'Lingua Libre'), ' : voix humaines. L’auteur et la licence sont indiqués sous chaque mot.'],
         [a('https://github.com/cmusphinx/cmudict', 'CMUdict'), ' : prononciations américaines.'],
-        [a('https://tatoeba.org', 'Tatoeba'), ' : phrases dites par de vraies personnes. Quand la traduction manque, c’est la nôtre.'],
+        [a('https://tatoeba.org', 'Tatoeba'), ' : phrases dites par de vraies personnes. Quand la traduction manque ou nous semble fausse, c’est la nôtre. Une partie des voix est copiée telle quelle dans l’app, chacune avec son auteur et sa licence.'],
         [a('https://archive.org/details/tv', 'Internet Archive'), ' et ', a('https://joinpeertube.org', 'PeerTube'), ' : extraits vidéo.'])),
     sec('Les modules',
       p('Verbes irréguliers : fiches et exercices du dossier « Irregular verbs » (116 verbes, 9 familles de sons).'),

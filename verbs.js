@@ -154,11 +154,11 @@ function verbCard(v, mastered) {
     requestAnimationFrame(() => { if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' }); });
     if (!loaded) {
       loaded = true;
-      body.insertBefore(humanSentences(forms, sentOpts), more.parentNode);
+      body.insertBefore(humanSentences(forms, { ...sentOpts, card: `verbs|${v.inf}` }), more.parentNode);
     }
   });
   // Sentences and the recordings of the three forms, before the card opens.
-  card.prefetch = () => Promise.all([loadSentences(forms, sentOpts), ...[v.inf, ...variants(v.ps), ...variants(v.pp)].map((w) => ctx.prefetchWord?.(w))]);
+  card.prefetch = () => Promise.all([loadSentences(forms, { ...sentOpts, card: `verbs|${v.inf}` }), ...[v.inf, ...variants(v.ps), ...variants(v.pp)].map((w) => ctx.prefetchWord?.(w))]);
   card.nav = nav;
   card.label = v.inf;
   return card;

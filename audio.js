@@ -16,13 +16,14 @@ let player = null; // created on first use
 let slow = false;
 let playingBtn = null;
 let pending = [];
+const RIVAL_MS = 1200; // a voice still silent after this: its second source joins the race
 
 /** "Lent" for this word, otherwise the learner's usual speed. */
 const rate = () => (slow ? Math.min(0.7, get('speed')) : get('speed'));
 export const isSlow = () => slow;
 export function setSlow(v) {
   slow = Boolean(v);
-  if (player) player.playbackRate = rate();
+  if (player) player.defaultPlaybackRate = player.playbackRate = rate();
 }
 
 function getPlayer() {
@@ -95,12 +96,23 @@ export async function playUrl(urls, btn) {
   if (playingBtn !== (btn || null)) return false; // another sound was requested meanwhile
   pending = list.slice(1);
   getPlayer().src = list[0];
-  player.playbackRate = rate();
+  player.defaultPlaybackRate = player.playbackRate = rate(); // kept when the source changes
   player.preservesPitch = true;
+  // A race: the next source (Tatoeba, for our copies) starts loading when the
+  // first is still silent after a moment, and takes its place if it's ready before.
+  const tried = list[0];
+  const waiting = () => playingBtn === (btn || null) && pending.length && player.getAttribute('src') === tried && player.readyState < 3;
+  if (list.length > 1) setTimeout(() => {
+    if (!waiting()) return;
+    const rival = new Audio();
+    rival.addEventListener('canplaythrough', () => { if (waiting()) { player.src = pending.shift(); player.play().catch(() => done(btn)); } }, { once: true });
+    rival.preload = 'auto';
+    rival.src = pending[0];
+  }, RIVAL_MS);
   try {
     await player.play();
   } catch (e) {
-    if (e?.name !== 'NotSupportedError' || !pending.length) done(btn);
+    if (player.getAttribute('src') === tried && (e?.name !== 'NotSupportedError' || !pending.length)) done(btn); // else the next source is on
   }
   return true;
 }
