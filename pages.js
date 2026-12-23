@@ -9,14 +9,16 @@ const ul = (...x) => h('ul', {}, x.map((y) => h('li', {}, y)));
 const sec = (title, ...x) => h('section', { class: 'card' }, h('h2', {}, title), x);
 
 /** Raise it when the summary changes in a way people should read again. */
-export const CHARTER = 1;
+export const CHARTER = 2;
+/** In the legal notice and in the welcome: the same words. */
+const NOT_ADVICE = 'Les scènes sur la santé, le travail ou l’argent sont des exercices de langue : elles ne remplacent pas l’avis d’un professionnel.';
 const CHARTER_KEY = 'dl.charter.v1';
 /** The summary: shown on the first visit, and at the top of the full text. */
 const SUMMARY = [
   ['On apprend en se trompant.', 'Les notes sont des repères, pas des jugements.'],
   ['Restez respectueux avec l’IA.', 'Pas de propos haineux, sexuels ou menaçants dans les conversations.'],
   ['Protégez-vous.', 'Ne donnez jamais vos vraies informations : inventez un nom, une date, un numéro.'],
-  ['L’app et l’IA peuvent se tromper.', 'Rien ici n’est un avis médical, juridique ou financier.'],
+  ['Dites-le est un outil d’apprentissage, fourni tel quel.', `${NOT_ADVICE} L’app et l’IA peuvent se tromper.`],
   ['Vos progrès restent sur cet appareil.', 'Votre voix et vos conversations ne sont envoyées que si vous le choisissez.'],
 ];
 const summary = () => h('ul', { class: 'csum' }, SUMMARY.map(([b, t]) => h('li', {}, h('b', {}, b), ' ', t)));
@@ -58,7 +60,7 @@ const PAGES = {
         'Pour afficher un mot, une image ou une vidéo, votre navigateur interroge directement les sources citées (Wikimedia, Tatoeba, Internet Archive, PeerTube, Hugging Face…), qui voient votre adresse IP.'),
       p('Vous pouvez changer vos choix dans les ', h('a', { href: '?m=reglages' }, 'Réglages'), '.')),
     sec('Responsabilité',
-      p('Dites-le est un outil d’apprentissage, fourni tel quel. Les scènes sur la santé, le travail ou l’argent sont des exercices de langue : elles ne remplacent pas l’avis d’un professionnel.')),
+      p(`Dites-le est un outil d’apprentissage, fourni tel quel. ${NOT_ADVICE}`)),
   ]],
   charte: ['Charte d’utilisation', () => [
     h('section', { class: 'card' }, h('h2', {}, 'En bref'), summary()),
@@ -96,8 +98,8 @@ export function welcome() {
   const done = () => { try { localStorage.setItem(CHARTER_KEY, String(CHARTER)); } catch { /* private mode */ } };
   // Kept at the tap: "close" comes a moment later, maybe after the page is gone.
   const leave = () => { done(); d.close(); };
-  const d = h('dialog', { class: 'voicebox', 'aria-labelledby': 'welcome-t' });
-  d.append(h('h2', { id: 'welcome-t' }, 'Bienvenue dans Dites-le'), h('p', {}, 'Cinq choses à savoir avant de commencer.'), summary(),
+  const d = h('dialog', { class: 'voicebox welcome', 'aria-labelledby': 'welcome-t' });
+  d.append(h('h2', { id: 'welcome-t', tabindex: '-1', autofocus: '' }, 'Bienvenue dans Dites-le'), h('p', {}, 'Cinq choses à savoir avant de commencer.'), summary(),
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary big', onclick: leave }, 'J’ai compris'), h('a', { href: '?m=infos&p=charte', onclick: leave }, 'Lire la charte')));
   d.addEventListener('close', () => { done(); d.remove(); });
   document.body.append(d);

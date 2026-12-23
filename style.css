@@ -846,3 +846,4 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .infos .card { display: grid; gap: 10px; } .infos .card h2, .infos .card p, .infos .card ul { margin: 0; } .infos .card ul { display: grid; gap: 8px; padding-inline-start: 20px; }
 .csum { display: grid; gap: 10px; margin: 0 0 18px; padding-inline-start: 20px; } .infos .csum { margin: 0; } .voicebox .row { align-items: center; }
 .ftnote { display: grid; gap: 4px; } .ftnote p { margin: 0; }
+.welcome { padding-bottom: 0; } .welcome h2 { outline: none; } .welcome .csum { margin-bottom: 8px; } .welcome .row { position: sticky; bottom: 0; margin-inline: -22px; padding: 12px 22px 18px; background: var(--card); }
