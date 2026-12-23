@@ -1,7 +1,8 @@
 // The page's only Trusted Types policy ("dites-le", see the CSP). It accepts
-// exactly two script URLs, both on this site: the service worker (offline
-// use) and the speech-recognition worker (stt-worker.js). Anything else throws.
-const ALLOWED = ['/sw.js', '/stt-worker.js'];
+// exactly three script URLs, all on this site: the service worker (offline
+// use), the speech recogniser (stt-worker.js) and the conversation partner
+// (chat-worker.js). Anything else throws.
+const ALLOWED = ['/sw.js', '/stt-worker.js', '/chat-worker.js'];
 
 let policy;
 try {
