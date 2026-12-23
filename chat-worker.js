@@ -5,10 +5,7 @@
 // Runtime: Transformers.js + ONNX Runtime Web, served from this site (vendor/).
 import { AutoTokenizer, AutoModelForCausalLM, TextStreamer, InterruptableStoppingCriteria, env } from './vendor/transformers.min.js';
 
-const MODELS = {
-  light: 'onnx-community/LFM2-350M-ONNX', full: 'onnx-community/LFM2-1.2B-ONNX',
-  q06: 'onnx-community/Qwen3-0.6B-Instruct-ONNX', q15: 'onnx-community/Qwen2.5-1.5B-Instruct', l1: 'onnx-community/Llama-3.2-1B-Instruct-ONNX',
-};
+const MODELS = { light: 'LiquidAI/LFM2.5-350M-ONNX', full: 'LiquidAI/LFM2.5-1.2B-Instruct-ONNX' };
 const here = (f) => new URL(`./vendor/${f}`, import.meta.url).href;
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -22,7 +19,7 @@ async function backend() {
     const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     if (a) return { device: 'webgpu', dtype: a.features.has('shader-f16') ? 'q4f16' : 'q4' };
   } catch { /* no WebGPU */ }
-  return { device: 'wasm', dtype: 'q4' };
+  return { device: 'wasm', dtype: 'q8' }; // the 4-bit files need a graphics chip
 }
 
 let engine = null; // { size, tokenizer, model, device }
