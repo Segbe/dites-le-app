@@ -1,7 +1,7 @@
 // Service worker: makes Dites-le installable and opens instantly, even offline.
 // Only the app's own files are cached. Dictionary lookups (/api/) always go to
 // the network, so results are never stale and nothing personal is stored.
-const VERSION = 'dites-le-v47';
+const VERSION = 'dites-le-v48';
 // The speech runtime (vendor/, 27 MB) has its own cache, kept across app
 // updates; its name changes only when the runtime itself changes.
 const VENDOR_CACHE = 'dites-le-vendor-tjs4.3.2';
@@ -39,9 +39,10 @@ self.addEventListener('fetch', (e) => {
     (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })).then((res) => {
       if (res.ok && (SHELL.includes(url.pathname) || url.pathname === BASE + 'words.csv' || url.pathname.startsWith(BASE + 'shared/') || url.pathname.startsWith(BASE + 'pics/') || url.pathname.startsWith(BASE + 'sents/'))) {
         const copy = res.clone();
-        caches.open(VERSION).then((c) => c.put(e.request, copy));
+        // Without what follows « ? »: words looked up and sign-in codes are not kept.
+        caches.open(VERSION).then((c) => c.put(url.origin + url.pathname, copy));
       }
       return res;
-    }).catch(async () => (await caches.match(e.request)) || (e.request.mode === 'navigate' ? caches.match(BASE) : Response.error()))
+    }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' ? caches.match(BASE) : Response.error()))
   );
 });

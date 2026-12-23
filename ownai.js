@@ -17,24 +17,31 @@ export const SERVICES = [
   { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', keys: 'https://openrouter.ai/settings/keys', key: /^sk-or-\S{20,}$/, login: true,
     hint: 'Un compte pour presque toutes les IA (ChatGPT, Claude, Gemini, Mistral…), avec des modèles gratuits.',
     make: ["Touchez « Create » ou « New Key », et donnez un nom, par exemple Dites-le.", "Credit limit : mettez une petite limite.", "Ne prenez pas une clé « Management » ou « Provisioning » : elle ne sait pas converser."],
-    use: (m) => /^~[^:]+$|^openrouter\/free$/.test(m.id) && Number(m.pricing?.prompt) >= 0, first: small(/^openrouter\/free$/), extra: { reasoning: { effort: 'low' }, max_tokens: 1200 } },
+    use: (m) => /^~[^:]+(?::free)?$|^openrouter\/free$/.test(m.id) && Number(m.pricing?.prompt) >= 0, first: small(/^~z-ai\/glm-latest:free$/, /^openrouter\/free$/), 
+    always: { provider: { data_collection: 'deny', zdr: true } }, extra: { reasoning: { effort: 'low' }, max_tokens: 1200 },
+    data: 'Dites-le n’accepte que les fournisseurs qui s’engagent à ne pas enregistrer vos phrases ni s’en servir. Certains peuvent en garder une trace un temps, contre les abus.' },
   { id: 'openai', name: 'OpenAI (ChatGPT)', base: 'https://api.openai.com/v1', keys: 'https://platform.openai.com/api-keys', key: /^sk-\S{20,}$/, bill: true,
     make: ["Touchez « Create new secret key », et donnez un nom, par exemple Dites-le.", "Owned by : You.", "Permissions : All, le plus simple. Ou Restricted, avec « Models » en Read et « Model capabilities » en Request.", "Ne prenez pas une clé « Admin »."],
-    use: (m) => /^(?:gpt|chatgpt|o\d)/.test(m.id) && !/audio|realtime|image|tts|transcribe|search|embed|instruct|codex|\d{4}-\d\d-\d\d|-\d{4}$/.test(m.id), first: small(/luna|nano/, /mini/), extra: { reasoning_effort: 'low', max_completion_tokens: 1200 } },
+    use: (m) => /^(?:gpt|chatgpt|o\d)/.test(m.id) && !/audio|realtime|image|tts|transcribe|search|embed|instruct|codex|\d{4}-\d\d-\d\d|-\d{4}$/.test(m.id), first: small(/luna|nano/, /mini/), always: { store: false }, extra: { reasoning_effort: 'low', max_completion_tokens: 1200 },
+    data: 'OpenAI ne s’en sert pas pour entraîner ses modèles, sauf si vous l’avez accepté, mais peut les garder 30 jours contre les abus.' },
   { id: 'anthropic', name: 'Anthropic (Claude)', base: 'https://api.anthropic.com/v1', keys: 'https://platform.claude.com/settings/keys', key: /^sk-ant-\S{20,}$/, bill: true, kind: 'anthropic',
     make: ["Touchez « Create key ». Si d’autres façons de se connecter sont proposées, choisissez « Somewhere else ».", "Name : Dites-le.", "Linked account : choisissez la ligne marquée « (you) ».", "Scope : votre espace de travail (Default). Pas « Organization » : la clé ne marcherait pas ici.", "Expires : une date à vous, dans quelques mois. Elle ne se change plus ensuite.", "Ne prenez pas une clé « Admin »."],
-    use: (m) => /^claude/.test(m.id), first: small(/haiku/) },
+    use: (m) => /^claude/.test(m.id), first: small(/haiku/),
+    data: 'Par défaut, Anthropic ne s’en sert pas pour l’entraînement et ne garde pas les conversations, sauf 30 jours avec certains modèles.' },
   { id: 'google', name: 'Google (Gemini)', base: 'https://generativelanguage.googleapis.com/v1beta/openai', keys: 'https://aistudio.google.com/apikey', key: /^\S{30,}$/,
     hint: 'Google propose un usage gratuit limité.', strip: 'models/',
     make: ["Touchez « Create API key », et donnez un nom, par exemple Dites-le.", "Gardez le projet proposé, ou créez-en un.", "La clé commence en général par « AQ. »."],
-    use: (m) => /gemini/.test(m.id) && !/embed|image|banana|tts|live|audio|robot|computer|omni|vision|exp|preview/.test(m.id), first: small(/flash-latest$/, /flash-lite/, /flash/), extra: { reasoning_effort: 'low', max_tokens: 1200 } },
+    use: (m) => /gemini/.test(m.id) && !/embed|image|banana|tts|live|audio|robot|computer|omni|vision|exp|preview/.test(m.id), first: small(/flash-latest$/, /flash-lite/, /flash/), extra: { reasoning_effort: 'low', max_tokens: 1200 },
+    data: 'Avec l’usage gratuit, Google peut s’en servir pour améliorer ses produits, et des personnes peuvent les lire, sauf en Europe, au Royaume-Uni et en Suisse.' },
   { id: 'mistral', name: 'Mistral', base: 'https://api.mistral.ai/v1', keys: 'https://console.mistral.ai/api-keys', key: /^\S{20,}$/,
     make: ["Dans Studio › API Keys, touchez « New key ». Pas une clé Vibe.", "Name : Dites-le.", "Expiration : une date dans quelques mois.", "Connector access : « Shared connectors only ».", "Pour que vos phrases ne servent pas à l’entraînement : Admin › Privacy, et coupez l’interrupteur."],
-    use: (m) => m.capabilities?.completion_chat !== false && !/embed|moderation|ocr|transcribe|voxtral|code|devstral|\d{4}$/.test(m.id), first: small(/small-latest/, /small|flash/), extra: { max_tokens: 1200 } },
+    use: (m) => m.capabilities?.completion_chat !== false && !/embed|moderation|ocr|transcribe|voxtral|code|devstral|\d{4}$/.test(m.id), first: small(/small-latest/, /small|flash/), extra: { max_tokens: 1200 },
+    data: 'Mistral peut s’en servir pour l’entraînement tant que l’interrupteur de l’étape 5 est allumé.' },
   { id: 'groq', name: 'Groq', base: 'https://api.groq.com/openai/v1', keys: 'https://console.groq.com/keys', key: /^gsk_\S{20,}$/,
     hint: 'Très rapide, avec un usage gratuit limité.',
     make: ["Touchez « Create API Key », et donnez un nom, par exemple Dites-le."],
-    use: (m) => m.active !== false && !/whisper|tts|guard|orpheus|safeguard|compound/.test(m.id), first: small(/gpt-oss-20b/, /gpt-oss/, /llama/), extra: { max_tokens: 1200 } },
+    use: (m) => m.active !== false && !/whisper|tts|guard|orpheus|safeguard|compound/.test(m.id), first: small(/gpt-oss-20b/, /gpt-oss/, /llama/), extra: { max_tokens: 1200 },
+    data: 'Par défaut, Groq ne les garde pas, sauf un temps en cas de panne ou d’abus.' },
   { id: 'local', name: 'Mon ordinateur (Ollama, LM Studio)', bases: ['http://localhost:11434/v1', 'http://localhost:1234/v1'], local: true,
     hint: 'Pour une IA installée sur l’ordinateur où vous utilisez Dites-le. Rien ne sort de chez vous.',
     use: (m) => !/embed/.test(m.id), first: small(/./), extra: { max_tokens: 1200 } },
@@ -61,8 +68,10 @@ export function forget() { now = null; write(STORE, null); write(LOGIN, null); t
 export const label = (ai = mine()) => (ai ? `${serviceOf(ai.s).name.replace(/ \(.*/, '')} · ${ai.model.replace(/^~?[\w-]+\//, '').replace(/^free$/, 'modèles gratuits')}` : '');
 
 // ------------------------------------------------------------- talking to it
-/** What went wrong, in one word: 'key', 'money', 'slow down', 'model', 'offline', 'busy'. */
+/** What went wrong, in one word: 'key', 'money', 'slow down', 'model', 'offline', 'busy',
+    'private' (nobody offers this model without keeping the text). */
 export function problem(status, text = '') {
+  if (/data policy/i.test(text)) return 'private';
   if (status === 401 || status === 403 || /api key|x-api-key/i.test(text)) return 'key';
   if (status === 402 || /insufficient|billing|credit|payment/i.test(text)) return 'money';
   if (status === 429) return /quota/i.test(text) ? 'money' : 'slow down';
@@ -74,6 +83,7 @@ export const WORDS = {
   money: 'Le compte n’a plus de crédit, ou sa limite est atteinte.',
   'slow down': 'Trop de demandes en peu de temps. Attendez une minute.',
   model: 'Ce modèle n’est pas disponible pour vous. Choisissez-en un autre.',
+  private: 'Personne ne propose ce modèle sans garder vos phrases : Dites-le n’a donc rien envoyé au modèle. Choisissez-en un autre.',
   offline: 'Pas de réponse. Vérifiez votre connexion.',
   busy: 'Le service n’a pas pu répondre. Réessayez dans un moment.',
 };
@@ -83,7 +93,7 @@ async function call(ai, path, body, ms = 25000) {
     : ai.key ? { authorization: `Bearer ${ai.key}` } : {};
   let res;
   try {
-    res = await fetch(`${ai.base}${path}`, { method: body ? 'POST' : 'GET', headers: { ...own, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout(ms) });
+    res = await fetch(`${ai.base}${path}`, { method: body ? 'POST' : 'GET', headers: { ...own, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout(ms) });
   } catch { throw new Error('offline'); }
   const text = await res.text();
   if (!res.ok) throw Object.assign(new Error(problem(res.status, text)), { status: res.status });
@@ -119,7 +129,7 @@ export async function chat(ai, msgs) {
     const d = await call(ai, '/messages', { model: ai.model, max_tokens: 1200, system: msgs.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n'), messages: talk });
     return (Array.isArray(d.content) ? d.content : []).filter((c) => c.type === 'text').map((c) => c.text).join('');
   }
-  const ask = (extra) => call(ai, '/chat/completions', { model: ai.model, messages: msgs, ...extra });
+  const ask = (extra) => call(ai, '/chat/completions', { model: ai.model, messages: msgs, ...s.always, ...extra }); // always: what protects the learner, never dropped
   let d;
   try { d = await ask(plain ? {} : s.extra); } catch (e) {
     if (plain || (e.status !== 400 && e.status !== 422)) throw e;

@@ -14,6 +14,8 @@ export function resume(found, error = '') { waiting = found; failed = error; }
 
 /** done(): connected and tested. */
 export function aiPanel(done = () => {}) {
+  // Shown inside another site, someone else could guide the taps.
+  if (window.top !== window.self) return h('p', { class: 'note' }, 'Ouvrez Dites-le directement pour connecter votre IA.');
   const box = h('div', { class: 'aibox' });
   const put = (...x) => box.replaceChildren(...x.flat().filter(Boolean));
 
@@ -63,7 +65,7 @@ export function aiPanel(done = () => {}) {
       done();
     });
     put(h('label', { for: 'ai-model' }, h('b', {}, `${s.name}\u00a0: quel modèle ?`)), field,
-      h('p', { class: 'note' }, s.id === 'openrouter' ? 'Un petit modèle suffit. Les modèles gratuits ont une limite par jour, et peuvent garder vos phrases\u00a0: c’est le choix de leurs fournisseurs.' : s.local ? 'Plus le modèle est gros, plus il est juste, et lent.' : 'Un petit modèle suffit, et répond plus vite.'),
+      h('p', { class: 'note' }, s.id === 'openrouter' ? 'Un petit modèle suffit. Les modèles gratuits ont une limite par jour, et gardent souvent les phrases\u00a0: Dites-le refuse alors de les utiliser.' : s.local ? 'Plus le modèle est gros, plus il est juste, et lent.' : 'Un petit modèle suffit, et répond plus vite.'),
       state, h('div', { class: 'row' }, ok, btn('link-btn', 'Annuler', () => { waiting = null; if (mine()) connected(); else choose(); })));
   }
 
@@ -94,7 +96,7 @@ export function aiPanel(done = () => {}) {
       field.value = '';
       pick({ s: s.id, key, base: s.base });
     });
-    put(h('p', { class: 'note' }, 'Créez une clé ', link(s.keys, `sur le site de ${s.name.replace(/ \(.*/, '')}`), ', puis collez-la ici.', s.hint ? ` ${s.hint}` : '', s.bill ? ' L’usage est payé à part\u00a0: un abonnement ChatGPT ou Claude ne suffit pas.' : ''), how, f);
+    put(h('p', { class: 'note' }, 'Créez une clé ', link(s.keys, `sur le site de ${s.name.replace(/ \(.*/, '')}`), ', puis collez-la ici.', s.hint ? ` ${s.hint}` : '', s.bill ? ' L’usage est payé à part\u00a0: un abonnement ChatGPT ou Claude ne suffit pas.' : ''), how, h('p', { class: 'note' }, h('b', {}, 'Vos phrases. '), s.data), f);
   }
 
   function choose() {
@@ -104,10 +106,10 @@ export function aiPanel(done = () => {}) {
     const go = btn('primary', 'Se connecter en un clic →', async () => { go.disabled = true; location.assign(await loginUrl(`${location.origin}${location.pathname}?m=ia`)); });
     put(error ? h('p', { role: 'status' }, error) : null,
       go,
-      h('p', { class: 'note' }, h('b', {}, `Avec ${easy.name}. `), easy.hint, ' Vous vous identifiez sur leur page, vous acceptez, et vous revenez ici. Aucune clé à copier.'),
+      h('p', { class: 'note' }, h('b', {}, `Avec ${easy.name}. `), easy.hint, ' Vous vous identifiez sur leur page, vous acceptez, et vous revenez ici. Aucune clé à copier. ', easy.data),
       h('details', {}, h('summary', {}, 'J’ai déjà une clé, ou une IA sur mon ordinateur'),
         h('div', { class: 'ailist' }, SERVICES.map((s) => btn('ghost small', s.name, () => form(s))))),
-      h('p', { class: 'note' }, 'Dites-le parle directement à votre IA, sans passer par notre serveur. Votre clé reste sur cet appareil. Fixez une limite de dépense\u00a0: une personne qui utilise votre appareil pourrait la lire.'));
+      h('p', { class: 'note' }, 'Dites-le parle directement à votre IA, par une connexion chiffrée, sans passer par notre serveur. Votre clé reste sur cet appareil et ne va qu’à ce service. Fixez une limite de dépense\u00a0: une personne qui utilise votre appareil pourrait la lire.'));
   }
 
   if (waiting) pick(waiting); else if (mine()) connected(); else choose();
