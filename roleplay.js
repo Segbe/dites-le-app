@@ -8,7 +8,7 @@ import { sayButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { judge, starsOf } from './roleplay-judge.js';
-import { freeTalk, setupCard, installed, uninstall, release, MEGABYTES } from './freetalk.js';
+import { freeTalk, setupCard, installed, ready, online, agreed, setAgreed, uninstall, release, MEGABYTES } from './freetalk.js';
 
 const STORE = 'dl.roleplay.v1';
 const WHERE = { UK: 'Royaume-Uni', AU: 'Australie' };
@@ -28,7 +28,7 @@ export async function mountRoleplay(root, ctx) {
   let live = 0; // changes when the learner leaves a scene: late answers are dropped
   let rec = null;
   let mode = canRecognise() ? 'say' : 'pick';
-  let free = installed() && progress().free; // free talk (AI) or guided scenes
+  let free = ready() && progress().free; // free talk (AI) or guided scenes
   let talk = null;
   const quiet = () => { live++; talk?.stop(); talk = null; rec?.stop(); rec = null; stopAudio(); };
   const top = () => window.scrollTo({ top: 0 });
@@ -48,14 +48,15 @@ export async function mountRoleplay(root, ctx) {
     const kind = (v, t) => { const b = btn('seg', t, () => { free = v; save({ ...progress(), free }); menu(); }); b.setAttribute('aria-pressed', String(free === v)); return b; };
     show(h('div', { class: 'segs', role: 'group', 'aria-label': 'Type de conversation' }, kind(false, 'Scène guidée'), kind(true, 'Libre, avec l’IA')),
       h('p', {}, free ? 'Dites ce que vous voulez : l’IA vous répond en restant dans son rôle. Vos buts se cochent au fur et à mesure.' : 'Une vraie petite conversation : on vous parle, vous répondez avec vos mots. Pas de phrase à répéter, juste un but à atteindre.'),
-      free && !installed() ? setupCard(menu) : null,
+      free && !ready() ? setupCard(menu) : null,
       !free && canRecognise() ? h('div', { class: 'segs', role: 'group', 'aria-label': 'How to answer' }, seg('say', 'Say it'), seg('pick', 'Tap the answer')) : null,
       [...new Set(data.scenes.map((s) => s.group))].flatMap((g) => [h('h3', {}, g), h('div', { class: 'rpgrid' }, data.scenes.filter((s) => s.group === g).map((s) => {
         const b = btn('rpcard', null, () => { play(s); top(); });
         b.append(h('span', { class: 'rpicon', 'aria-hidden': 'true' }, s.icon), h('span', {}, h('strong', {}, s.title, s.c ? [' ', h('span', { class: `tflag ${s.c}` }, WHERE[s.c])] : null), h('span', { class: `glv l${s.level}` }, `${LEVELS[s.level]} · ${s.turns.length} répliques`)), stars(best[s.id] || 0));
         return b;
       }))]),
-      free ? h('p', { class: 'note' }, 'Une petite IA (LFM2.5, de Liquid AI) tourne sur votre appareil : elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', installed() ? btn('link-btn', `Supprimer l’IA (libérer ${MEGABYTES} Mo)`, async () => { await uninstall(); menu(); }) : null) : null,
+      free && agreed() && !installed() ? h('p', { class: 'note' }, 'L’IA (Gemma, de Google) répond en ligne, chez Cloudflare\u00a0: seul le texte est envoyé, il n’est pas conservé. Elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', btn('link-btn', 'Ne plus l’utiliser en ligne', () => { setAgreed(false); menu(); })) : null,
+      free && (installed() || !online()) ? h('p', { class: 'note' }, 'Une petite IA (LFM2.5, de Liquid AI) tourne sur votre appareil : elle peut se tromper, et ne donne ni avis médical ni conseil financier. ', installed() ? btn('link-btn', `Supprimer l’IA (libérer ${MEGABYTES} Mo)`, async () => { await uninstall(); menu(); }) : null) : null,
       h('p', { class: 'note' }, 'La réponse est jugée sur les mots importants : plusieurs façons de dire sont acceptées. Votre voix ne quitte pas l’appareil.'));
   }
 
@@ -75,6 +76,7 @@ export async function mountRoleplay(root, ctx) {
         buttons: { stars, again: () => btn('primary', 'Play again', () => { playFree(s); top(); }), menu: () => btn('ghost', 'Toutes les scènes', () => { menu(); top(); }) },
       });
     };
+    if (agreed() && !installed()) { queueMicrotask(begin); return; }
     box.append(setupCard(begin));
     if (installed()) box.querySelector('.ftsetup').dataset.auto = '1';
   }

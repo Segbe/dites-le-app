@@ -1,18 +1,21 @@
-// Role-plays · Free talk: the learner says what they like, an on-device
-// language model answers in character (chat-worker.js), the scene keeps the
-// goals (freetalk-brain.js). Needs a graphics chip the browser can use, and
-// one download of about 760 MB, only when the learner asks for it.
+// Role-plays · Free talk: the learner says what they like, an AI answers in
+// character. Two ways: online (relay/index.js on Cloudflare: nothing to
+// install, only the text is sent, after the learner agreed), or on the device
+// (chat-worker.js, one download of about 760 MB, for full privacy). Without
+// either, the written scene goes on by itself (freetalk-brain.js).
 import { h, stepDone } from './dom.js';
 import { sayButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { scriptURL } from './trust.js';
 import { starsOf } from './roleplay-judge.js';
+import { api } from './api.js';
 import { MAX_TURNS, DISTRESS, readTurn, reactionMessages, cleanReaction, plan, compose, fixMessages, cleanFix } from './freetalk-brain.js';
 
 const READY_KEY = 'dl.chat.v1';
 const SIZE = 'full';
 export const MEGABYTES = 760;
+const LIMIT = 'L’IA a assez parlé pour aujourd’hui, elle revient demain. La scène continue avec ses répliques écrites.';
 const btn = (cls, t, fn) => h('button', { type: 'button', class: cls, onclick: fn }, t);
 
 // ------------------------------------------------------------- the engine
@@ -22,6 +25,28 @@ let nextId = 1;
 let loadJob = null;
 const jobs = new Map();
 const onProgress = new Set();
+
+// ------------------------------------------------------------- online
+const RELAY = 'https://parler.dites-le.workers.dev/talk';
+const ONLINE_KEY = 'dl.chat.online.v1';
+/** The relay only answers the public site; the home server edition has the on-device AI. */
+export const online = () => api.edition === 'static';
+export const agreed = () => { try { return online() && localStorage.getItem(ONLINE_KEY) === '1'; } catch { return false; } };
+export const setAgreed = (v) => { try { if (v) localStorage.setItem(ONLINE_KEY, '1'); else localStorage.removeItem(ONLINE_KEY); } catch { /* private mode */ } };
+/** Can a conversation start now, without a set-up card? */
+export const ready = () => installed() || agreed();
+
+/** One turn, online: { reply, goals, correction, why }. Throws 'daily limit', 'slow down', 'busy'… */
+async function askOnline(scene, history, done) {
+  const res = await fetch(RELAY, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({ scene: scene.id, talk: history.slice(-9), done: [...done].map((i) => i + 1) }),
+  });
+  const out = await res.json();
+  if (!res.ok) throw new Error(String(out.error));
+  if (typeof out.reply !== 'string' || !out.reply) throw new Error('busy');
+  return { reply: out.reply, goals: (Array.isArray(out.goals) ? out.goals : []).map((n) => n - 1).filter((i) => i >= 0 && i < scene.turns.length), correction: String(out.correction || ''), why: String(out.why || '') };
+}
 
 export const installed = () => { try { return localStorage.getItem(READY_KEY) === '1'; } catch { return false; } };
 const setInstalled = (v) => { try { if (v) localStorage.setItem(READY_KEY, '1'); else localStorage.removeItem(READY_KEY); } catch { /* private mode */ } };
@@ -90,6 +115,22 @@ export async function uninstall() {
 // -------------------------------------------------------------- the set-up
 /** The card shown before the first use. done(): ready to talk. */
 export function setupCard(done) {
+  if (online() && !installed()) return onlineCard(done);
+  return installCard(done);
+}
+function onlineCard(done) {
+  const box = h('section', { class: 'card ftsetup' });
+  box.append(h('h2', {}, 'Parlez librement'),
+    h('p', {}, 'Une IA joue l’autre personne. Vous dites ce que vous voulez, elle vous répond vraiment et corrige vos phrases. Rien à installer.'),
+    h('ul', { class: 'ftfacts' },
+      h('li', {}, 'Seul le texte de la conversation est envoyé, à un serveur de Cloudflare. Il n’est ni conservé, ni utilisé pour entraîner une IA. Votre voix, elle, reste sur votre appareil.'),
+      h('li', {}, 'Ne donnez pas vos vraies informations\u00a0: inventez un nom, une date, un numéro.'),
+      h('li', {}, 'L’IA peut se tromper, et ne donne ni avis médical ni conseil financier.')),
+    h('div', { class: 'row' }, btn('primary big', 'D’accord, commencer', () => { setAgreed(true); done(); })),
+    btn('link-btn', `Je préfère tout garder sur mon appareil (${MEGABYTES} Mo)`, () => box.replaceWith(installCard(done))));
+  return box;
+}
+function installCard(done) {
   const box = h('section', { class: 'card ftsetup' });
   const intro = [h('h2', {}, 'Parlez librement'), h('p', {}, 'Une petite IA joue l’autre personne. Vous dites ce que vous voulez, elle vous répond vraiment.')];
   box.append(...intro, h('p', { class: 'note' }, 'Vérification de votre appareil…'));
@@ -133,6 +174,8 @@ export function setupCard(done) {
  */
 export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
   const lang = scene.c === 'AU' ? 'en-AU' : 'en-GB';
+  let net = !installed() && agreed(); // online, until the day's allowance is used up
+  const lead = net;
   const done = new Set();
   const history = [];
   const asked = [1]; // the scene's lines already said
@@ -175,7 +218,7 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
 
   const tip = (after, { why, better, ai }) => {
     if (better) notes.push({ better, why });
-    after.after(h('div', { class: 'fttip' }, why ? h('p', {}, why) : null, better ? h('p', {}, h('span', { class: 'note' }, ai ? 'Suggestion\u00a0: ' : 'Par exemple\u00a0: '), h('b', { lang: 'en' }, better), ' ', sayButton(better)) : null));
+    after.after(h('div', { class: 'fttip' }, why ? h('p', {}, why) : null, better ? h('p', {}, h('span', { class: 'note' }, ai === 'net' ? 'Mieux\u00a0: ' : ai ? 'Suggestion\u00a0: ' : 'Par exemple\u00a0: '), h('b', { lang: 'en' }, better), ' ', sayButton(better)) : null));
   };
 
   async function say(text) {
@@ -193,9 +236,15 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     }
     turns++;
     history.push({ me: true, text: said });
+    const tick = (met) => {
+      for (const i of met) { done.add(i); goals.children[i].classList.add('done'); }
+      count.textContent = `${done.size} / ${scene.turns.length}`;
+    };
+    if (net && await sayOnline(said, mine, tick)) return;
+    if (!live) return;
+    log.querySelector('.rpb.wait')?.remove();
     const { met, slip } = readTurn(scene, done, said);
-    for (const i of met) { done.add(i); goals.children[i].classList.add('done'); }
-    count.textContent = `${done.size} / ${scene.turns.length}`;
+    tick(met);
     const p = plan(scene, done, asked, said, met.length);
     if (turns >= MAX_TURNS && p.n >= 0) Object.assign(p, { n: -1, line: scene.end, again: false });
     const over = p.n < 0;
@@ -204,7 +253,7 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     theirs.b.classList.add('wait');
     down();
     let reaction = '';
-    if (p.react) {
+    if (p.react && !lead) {
       // Too long is worse than a plain answer: after 12 seconds the scene goes on.
       const late = new Promise((r) => { setTimeout(() => r(''), 12000); });
       try { reaction = cleanReaction(scene, said, await Promise.race([ask(reactionMessages(scene, history), { max: 32, greedy: true }), late])); } catch { /* the written line keeps the scene going */ }
@@ -216,9 +265,9 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     history.push({ me: false, text: reply });
     voice(theirs.b, reply);
     if (slip) tip(mine.b, { why: slip.why, better: slip.model });
-    if (over) lock(true); else lock(false);
+    if (over) lock(true); else lock(false, net || !lead ? '' : LIMIT);
     down();
-    if (!slip && said.split(' ').length > 2) {
+    if (!lead && !slip && said.split(' ').length > 2) {
       try {
         fixing = true;
         const mineNow = turns;
@@ -228,6 +277,34 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
       } catch { /* no suggestion */ }
     }
     if (over && live) finish();
+  }
+
+  /** One turn led by the online AI; false when it can't: the written scene takes over for this turn. */
+  async function sayOnline(said, mine, tick) {
+    lock(true, `${scene.who} is thinking…`);
+    const theirs = bubble(false, '…');
+    theirs.b.classList.add('wait');
+    down();
+    let out;
+    try { out = await askOnline(scene, history, done); } catch (e) {
+      if (e.message === 'daily limit') net = false;
+      return false;
+    }
+    if (!live) return true;
+    tick(out.goals);
+    const all = done.size === scene.turns.length;
+    const over = all || turns >= MAX_TURNS + 4;
+    const reply = over && !all ? scene.end : out.reply;
+    theirs.b.classList.remove('wait');
+    theirs.p.textContent = reply;
+    history.push({ me: false, text: reply });
+    voice(theirs.b, reply);
+    const better = cleanFix(said, out.correction);
+    if (better) tip(mine.b, { better, why: out.why, ai: 'net' });
+    lock(over);
+    down();
+    if (over) finish();
+    return true;
   }
 
   function finish() {

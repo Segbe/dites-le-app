@@ -1,7 +1,7 @@
 // Service worker: makes Dites-le installable and opens instantly, even offline.
 // Only the app's own files are cached. Dictionary lookups (/api/) always go to
 // the network, so results are never stale and nothing personal is stored.
-const VERSION = 'dites-le-v32';
+const VERSION = 'dites-le-v33';
 // The speech runtime (vendor/, 27 MB) has its own cache, kept across app
 // updates; its name changes only when the runtime itself changes.
 const VENDOR_CACHE = 'dites-le-vendor-tjs4.3.2';
