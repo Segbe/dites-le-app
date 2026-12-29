@@ -135,7 +135,14 @@ function entryPage(word) {
   setListen(play('Listen', '', (b) => playWord(word, b)));
 
   const exampleList = (examples) => examples.length ? h('ul', { class: 'ex' }, examples.map((ex) => h('li', {}, h('i', { lang: 'en' }, ex.en, sayButton(ex.en)), ex.fr ? h('span', {}, ex.fr) : null))) : null;
-  const showIpa = (list) => put(prons, list.map((p) => h('span', {}, p.accent ? h('span', { class: 'acc' }, accLabel[p.accent] || p.accent.toUpperCase()) : null, ipaNode(p.text))));
+  /** Broad transcriptions only: « laɪt », not « ɫɐɪ̯ʔ ». */
+  const plain = (list) => {
+    const seen = new Set();
+    const l = list.map((p) => ({ ...p, text: p.text.replace(/\u032f/g, '') }));
+    const broad = l.filter((p) => !/[ɫʔ\u0300-\u036f]/.test(p.text));
+    return (broad.length ? broad : l).filter((p) => { const k = p.text.replace(/[ˈˌ.]/g, ''); return !seen.has(k) && seen.add(k); });
+  };
+  const showIpa = (list) => put(prons, plain(list).map((p) => h('span', {}, p.accent ? h('span', { class: 'acc' }, accLabel[p.accent] || p.accent.toUpperCase()) : null, ipaNode(p.text))));
   const showDefs = (found) => put(reference, h('section', { class: 'card refdefs' }, h('h2', {}, 'Définitions en anglais', found.word !== word.toLowerCase() ? h('span', { class: 'note' }, ` (${found.word})`) : null), definitionList(found, { open: (w) => (WORD_RE.test(w) ? () => go(w, 'en') : null) })));
   let more = false; // videos and sentences asked for
 
@@ -164,7 +171,10 @@ function entryPage(word) {
     title.textContent = d.word;
     if (d.ipa.length) showIpa(d.ipa);
     if (d.audio.length) {
-      const buttons = d.audio.map((a) => play((a.label || 'Listen').replace(/\s*\(.*\)\s*$/, ''), 'voix humaine', (b) => playUrl(api.audioSources(a), b), `Voix humaine · ${a.source}${a.speaker ? ' · ' + a.speaker : ''}`));
+      // One voice for each accent first (British, American…), the others behind « + ».
+      const firsts = d.audio.filter((a, i) => ['uk', 'us'].includes(a.accent) && d.audio.findIndex((x) => x.accent === a.accent) === i);
+      const order = [...firsts, ...d.audio.filter((a) => !firsts.includes(a))];
+      const buttons = order.map((a) => play((a.label || 'Listen').replace(/\s*\(.*\)\s*$/, ''), 'voix humaine', (b) => playUrl(api.audioSources(a), b), `Voix humaine · ${a.source}${a.speaker ? ' · ' + a.speaker : ''}`));
       const rest = buttons.splice(2);
       if (rest.length) {
         const plus = h('button', { type: 'button', class: 'ghost' }, `+ ${rest.length} voix`);

@@ -909,7 +909,7 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .pldlg { width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); } .pldlg::backdrop { background: #0f235080; } .pldlg h2 { margin: 0 0 6px; } .pldlg p { margin: 0 0 12px; }
 .pldlg form { margin-bottom: 14px; }
 .pllist { display: grid; gap: 4px; margin-bottom: 12px; } .pllist label { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; } .pllist input { width: 22px; height: 22px; } .pllist span { flex: 1; } .pllist small { color: var(--muted); }
-.frcard details.en { margin-top: 14px; } .frcard details.en > summary { cursor: pointer; font-size: 16px; } .frcard details.en > summary::before { content: "▸ "; } .frcard details.en[open] > summary::before { content: "▾ "; }
+.frcard details.en { margin-top: 14px; } .frcard details.en > summary { cursor: pointer; font-size: 16px; } .frcard details.en > summary::before { content: "▸"; margin-inline-end: 8px; } .frcard details.en[open] > summary::before { content: "▾"; }
 /* A word's page: the meaning first */
 .bref { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; background: var(--sea); } .bref p { margin: 0; font-size: 18px; } .bref .eql { font-size: 12px; margin-inline-end: 4px; }
 .brefw, .eqx { border: 0; background: none; padding: 2px 0; color: var(--ink); font: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent); text-underline-offset: 4px; cursor: pointer; } b.eqx { text-decoration: none; }
