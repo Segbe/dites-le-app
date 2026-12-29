@@ -5,12 +5,16 @@ import { h } from './dom.js';
 import { saveCopy } from './backup.js';
 import { closePlayer } from './player.js';
 import { mine, serviceOf } from './ownai.js';
+import { leave } from './together.js';
+import { DB } from './salon.js';
 
 const ours = (k) => k.startsWith('dl.');
 const names = (box) => Array.from({ length: box.length }, (_, i) => box.key(i));
 
 export async function wipe() {
   closePlayer();
+  leave();
+  try { indexedDB.deleteDatabase(DB); } catch { /* none */ }
   let alone = true; // nobody else at this address
   for (const box of [() => localStorage, () => sessionStorage]) {
     try { const b = box(); for (const k of names(b)) { if (ours(k)) b.removeItem(k); else alone = false; } } catch { /* storage blocked: nothing kept */ }

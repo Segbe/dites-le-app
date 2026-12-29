@@ -8,6 +8,7 @@
 import { get, set } from './settings.js';
 import { playerFor } from './player.js';
 import { podcastCard } from './podcasts.js';
+import { mountTogether, awayFromTogether } from './together.js';
 import { FR_WORD, fold as foldFr, warmFrench, frenchWords, suggestFrench, lookupFrench, definitions, definitionList, publishers, frenchEntry, english, brief, langSwitch, isFrenchToo, hint } from './french.js';
 import './quick.js';
 import { api } from './api.js';
@@ -511,6 +512,8 @@ function showModule(name) {
   $('atelier').hidden = name !== 'atelier';
   $('settings').hidden = name !== 'settings';
   $('infos').hidden = name !== 'infos';
+  $('ensemble').hidden = name !== 'ensemble';
+  awayFromTogether();
   for (const id of ['m-pron', 'm-verbs', 'm-idioms', 'm-atelier']) $(id).removeAttribute('aria-current');
   $({ pron: 'm-pron', verbs: 'm-verbs', idioms: 'm-idioms', atelier: 'm-atelier' }[name])?.setAttribute('aria-current', 'page');
 }
@@ -581,7 +584,7 @@ const boxOf = (mod) => $(mod === 'pron' ? 'result' : mod);
  */
 function route({ fresh = false, open = false, back = false } = {}) {
   const params = new URLSearchParams(location.search);
-  const m = { atelier: 'atelier', expressions: 'idioms', verbes: 'verbs', reglages: 'settings', infos: 'infos' }[params.get('m')] || 'pron';
+  const m = { atelier: 'atelier', expressions: 'idioms', verbes: 'verbs', reglages: 'settings', infos: 'infos', ensemble: 'ensemble' }[params.get('m')] || 'pron';
   const sub = m === 'atelier' && isSub(params.get('s')) ? params.get('s') : null;
   const key = m === 'pron' ? `pron${location.search}` : m === 'atelier' ? `atelier/${sub || 'hub'}` : m === 'infos' ? `infos/${params.get('p')}` : m;
   if (view) {
@@ -619,6 +622,9 @@ function route({ fresh = false, open = false, back = false } = {}) {
     document.title = 'Réglages · Dites-le';
     settingsPage?.stop();
     settingsPage = mountSettings($('settings'), { back: leave, level: () => openLevel(), backup: () => { navigate(''); $('progres')?.scrollIntoView({ block: 'center' }); } });
+  } else if (m === 'ensemble') {
+    document.title = 'Ensemble · Dites-le';
+    mountTogether($('ensemble'), { go: () => navigate('?m=ensemble') });
   } else if (m === 'infos') {
     document.title = `${pageTitle(params.get('p'))} · Dites-le`;
     mountPage($('infos'), params.get('p'), leave);
