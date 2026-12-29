@@ -3153,6 +3153,7 @@ aléatoires,7
 alène,4
 alentour,2
 alentours,2
+aleph,4
 alerta,7
 alertait,7
 alertant,7
@@ -9253,7 +9254,7 @@ bassine,2
 bassiné,7
 bassiner,4
 bassines,7
-bassinet,7,e
+bassinet,4,e
 bassinoire,4
 bassins,7
 bassiste,3
@@ -10175,6 +10176,7 @@ bienfaits,7
 bienheureuse,3
 bienheureusement,5
 bienheureux,2
+biennale,5
 biens,1
 bienséance,3
 bienséances,7
@@ -11217,6 +11219,10 @@ bossait,7
 bossant,7
 bosse,1
 bossé,7
+bosselé,3
+bosselée,7
+bosselées,7
+bosselés,7
 bossent,7
 bosser,1
 bossera,7
@@ -11902,7 +11908,7 @@ braises,7,e
 brama,7
 bramait,7
 bramant,7
-brame,7
+brame,3
 bramé,7
 bramement,5
 bramer,4
@@ -12306,6 +12312,7 @@ broderie,3
 broderies,7
 brodes,7
 brodés,7
+brodeuse,5
 broie,4
 broient,7
 broies,7
@@ -21067,6 +21074,7 @@ cor de basset,4
 cor de chasse,4
 cor des Alpes,4
 corail,2
+coran,3
 coranique,5
 coraux,7
 corbeau,2
@@ -22566,6 +22574,7 @@ cresson de fontaine,4
 crésyl,4
 crétacé,5
 crête,1
+crêté,5
 crêtes,7
 crétin,1
 crétine,3
@@ -23792,7 +23801,7 @@ dauphin,3,e
 dauphin de Chine,4
 dauphin du Yangzi,4
 dauphinat,5
-dauphine,7
+dauphine,2
 dauphinois,4
 dauphins,7,e
 daurade,7
@@ -24357,6 +24366,7 @@ décalée,7
 décaler,4
 décalés,7
 décalez,7
+décalogue,5
 décalque,5
 décalqué,7
 décalquer,5
@@ -26597,6 +26607,8 @@ dépeuple,7
 dépeuplé,7
 dépeupler,5
 déphasage,5
+déphasé,4
+déphasée,7
 dépiautait,7
 dépiaute,7
 dépiauté,7
@@ -32389,11 +32401,14 @@ embusquer,4
 émerveillait,7
 émerveillant,7
 émerveille,7
-émerveillé,7
+émerveillé,2
+émerveillée,7
+émerveillées,7
 émerveillement,2
 émerveillements,7
 émerveillent,7
 émerveiller,4
+émerveillés,7
 émet,7
 émétique,4
 éméto-,4
@@ -34725,7 +34740,7 @@ entraîneuses,7
 entraînez,7
 entraînons,7
 entrais,7
-entrait,7
+entrait,1
 entrâmes,7
 entrant,1,e
 entrât,7
@@ -43899,7 +43914,7 @@ gniard,7
 gnocchi,4,e
 gnocchis,4
 gnognote,4
-gnognotte,7
+gnognotte,4
 gnôle,3
 gnome,3,e
 gnomes,7,e
@@ -46900,7 +46915,7 @@ huées,3
 huer,4
 huez,7
 huguenot,4
-huguenote,7
+huguenote,5
 huguenots,7
 hui,3
 huilait,7
@@ -48722,6 +48737,7 @@ indemnités,7
 indéniable,3
 indéniablement,4
 indéniables,7
+indénouable,5
 indentation,5,e
 indépassable,5
 indépendamment,3
@@ -51478,6 +51494,7 @@ jonché,7
 jonchée,3
 jonchent,7
 joncher,5
+jonchets,4
 joncs,7
 jonction,3
 jonctions,7
@@ -54920,7 +54937,7 @@ maghrébines,7
 maghrébins,7
 magical girl,4
 magicien,2
-magicienne,7
+magicienne,4
 magiciens,7
 magie,1
 magie blanche,4
@@ -58474,12 +58491,15 @@ modelaient,7
 modelais,7
 modelait,7
 modelant,7
-modelé,7
+modelé,3
 modèle,0
 modèle de données,4
 modèle réduit,4
 modèle standard,4
+modelée,7
+modelées,7
 modeler,3,e
+modelés,7
 modèles,1
 modelez,7
 modéliste,5
@@ -58787,6 +58807,7 @@ monogamie,4
 monogramme,4
 monographie,4
 monographies,7
+monokini,5
 monolithe,5
 monolithique,4
 monologuait,7
@@ -61038,6 +61059,7 @@ nonchalante,3
 nonchalantes,7
 nonchalants,7
 nonciature,5
+none,4,e
 nonette voilée,4
 nonnain,4
 nonne,2
@@ -80564,6 +80586,7 @@ sais-tu,4
 saisi,1
 saisie,2
 saisie des données,4
+saisie-arrêt,5
 saisies,7
 saisir,1
 saisir de,4
@@ -80815,6 +80838,7 @@ San-Lorenzo,4
 sana,3
 sanatorium,2,e
 sanatoriums,7,e
+sancerre,5
 sanctifie,7
 sanctifié,7
 sanctifier,4
@@ -82975,6 +82999,7 @@ sincères,7
 sincères salutations,4
 sincérité,2
 sinciput,5
+sine qua non,4
 sinécure,4
 singe,1,e
 singé,7
@@ -83312,7 +83337,7 @@ soigneront,7
 soignes,7
 soignés,7
 soigneur,4
-soigneuse,7
+soigneuse,3
 soigneusement,1
 soigneuses,7
 soigneux,3
@@ -84289,6 +84314,7 @@ sous-loue,7
 sous-loué,7
 sous-louer,5
 sous-main,3
+sous-maîtresse,5
 sous-marin,1
 sous-marin nucléaire,4
 sous-marine,7
@@ -88657,9 +88683,12 @@ toqua,7
 toquade,5
 toquades,7
 toque,2,e
-toqué,7
+toqué,3
+toquée,7
+toquées,7
 toquer,4
 toques,7,e
+toqués,7
 torcha,7
 torchait,7
 torchant,7
@@ -90384,6 +90413,7 @@ triviales,7
 trivialité,5
 triviaux,7
 troc,3
+trocart,5
 trocs,7
 troglodyte,5,e
 troglodyte mignon,4
@@ -90720,9 +90750,12 @@ truculente,7
 truelle,3
 truffant,7
 truffe,3
-truffé,7
+truffé,4
+truffée,7
+truffées,7
 truffer,5
 truffes,7
+truffés,7
 truie,2
 truies,7
 truisme,5
@@ -93760,6 +93793,7 @@ vouvoie,7
 vouvoiement,4
 vouvoyait,7
 vouvoyer,4
+vox populi,4
 voyage,0,e
 voyagé,7
 voyage d'affaires,4

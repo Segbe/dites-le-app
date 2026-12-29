@@ -8,7 +8,7 @@
 import { get, set } from './settings.js';
 import { playerFor } from './player.js';
 import { podcastCard } from './podcasts.js';
-import { FR_WORD, fold as foldFr, warmFrench, frenchWords, suggestFrench, lookupFrench, definitions, definitionList, publishers, frenchEntry, alsoFrench } from './french.js';
+import { FR_WORD, fold as foldFr, warmFrench, frenchWords, suggestFrench, lookupFrench, definitions, definitionList, publishers, frenchEntry, english, brief, langSwitch, isFrenchToo, hint } from './french.js';
 import './quick.js';
 import { api } from './api.js';
 import { h, $, parkFrames, unparkFrames } from './dom.js';
@@ -97,111 +97,131 @@ function ipaNode(text) {
   return h('span', { class: 'ipa' }, '/', parts.map((p) => (p === 'ˈ' || p === 'ˌ' ? h('span', { class: 'st' }, p) : p)), '/');
 }
 
-function renderEntry(d) {
+/**
+ * The page of an English word, filled as the answers arrive: what the app knows
+ * by itself at once (translation, definitions), then the human voices, the
+ * examples and the videos from the open dictionaries.
+ */
+function entryPage(word) {
   stopAudio();
   const accLabel = { uk: 'UK', us: 'US', au: 'AU', ca: 'CA', ie: 'IE', nz: 'NZ', sc: 'SC' };
-
+  const slot = (cls) => h('div', { class: cls, hidden: true });
+  const put = (el, ...kids) => { el.replaceChildren(...kids.flat(5).filter(Boolean)); el.hidden = !el.childNodes.length; };
+  const [sw, prons, bref, fr, tips, reference, en, phrases, videos, voices, sources] = ['', 'prons', '', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6', '', ''].map(slot);
+  const title = h('h1', { class: 'word', lang: 'en' }, word);
   const listen = h('div', { class: 'listen' });
-  if (d.audio.length) {
-    d.audio.forEach((a) => {
-      const btn = h('button', { type: 'button', class: 'play', title: `Voix humaine · ${a.source}${a.speaker ? ' · ' + a.speaker : ''}` },
-        h('span', { class: 'ic', 'aria-hidden': 'true' }), (a.label || 'Listen').replace(/\s*\(.*\)\s*$/, ''), ' ', h('small', {}, 'voix humaine'));
-      btn.addEventListener('click', () => playUrl(api.audioSources(a), btn));
-      listen.append(btn);
-    });
-  } else if ('speechSynthesis' in window) {
-    const btn = h('button', { type: 'button', class: 'play' }, h('span', { class: 'ic', 'aria-hidden': 'true' }), 'Listen ', h('small', {}, 'device voice'));
-    btn.addEventListener('click', () => speak(d.word));
-    listen.append(btn);
-  }
-  // "Say it": the learner says the word, the button shows the score.
-  const say = sayIt(d.word);
-  if (say) { say.classList.add('big'); listen.append(say); }
+  const openFr = (w) => go(w, 'fr');
+
+  // Kept from one filling to the next: a recording may be going on.
+  const say = sayIt(word); // the learner says the word, the button shows the score
+  say?.classList.add('big');
   const slowBtn = h('button', { type: 'button', class: 'ghost', 'aria-pressed': String(isSlow()) }, 'Lent');
   slowBtn.addEventListener('click', () => {
     setSlow(!isSlow());
     slowBtn.setAttribute('aria-pressed', String(isSlow()));
   });
-  listen.append(slowBtn);
-  const rec = recordButton();
-  if (rec) listen.append(...rec);
+  const tools = [say, slowBtn, ...(recordButton() || [])].filter(Boolean);
+  const play = (label, small, fn, title2) => {
+    const b = h('button', { type: 'button', class: 'play', title: title2 }, h('span', { class: 'ic', 'aria-hidden': 'true' }), label, ' ', small ? h('small', {}, small) : null);
+    b.addEventListener('click', () => fn(b));
+    return b;
+  };
+  const setListen = (...first) => {
+    // The tools stay in the page (moving them would stop a recording).
+    for (const x of [...listen.children]) if (!tools.includes(x)) x.remove();
+    if (!tools[0]?.isConnected) listen.append(...tools);
+    listen.prepend(...first);
+  };
+  setListen(play('Listen', '', (b) => playWord(word, b)));
 
-  const head = h('div', { class: 'head' },
-    h('h1', { class: 'word', lang: 'en' }, d.word),
-    d.ipa.length ? h('div', { class: 'prons' }, d.ipa.map((p) => h('span', {}, p.accent ? h('span', { class: 'acc' }, accLabel[p.accent] || p.accent.toUpperCase()) : null, ipaNode(p.text)))) : null,
-    listen,
-    d.audio.length
-      ? h('p', { class: 'note' }, 'Enregistrements : ', d.audio.map((a, i) => {
-          const url = safeHttps(a.page);
-          const name = [a.label, a.speaker].filter(Boolean).join(', ');
-          return [i ? ' · ' : '', url ? h('a', { href: url, rel: 'noopener noreferrer' }, name || a.source) : name || a.source, a.license ? ` (${a.license})` : ''];
-        }), ' · auteurs et licences sur Wikimedia Commons.')
-      : h('p', { class: 'note' }, 'Pas encore d’enregistrement humain pour ce mot : voix de synthèse et vidéos ci-dessous.'),
-  );
+  const exampleList = (examples) => examples.length ? h('ul', { class: 'ex' }, examples.map((ex) => h('li', {}, h('i', { lang: 'en' }, ex.en, sayButton(ex.en)), ex.fr ? h('span', {}, ex.fr) : null))) : null;
+  const showIpa = (list) => put(prons, list.map((p) => h('span', {}, p.accent ? h('span', { class: 'acc' }, accLabel[p.accent] || p.accent.toUpperCase()) : null, ipaNode(p.text))));
+  const showDefs = (found) => put(reference, h('section', { class: 'card refdefs' }, h('h2', {}, 'Définitions en anglais', found.word !== word.toLowerCase() ? h('span', { class: 'note' }, ` (${found.word})`) : null), definitionList(found, { open: (w) => (WORD_RE.test(w) ? () => go(w, 'en') : null) })));
+  let more = false; // videos and sentences asked for
 
-  const tips = d.tips.length ? h('section', { class: 'tips card' },
-    h('h2', {}, 'Conseils pour bien le dire'),
-    h('ul', {}, d.tips.map((t) => h('li', {}, h('span', { class: 'snd' }, t.sound), h('span', {}, t.text, LESSON[t.sound] ? [' ', h('button', { type: 'button', class: 'link-btn', onclick: () => openLesson(LESSON[t.sound]) }, 'La leçon →')] : null)))),
-  ) : null;
+  const el = h('article', { class: 'entry' },
+    h('div', { class: 'head' }, sw, title, prons, bref, listen),
+    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, fr, reference, en, phrases), h('div', { class: 'stackc' }, tips, videos)),
+    publishers(word, 'en'), voices, sources);
 
-  const exampleList = (examples) => examples.length ? h('ul', { class: 'ex' }, examples.map((ex) => {
-    const say = sayButton(ex.en);
-    return h('li', {}, h('i', { lang: 'en' }, ex.en, say), ex.fr ? h('span', {}, ex.fr) : null);
-  })) : null;
-
-  const fr = d.fr.length ? h('section', { class: 'card' },
-    h('h2', {}, 'Sens en français'),
-    d.fr.map((s) => [
-      h('h3', {}, s.pos),
-      h('ol', { class: 'defs' }, s.defs.map((def) => {
-        let lemma = null;
-        if (def.lemma && WORD_RE.test(def.lemma)) {
-          lemma = h('button', { type: 'button', class: 'lemma' }, `→ ${def.lemma}`);
-          lemma.addEventListener('click', () => go(def.lemma, 'en'));
-        }
-        return h('li', {}, def.text, lemma, exampleList(def.examples));
-      })),
-    ]),
-  ) : null;
-
-  // WordNet's definitions come first; Wiktionary's stay a tap away.
-  const reference = h('section', { class: 'card refdefs', hidden: true });
-  const lemmas = d.fr.flatMap((s) => s.defs.map((x) => x.lemma)).filter(Boolean);
-  definitions(d.word, ...lemmas).then((found) => {
-    if (!found) return;
-    const open = (w) => (WORD_RE.test(w) ? () => go(w, 'en') : null);
-    reference.replaceChildren(h('h2', {}, 'Définitions en anglais', found.word !== d.word.toLowerCase() ? h('span', { class: 'note' }, ` (${found.word})`) : null), ...definitionList(found, { open }).flat(5));
-    reference.hidden = false;
-    en?.removeAttribute('open');
-  }).catch(() => {});
-  const also = h('div', {});
-  alsoFrench(d.word, (w) => go(w, 'fr')).then((el) => { if (el) also.replaceChildren(el); }).catch(() => {});
-
-  const en = d.en.length ? h('details', { class: 'en card', open: !d.fr.length },
-    h('summary', {}, 'D’autres définitions, du Wiktionary'),
-    d.en.map((m) => [
-      h('h3', {}, m.posFr),
-      h('ol', { class: 'defs', lang: 'en' }, m.defs.map((def) => h('li', {}, def.text, def.example ? exampleList([{ en: def.example, fr: '' }]) : null))),
-    ]),
-  ) : null;
-
-  const videos = h('section', { class: 'videos card' }, h('h2', {}, 'Vidéos courtes'), h('div', { class: 'skel' }));
-
-  const sources = h('p', { class: 'src' }, 'Sources : ',
-    d.sources.map((s, i) => {
-      const url = safeHttps(s.url);
-      return [i ? ' · ' : '', url ? h('a', { href: url, rel: 'noopener noreferrer' }, s.name) : s.name, ` (${s.license})`];
-    }),
-    d.partial ? ' · une source était indisponible, résultat partiel.' : '');
-
-  const article = h('article', { class: 'entry' },
-    head, also,
-    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, tips, videos), h('div', { class: 'stackc' }, fr, reference, en || null, humanSentences([d.word], { extra: d.examples || [] }))),
-    publishers(d.word, 'en'),
-    sources,
-  );
-  $('result').replaceChildren(article);
-  loadVideos(d.word, videos);
+  /** Sentences and videos don't depend on the dictionary. */
+  const extras = (examples = []) => {
+    if (more) return;
+    more = true;
+    put(phrases, humanSentences([title.textContent], { extra: examples }));
+    const box = h('section', { class: 'videos card' }, h('h2', {}, 'Vidéos courtes'), h('div', { class: 'skel' }));
+    put(videos, box);
+    loadVideos(title.textContent, box);
+  };
+  /** The app's own files: { d, f } and the American pronunciation. */
+  const local = (known, ipa) => {
+    if (known?.f) put(bref, brief(known.f, openFr));
+    if (known?.d) showDefs({ word: word.toLowerCase(), list: known.d });
+    if (ipa && prons.hidden) showIpa([{ text: ipa, accent: 'us' }]);
+    isFrenchToo(word).then((yes) => { if (yes) put(sw, langSwitch(word, 'en', go)); }).catch(() => {});
+  };
+  const fill = (d) => {
+    title.textContent = d.word;
+    if (d.ipa.length) showIpa(d.ipa);
+    if (d.audio.length) {
+      const buttons = d.audio.map((a) => play((a.label || 'Listen').replace(/\s*\(.*\)\s*$/, ''), 'voix humaine', (b) => playUrl(api.audioSources(a), b), `Voix humaine · ${a.source}${a.speaker ? ' · ' + a.speaker : ''}`));
+      const rest = buttons.splice(2);
+      if (rest.length) {
+        const plus = h('button', { type: 'button', class: 'ghost' }, `+ ${rest.length} voix`);
+        plus.addEventListener('click', () => plus.replaceWith(...rest));
+        buttons.push(plus);
+      }
+      setListen(...buttons);
+      put(voices, h('p', { class: 'src' }, 'Voix : ', d.audio.map((a, i) => {
+        const url = safeHttps(a.page);
+        const name = [a.label, a.speaker].filter(Boolean).join(', ');
+        return [i ? ' · ' : '', url ? h('a', { href: url, rel: 'noopener noreferrer' }, name || a.source) : name || a.source, a.license ? ` (${a.license})` : ''];
+      }), ' · auteurs et licences sur Wikimedia Commons.'));
+    } else {
+      setListen(play('Listen', 'device voice', () => speak(d.word)));
+      put(voices, h('p', { class: 'src' }, 'Pas encore d’enregistrement humain pour ce mot : voix de l’appareil.'));
+    }
+    if (d.tips.length) {
+      put(tips, h('section', { class: 'tips card' },
+        h('h2', {}, 'Conseils pour bien le dire'),
+        h('ul', {}, d.tips.map((t) => h('li', {}, h('span', { class: 'snd' }, t.sound), h('span', {}, t.text, LESSON[t.sound] ? [' ', h('button', { type: 'button', class: 'link-btn', onclick: () => openLesson(LESSON[t.sound]) }, 'La leçon →')] : null))))));
+    }
+    if (d.fr.length) {
+      put(fr, h('section', { class: 'card' },
+        h('h2', {}, 'Sens en français'),
+        d.fr.map((s) => [
+          h('h3', {}, s.pos),
+          h('ol', { class: 'defs' }, s.defs.map((def) => {
+            let lemma = null;
+            if (def.lemma && WORD_RE.test(def.lemma)) {
+              lemma = h('button', { type: 'button', class: 'lemma' }, `→ ${def.lemma}`);
+              lemma.addEventListener('click', () => go(def.lemma, 'en'));
+            }
+            return h('li', {}, def.text, lemma, exampleList(def.examples));
+          })),
+        ])));
+    }
+    const wiktionary = (open) => d.en.length ? h('details', { class: 'en card', open },
+      h('summary', {}, open ? 'Définitions en anglais' : 'D’autres définitions, du Wiktionary'),
+      d.en.map((m) => [
+        h('h3', {}, m.posFr),
+        h('ol', { class: 'defs', lang: 'en' }, m.defs.map((def) => h('li', {}, def.text, def.example ? exampleList([{ en: def.example, fr: '' }]) : null))),
+      ])) : null;
+    if (reference.hidden) {
+      // « walked »: the definitions of « walk ».
+      definitions(...d.fr.flatMap((s) => s.defs.map((x) => x.lemma)).filter(Boolean)).then((found) => { if (found) showDefs(found); put(en, wiktionary(!found)); }).catch(() => put(en, wiktionary(true)));
+    } else put(en, wiktionary(false));
+    put(sources, h('p', { class: 'src' }, 'Sources : ',
+      d.sources.map((s, i) => {
+        const url = safeHttps(s.url);
+        return [i ? ' · ' : '', url ? h('a', { href: url, rel: 'noopener noreferrer' }, s.name) : s.name, ` (${s.license})`];
+      }),
+      d.partial ? ' · une source était indisponible, résultat partiel.' : ''));
+    extras(d.examples || []);
+  };
+  /** The open dictionaries don't answer, or don't have it: what we have is still good. */
+  const alone = (text) => { put(sources, h('p', { class: 'src' }, text)); extras(); };
+  return { el, local, fill, alone };
 }
 
 const fmtTime = (sec) => (sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '');
@@ -396,39 +416,48 @@ async function lookupFr(word) {
   if (ctl.signal.aborted) return;
   if (!d) { nothing(word, near.map((x) => ({ fr: x.w }))); return; }
   addRecent(`fr:${d.word}`);
-  $('result').replaceChildren(frenchEntry(d, { playWord, openWord: (w) => go(w, 'en'), canOpen: (w) => WORD_RE.test(w) }));
+  $('result').replaceChildren(frenchEntry(d, { playWord, go, openWord: (w) => go(w, 'en'), canOpen: (w) => WORD_RE.test(w) }));
 }
 async function lookup(word) {
   lookupCtl?.abort();
-  lookupCtl = new AbortController();
+  const ctl = lookupCtl = new AbortController();
   $('band').classList.add('compact');
   $('q').value = word;
   document.title = `${word} · Dites-le`;
   $('result').replaceChildren(h('div', { class: 'entry' }, h('div', { class: 'skel big' }), h('div', { class: 'skel' }), h('div', { class: 'skel' })));
-  let r;
-  try {
-    r = await api.word(word, lookupCtl.signal);
-  } catch (e) {
-    if (e.name !== 'AbortError') renderMessage('Connexion impossible. Vérifiez votre réseau et réessayez.');
-    return;
-  }
-  const d = r.data;
-  if (r.ok && d?.found) {
+  const page = entryPage(word);
+  const show = () => { if (!page.el.isConnected && !ctl.signal.aborted) $('result').replaceChildren(page.el); };
+  const here = Promise.all([english(word).catch(() => null), api.ipa ? api.ipa(word).catch(() => null) : null]).then(([known, ipa]) => {
+    if (ctl.signal.aborted || !known) return false;
+    page.local(known, ipa);
+    show();
+    return true;
+  });
+  const far = await api.word(word, ctl.signal).catch((e) => ({ ok: false, status: e.name === 'AbortError' ? -1 : 0 }));
+  const known = await here;
+  if (ctl.signal.aborted) return;
+  const d = far.data;
+  if (far.ok && d?.found) {
     addRecent(word.toLowerCase() === d.word.toLowerCase() ? d.word : word);
-    renderEntry(d);
-  } else if (r.status === 404) {
+    if (!known) page.local(null, null);
+    show();
+    page.fill(d);
+  } else if (known) {
+    addRecent(word);
+    page.alone(far.status === 404 ? '' : 'Les dictionnaires en ligne ne répondent pas : voici ce que l’app sait toute seule.');
+  } else if (far.status === 404) {
     nothing(word, d?.suggestions || []);
-  } else if (r.status === 429) {
+  } else if (far.status === 429) {
     renderMessage('Trop de recherches d’un coup. Patientez quelques secondes.');
   } else {
-    renderMessage('Le dictionnaire est momentanément indisponible. Réessayez dans un instant.');
+    renderMessage(far.status ? 'Le dictionnaire est momentanément indisponible. Réessayez dans un instant.' : 'Connexion impossible. Vérifiez votre réseau et réessayez.');
   }
 }
 
 /**
  * Look a word up. lang: 'en', 'fr', or nothing for what was typed in the
  * search box: a word that exists only in French goes from French to English;
- * one that is in both is taken as English, and its page offers the French one.
+ * one that is in both is taken as English, and its page has a switch.
  */
 let asked = 0;
 async function go(raw, lang) {
@@ -632,6 +661,8 @@ function showSugg(list) {
     return li;
   }));
   ul.hidden = false;
+  // The translation next to each word: often the answer itself.
+  list.forEach(({ w, lang }, i) => hint(w, lang).then((t) => { const li = ul.children[i]; if (t && li?.firstChild.textContent === w) li.firstChild.after(h('span', { class: 'sghint', lang: lang === 'en' ? 'fr' : 'en' }, t)); }).catch(() => {}));
   $('q').setAttribute('aria-expanded', 'true');
 }
 function moveActive(delta) {
@@ -652,6 +683,8 @@ function mixed(q, en, fr) {
   return [...all.filter(full), ...all.filter((x) => !full(x))].slice(0, 8);
 }
 $('q').addEventListener('focus', warmFrench, { once: true });
+// A new search replaces the last word: no need to erase it.
+$('q').addEventListener('focus', () => { if ($('band').classList.contains('compact')) $('q').select(); });
 $('q').addEventListener('input', () => {
   clearTimeout(suggTimer);
   const q = $('q').value.normalize('NFC').trim().toLowerCase().replace(/’/g, "'");
@@ -674,7 +707,7 @@ $('q').addEventListener('keydown', (e) => {
 });
 $('q').addEventListener('blur', () => setTimeout(hideSugg, 100));
 
-$('search').addEventListener('submit', (e) => { e.preventDefault(); go($('q').value); });
+$('search').addEventListener('submit', (e) => { e.preventDefault(); if ($('q').value.trim()) { $('q').blur(); go($('q').value); } });
 $('home').addEventListener('click', (e) => { e.preventDefault(); goHome(); });
 // A tab brings its module back as it was left. The tab of the module on
 // screen goes to its first page.

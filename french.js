@@ -4,9 +4,9 @@
 //   french.txt      word, how common (0 to 6; 7: a form of another word), « e »
 //                   when it is also an English word
 //   frdict/ma.json  { w: { maison: [part of speech…] }, f: { maisons: ['maison'] } }
-//   defs/ho.json    { house: [[part of speech, definition, synonyms, example]…] }
-// The meanings come from Wiktionary, the English definitions from Princeton
-// WordNet. The publishers' own dictionaries (Larousse, Oxford…) can't be copied:
+//   defs/ho.json    { house: { d: [[part of speech, definition, synonyms, example]…], f: [['Nom', ['maison']]…] } }
+// The meanings come from both Wiktionaries, the English definitions from
+// Princeton WordNet and TERMIUM Plus, which also confirms the equivalents. The publishers' own dictionaries (Larousse, Oxford…) can't be copied:
 // each word has a link to its page there.
 import { h } from './dom.js';
 import { sayIt } from './sayit.js';
@@ -82,33 +82,61 @@ export async function lookupFrench(text) {
   }
   return entries.length ? { word: first.w, english: first.e, forms, entries } : null;
 }
-/** The main equivalents, to say in one line: ['bread', 'food']. */
-export const inShort = (d) => [...new Set(d.entries.flatMap((e) => e.blocks.flatMap((b) => b.s.filter((s) => !s.m).map((s) => s.e[0]).filter(Boolean))))].slice(0, 3);
+/** The main equivalents, one for each meaning: [{ e: 'bread', f: 'la matière', o }]. */
+export function inShort(d, max = 3) {
+  const out = [];
+  const blocks = d.entries.flatMap((e) => e.blocks).map((b) => ({ p: b.p, l: b.s.filter((s) => !s.m && s.e.length) })).filter((b) => b.l.length);
+  // Homographs (« avocat ») and forms (« joues ») each get their turn; the other
+  // parts of speech only if there is room.
+  const all = blocks.filter((b, i) => b.p === blocks[0].p || i < d.entries.length).map((b) => b.l);
+  const main = all.length;
+  for (let i = 0; i < 6 && out.length < max; i++) for (const l of all) if (l[i] && out.length < max && !out.some((x) => headword(x.e) === headword(l[i].e[0]))) out.push({ e: l[i].e[0], f: l[i].f || '', o: l[i].o?.includes(0) });
+  for (const b of blocks.length > main ? blocks : []) if (out.length < max && !out.some((x) => headword(x.e) === headword(b.l[0].e[0]))) out.push({ e: b.l[0].e[0], f: b.l[0].f || '', o: b.l[0].o?.includes(0) });
+  return out;
+}
 
-/** WordNet's definitions: [[pos, definition, synonyms, example]…]. */
+/** What the app itself knows of an English word: { d: definitions, f: [['Nom', ['maison']]…] }. */
+export async function english(word) {
+  const low = String(word || '').toLowerCase();
+  const all = low && await file(`defs/${shard(low)}.json`, (r) => r.json());
+  return all && Object.hasOwn(all, low) ? all[low] : null;
+}
+/** WordNet's definitions of the first of these words that has some. */
 export async function definitions(...words) {
-  for (const w of words) {
-    const low = String(w || '').toLowerCase();
-    if (!low) continue;
-    const d = await file(`defs/${shard(low)}.json`, (r) => r.json());
-    if (d && Object.hasOwn(d, low)) return { word: low, list: d[low] };
-  }
+  for (const w of words) { const x = await english(w); if (x?.d) return { word: w.toLowerCase(), list: x.d }; }
   return null;
+}
+/** A few words to show next to a suggestion. */
+export async function hint(word, lang) {
+  if (lang === 'en') return (await english(word))?.f?.[0][1].slice(0, 2).join(', ') || '';
+  const d = await file(`frdict/${shard(word)}.json`, (r) => r.json());
+  const blocks = d?.w && Object.hasOwn(d.w, word) ? d.w[word] : null;
+  return blocks ? inShort({ entries: [{ word, blocks }] }, 2).map((x) => headword(x.e)).join(', ') : '';
 }
 
 // ------------------------------------------------------------------ screens
 const out = (href, text) => h('a', { href, rel: 'noopener noreferrer', target: '_blank' }, text);
 const slug = (w) => encodeURIComponent(w.toLowerCase().trim().replace(/['’\s]+/g, '-'));
+const TERMIUM = 'https://www.btb.termiumplus.gc.ca/tpv2alpha/alpha-fra.html?lang=fra';
 /** The publishers' dictionaries, at the page of the word. */
 export function publishers(word, lang) {
   const w = encodeURIComponent(word.toLowerCase());
   const links = lang === 'fr'
     ? [['Larousse', `https://www.larousse.fr/dictionnaires/francais-anglais/${w}`], ['Cambridge', `https://dictionary.cambridge.org/dictionary/french-english/${slug(word)}`], ['Collins', `https://www.collinsdictionary.com/dictionary/french-english/${slug(word)}`]]
     : [['Oxford', `https://www.oxfordlearnersdictionaries.com/definition/english/${slug(word)}`], ['Cambridge', `https://dictionary.cambridge.org/dictionary/english/${slug(word)}`], ['Collins', `https://www.collinsdictionary.com/dictionary/english/${slug(word)}`], ['Merriam-Webster', `https://www.merriam-webster.com/dictionary/${w}`]];
-  return h('p', { class: 'pubs' }, h('span', {}, 'Vérifier chez un éditeur :'), links.map(([name, href]) => out(href, name)));
+  return h('p', { class: 'pubs' }, h('span', {}, 'Voir aussi :'), links.map(([name, href]) => out(href, name)));
 }
+/** A word that exists in both languages: which one is shown, and the other one. */
+export function langSwitch(word, lang, go) {
+  const b = (l, t) => { const x = h('button', { type: 'button', class: 'seg', 'aria-pressed': String(l === lang) }, t); x.addEventListener('click', () => { if (l !== lang) go(word, l); }); return x; };
+  return h('div', { class: 'segs lgsw', role: 'group', 'aria-label': `« ${word} » existe dans les deux langues` }, b('en', 'Mot anglais'), b('fr', 'Mot français'));
+}
+export const isFrenchToo = async (word) => (await frenchWords(word)).some((x) => x.w.toLowerCase() === word.toLowerCase());
+
 const POS = { n: 'Nom', v: 'Verbe', a: 'Adjectif', r: 'Adverbe' };
 const WORDNET = 'https://wordnet.princeton.edu';
+/** « En bref » for an English word: its French words, each opens its page. */
+export const brief = (f, open) => h('div', { class: 'bref' }, f.map(([pos, words]) => h('p', {}, h('span', { class: 'eql' }, pos), ' ', words.map((w, i) => [i ? ', ' : '', h('button', { type: 'button', class: 'brefw', lang: 'fr', onclick: () => open(w) }, w)]))));
 
 /** « Définitions en anglais », from WordNet. */
 export function definitionList({ list: defs }, { open }) {
@@ -122,52 +150,52 @@ export function definitionList({ list: defs }, { open }) {
 
 /** « to miss » → the word to look up; « mobile phone (UK) » → without the country. */
 export const headword = (e) => e.replace(/\s*\((?:UK|US)\)$/, '').replace(/^to /, '');
+const SENSES = 5; // of a part of speech, before « autres sens »
 
 /**
  * The page of a French word.
- * ctx: { playWord, openWord, canOpen, openFrench }
+ * ctx: { playWord, openWord, canOpen, go }
  */
 export function frenchEntry(d, ctx) {
-  const eq = (e) => {
+  const word = (e, cls) => { const w = headword(e); return ctx.canOpen(w) ? h('button', { type: 'button', class: cls, lang: 'en', title: `Tout savoir sur « ${w} »`, onclick: () => ctx.openWord(w) }, e) : h('b', { class: cls, lang: 'en' }, e); };
+  const sure = () => h('span', { class: 'eqok', role: 'img', title: 'Équivalent confirmé par TERMIUM Plus®', 'aria-label': 'confirmé par TERMIUM Plus' }, '✓');
+  /** A word with its sound, and the button to say it. */
+  const eq = (e, ok) => {
     const w = headword(e);
     const listen = h('button', { type: 'button', class: 'say eqsay', 'aria-label': `Listen: ${w}` }, h('span', {}, 'listen'));
     listen.addEventListener('click', () => ctx.playWord(w, listen));
-    const word = ctx.canOpen(w) ? h('button', { type: 'button', class: 'eqw', lang: 'en', title: `Tout savoir sur « ${w} »`, onclick: () => ctx.openWord(w) }, e) : h('b', { class: 'eqw', lang: 'en' }, e);
-    return h('span', { class: 'eq' }, word, listen, sayIt(w, { mini: true }));
+    return h('span', { class: 'eq' }, word(e, 'eqw'), ok ? sure() : null, listen, sayIt(w, { mini: true }));
   };
   const sense = (s) => h('li', {},
-    s.l || s.n || s.t ? h('p', { class: 'eqn' }, (s.l || []).map((t) => h('span', { class: 'eql' }, t)), s.n || s.t ? h('span', { lang: 'en' }, [s.n, s.t].filter(Boolean).join(' · ')) : null) : null,
-    s.e.length ? h('div', { class: 'eqs' }, s.e.map(eq)) : null,
-    s.d ? h('p', { class: 'eqd', lang: 'en' }, s.e.length > 1 ? h('b', {}, `${s.d[0]} : `) : null, s.d[1]) : null,
+    s.l || s.f || s.n || s.t ? h('p', { class: 'eqn' }, s.f ? h('span', { lang: 'fr', class: 'eqf' }, s.f) : null, (s.l || []).map((t) => h('span', { class: 'eql' }, t)), s.n || s.t ? h('span', { lang: 'en' }, [s.n, s.t].filter(Boolean).join(' · ')) : null) : null,
+    s.e.length ? h('div', { class: 'eqs' }, eq(s.e[0], s.o?.includes(0)), s.e.length > 1 ? h('span', { class: 'eqm' }, 'ou ', s.e.slice(1).map((e, i) => [i ? ', ' : '', word(e, 'eqx'), s.o?.includes(i + 1) ? sure() : null])) : null) : null,
+    s.d ? h('p', { class: 'eqd', lang: 'en' }, headword(s.e[0]) !== s.d[0] ? h('b', {}, `${s.d[0]} : `) : null, s.d[1], s.d[2] ? h('span', { class: 'eqt' }, ' TERMIUM') : null) : null,
     s.x ? h('ul', { class: 'ex' }, h('li', {}, h('span', { class: 'exfr', lang: 'fr' }, s.x[0]), h('i', { lang: 'en' }, s.x[1], sayButton(s.x[1])))) : null);
-  const senses = (l) => h('ol', { class: 'defs' }, l.map(sense));
+  const fold2 = (title, ...kids) => h('details', { class: 'en' }, h('summary', {}, title), kids);
+  const part = (b) => {
+    const rest = b.s.length > SENSES + 1 ? b.s.slice(SENSES) : [];
+    const list = (l, start = 1) => h('ol', { class: 'defs', start: start > 1 ? String(start) : null }, l.map(sense));
+    return [h('h3', {}, [b.p, b.g].filter(Boolean).join(' ')), list(rest.length ? b.s.slice(0, SENSES) : b.s), rest.length ? fold2(`${rest.length} autres sens`, list(rest, SENSES + 1)) : null];
+  };
   const cards = d.entries.map((e) => {
     const more = e.blocks.map((b) => ({ ...b, s: b.s.filter((s) => s.m) })).filter((b) => b.s.length);
     const main = e.blocks.map((b) => ({ ...b, s: b.s.filter((s) => !s.m) })).filter((b) => b.s.length);
-    const part = (b) => [h('h3', {}, [b.p, b.g].filter(Boolean).join(' ')), senses(b.s)];
     return h('section', { class: 'card frcard' },
       d.entries.length > 1 || e.word !== d.word ? h('h2', { lang: 'fr' }, e.word) : null,
       (main.length ? main : more).map(part),
-      main.length && more.length ? h('details', { class: 'en' }, h('summary', {}, 'Autres traductions'), more.map(part)) : null,
+      main.length && more.length ? fold2('Autres traductions', more.map(part)) : null,
       publishers(e.word, 'fr'));
   });
   const other = d.forms.filter((f) => f !== d.word);
+  const short = inShort(d);
+  const many = d.entries.flatMap((e) => e.blocks.flatMap((b) => b.s)).filter((s) => !s.m).length;
+  const official = d.entries.some((e) => e.blocks.some((b) => b.s.some((s) => s.o?.length || s.d?.[2])));
   return h('article', { class: 'entry fr' },
     h('div', { class: 'head' },
-      h('p', { class: 'frdir' }, 'Français → anglais'),
+      d.english && ctx.canOpen(d.word) ? langSwitch(d.word, 'fr', ctx.go) : h('p', { class: 'frdir' }, 'Français → anglais'),
       h('h1', { class: 'word', lang: 'fr' }, d.word),
       other.length ? h('p', { class: 'note' }, `Une forme de « ${other.join(' », « ')} ».`) : null,
-      d.english && ctx.canOpen(d.word) ? h('p', { class: 'also' }, `« ${d.word} » est aussi un mot anglais. `, h('button', { type: 'button', class: 'link-btn', onclick: () => ctx.openWord(d.word) }, 'Voir le mot anglais →')) : null),
+      short.length > 1 && many > 3 ? h('div', { class: 'bref' }, h('div', { class: 'eqs' }, short.map((x) => h('div', { class: 'brefeq' }, eq(x.e, x.o), x.f ? h('span', { class: 'note', lang: 'fr' }, x.f) : null)))) : null),
     h('div', { class: 'stackc' }, cards),
-    h('p', { class: 'src' }, 'Sources : ', out(`https://en.wiktionary.org/wiki/${encodeURIComponent(d.entries[0].word)}#French`, 'Wiktionary'), ' (CC BY-SA 4.0) · définitions : ', out(WORDNET, 'Princeton WordNet 3.0')));
-}
-
-/** On the page of an English word that is also a French one. */
-export async function alsoFrench(word, open) {
-  const [m] = (await frenchWords(word)).filter((x) => x.w.toLowerCase() === word.toLowerCase());
-  const d = m && await lookupFrench(m.w);
-  if (!d) return null;
-  const short = inShort(d).filter((e) => headword(e).toLowerCase() !== word.toLowerCase());
-  if (!short.length) return null; // « table » is a table on both sides
-  return h('p', { class: 'also' }, `Vous cherchiez le mot français « ${d.word} » ? `, h('b', { lang: 'en' }, short.join(', ')), ' ', h('button', { type: 'button', class: 'link-btn', onclick: () => open(d.word) }, 'Voir →'));
+    h('p', { class: 'src' }, official ? ['✓ : équivalent confirmé par ', out(TERMIUM, 'TERMIUM Plus®'), ', la banque de données du gouvernement du Canada. '] : null, 'Sources : ', out(`https://en.wiktionary.org/wiki/${encodeURIComponent(d.entries[0].word)}#French`, 'Wiktionary'), ' et ', out(`https://fr.wiktionary.org/wiki/${encodeURIComponent(d.entries[0].word)}`, 'Wiktionnaire'), ' (CC BY-SA 4.0) · définitions : ', out(WORDNET, 'Princeton WordNet 3.0'), official ? ' et TERMIUM Plus®' : '', '.'));
 }

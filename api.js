@@ -138,6 +138,9 @@ export const api = {
     return result;
   },
 
+  /** The pronunciation the app has itself (American), or null. */
+  ipa: async (word) => (await loadDict()).map.get(word.toLowerCase())?.ipa || null,
+
   suggest: (q) => suggestFrom(q.toLowerCase()),
 
   async videos(word) {

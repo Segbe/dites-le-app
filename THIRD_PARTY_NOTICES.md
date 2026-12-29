@@ -21,6 +21,8 @@ them. The Docker image you build *does* contain them, so keep this file with it.
 | English Wiktionary's French entries and translation tables, extracted by Wiktextract (T. Ylonen, https://kaikki.org) | `public/frdict/`: **included**, French to English, shortened and regrouped | CC BY-SA 4.0 (`frdict/` stays under CC BY-SA 4.0) |
 | Lexique 3 (B. New, C. Pallier, L. Ferrand and others, http://www.lexique.org) | `public/french.txt`: **included**, how common each French word is | CC BY-SA 4.0 (`french.txt` stays under CC BY-SA 4.0) |
 | Princeton WordNet 3.0 | `public/defs/`: **included**, and the definitions inside `frdict/` | WordNet License: "WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved." Free to use, copy, modify and distribute for any purpose, without warranty; Princeton's name may not be used to advertise. https://wordnet.princeton.edu/license-and-commercial-use |
+| TERMIUM Plus®, the Government of Canada's terminology and linguistic data bank (Translation Bureau, Public Services and Procurement Canada) | `public/frdict/`: **included**, which equivalents it confirms, and some definitions | Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada) |
+| French Wiktionary, extracted by Wiktextract (https://kaikki.org) | `public/frdict/`, `public/defs/`: **included**, the French names of the senses | CC BY-SA 4.0 |
 | WOLF (B. Sagot, D. Fišer), through the Open Multilingual Wordnet; FrequencyWords (H. Dave) | used only while building, to match a French word with the right WordNet definition and to sort; not in the app | CeCILL-C; CC BY-SA 4.0 |
 
 ## Word banks written for this project

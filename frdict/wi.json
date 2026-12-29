@@ -1,1 +1,1 @@
-{"w":{"Wi-Fi":[{"p":"Nom","g":"masculin","s":[{"e":["Wi-Fi"]}]}],"winchester":[{"p":"Nom","g":"féminin","s":[{"e":["Winchester"],"n":"rifle"}]}],"witch house":[{"p":"Nom","s":[{"m":1,"e":["witch house"],"n":"music genre"}]}]},"f":{"wifi":["Wi-Fi"]}}
+{"w":{"Wi-Fi":[{"p":"Nom","g":"masculin","s":[{"e":["Wi-Fi"]}]},{"p":"Adjectif","s":[{"m":1,"e":["Wi-Fi"]}]}],"winchester":[{"p":"Nom","g":"féminin","s":[{"e":["Winchester"],"n":"rifle","o":[0]}]}],"witch house":[{"p":"Nom","s":[{"m":1,"e":["witch house"],"n":"music genre"}]}]},"f":{"wifi":["Wi-Fi"]}}
