@@ -8,6 +8,7 @@
 import { get, set } from './settings.js';
 import { playerFor } from './player.js';
 import { podcastCard } from './podcasts.js';
+import { FR_WORD, fold as foldFr, warmFrench, frenchWords, suggestFrench, lookupFrench, definitions, definitionList, publishers, frenchEntry, alsoFrench } from './french.js';
 import './quick.js';
 import { api } from './api.js';
 import { h, $, parkFrames, unparkFrames } from './dom.js';
@@ -40,7 +41,7 @@ const RECENT_KEY = 'dl.recent.v1';
 function getRecent() {
   try {
     const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    return Array.isArray(v) ? v.filter((w) => typeof w === 'string' && WORD_RE.test(w)).slice(0, 10) : [];
+    return Array.isArray(v) ? v.filter((w) => typeof w === 'string' && (WORD_RE.test(w) || FR_WORD.test(w.replace(/^fr:/, '')))).slice(0, 10) : [];
   } catch { return []; }
 }
 function addRecent(w) {
@@ -49,7 +50,9 @@ function addRecent(w) {
 function renderRecent() {
   const list = getRecent();
   $('recent-wrap').hidden = !list.length;
-  $('recent').replaceChildren(...list.map((w) => h('button', { type: 'button', 'data-w': w }, w)));
+  $('recent').replaceChildren(...list.map((w) => (w.startsWith('fr:')
+    ? h('button', { type: 'button', 'data-f': w.slice(3) }, h('span', { lang: 'fr' }, w.slice(3)), h('span', { class: 'lg' }, 'FR'))
+    : h('button', { type: 'button', 'data-w': w }, w))));
 }
 
 // ------------------------------------------------------------------- audio
@@ -154,15 +157,28 @@ function renderEntry(d) {
         let lemma = null;
         if (def.lemma && WORD_RE.test(def.lemma)) {
           lemma = h('button', { type: 'button', class: 'lemma' }, `→ ${def.lemma}`);
-          lemma.addEventListener('click', () => go(def.lemma));
+          lemma.addEventListener('click', () => go(def.lemma, 'en'));
         }
         return h('li', {}, def.text, lemma, exampleList(def.examples));
       })),
     ]),
   ) : null;
 
+  // WordNet's definitions come first; Wiktionary's stay a tap away.
+  const reference = h('section', { class: 'card refdefs', hidden: true });
+  const lemmas = d.fr.flatMap((s) => s.defs.map((x) => x.lemma)).filter(Boolean);
+  definitions(d.word, ...lemmas).then((found) => {
+    if (!found) return;
+    const open = (w) => (WORD_RE.test(w) ? () => go(w, 'en') : null);
+    reference.replaceChildren(h('h2', {}, 'Définitions en anglais', found.word !== d.word.toLowerCase() ? h('span', { class: 'note' }, ` (${found.word})`) : null), ...definitionList(found, { open }).flat(5));
+    reference.hidden = false;
+    en?.removeAttribute('open');
+  }).catch(() => {});
+  const also = h('div', {});
+  alsoFrench(d.word, (w) => go(w, 'fr')).then((el) => { if (el) also.replaceChildren(el); }).catch(() => {});
+
   const en = d.en.length ? h('details', { class: 'en card', open: !d.fr.length },
-    h('summary', {}, d.fr.length ? 'Définitions en anglais' : 'Définitions (en anglais)'),
+    h('summary', {}, 'D’autres définitions, du Wiktionary'),
     d.en.map((m) => [
       h('h3', {}, m.posFr),
       h('ol', { class: 'defs', lang: 'en' }, m.defs.map((def) => h('li', {}, def.text, def.example ? exampleList([{ en: def.example, fr: '' }]) : null))),
@@ -179,8 +195,9 @@ function renderEntry(d) {
     d.partial ? ' · une source était indisponible, résultat partiel.' : '');
 
   const article = h('article', { class: 'entry' },
-    head,
-    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, tips, videos), h('div', { class: 'stackc' }, fr, humanSentences([d.word], { extra: d.examples || [] }), en || null)),
+    head, also,
+    h('div', { class: 'cols' }, h('div', { class: 'stackc' }, tips, videos), h('div', { class: 'stackc' }, fr, reference, en || null, humanSentences([d.word], { extra: d.examples || [] }))),
+    publishers(d.word, 'en'),
     sources,
   );
   $('result').replaceChildren(article);
@@ -351,13 +368,36 @@ async function loadVideos(word, box) {
 function renderMessage(text, words = []) {
   const box = h('div', { class: 'msg' }, h('p', {}, text));
   if (words.length) {
-    box.append(h('p', { class: 'note' }, 'Vouliez-vous dire :'), h('div', { class: 'chips' }, words.filter((w) => WORD_RE.test(w)).map((w) => h('button', { type: 'button', 'data-w': w }, w))));
+    box.append(h('p', { class: 'note' }, 'Vouliez-vous dire :'), h('div', { class: 'chips' }, words.filter((w) => w.fr || WORD_RE.test(w)).map((w) => (w.fr ? h('button', { type: 'button', 'data-f': w.fr, lang: 'fr' }, w.fr) : h('button', { type: 'button', 'data-w': w }, w)))));
   }
   $('result').replaceChildren(box);
 }
 
 // ------------------------------------------------------------- navigation
 let lookupCtl = null;
+const nothing = (word, near) => renderMessage(`Aucun résultat pour « ${word} ».`, near);
+/** A French word: its English equivalents, from the app's own files. */
+async function lookupFr(word) {
+  lookupCtl?.abort();
+  const ctl = lookupCtl = new AbortController();
+  $('band').classList.add('compact');
+  $('q').value = word;
+  document.title = `${word} en anglais · Dites-le`;
+  $('result').replaceChildren(h('div', { class: 'entry' }, h('div', { class: 'skel big' }), h('div', { class: 'skel' })));
+  let d = null;
+  let near = [];
+  try {
+    d = await lookupFrench(word);
+    if (!d) near = await suggestFrench(word.slice(0, Math.max(2, word.length - 2)), 6);
+  } catch {
+    if (!ctl.signal.aborted) renderMessage('Connexion impossible. Vérifiez votre réseau et réessayez.');
+    return;
+  }
+  if (ctl.signal.aborted) return;
+  if (!d) { nothing(word, near.map((x) => ({ fr: x.w }))); return; }
+  addRecent(`fr:${d.word}`);
+  $('result').replaceChildren(frenchEntry(d, { playWord, openWord: (w) => go(w, 'en'), canOpen: (w) => WORD_RE.test(w) }));
+}
 async function lookup(word) {
   lookupCtl?.abort();
   lookupCtl = new AbortController();
@@ -377,7 +417,7 @@ async function lookup(word) {
     addRecent(word.toLowerCase() === d.word.toLowerCase() ? d.word : word);
     renderEntry(d);
   } else if (r.status === 404) {
-    renderMessage(`Aucun résultat pour « ${word} ».`, d?.suggestions || []);
+    nothing(word, d?.suggestions || []);
   } else if (r.status === 429) {
     renderMessage('Trop de recherches d’un coup. Patientez quelques secondes.');
   } else {
@@ -385,13 +425,37 @@ async function lookup(word) {
   }
 }
 
-function go(raw) {
+/**
+ * Look a word up. lang: 'en', 'fr', or nothing for what was typed in the
+ * search box: a word that exists only in French goes from French to English;
+ * one that is in both is taken as English, and its page offers the French one.
+ */
+let asked = 0;
+async function go(raw, lang) {
   const word = String(raw).normalize('NFC').replace(/’/g, "'").trim().replace(/\s+/g, ' ');
-  if (!WORD_RE.test(word)) {
-    renderMessage('Tapez un mot anglais (lettres, apostrophe ou tiret, 48 caractères maximum).');
+  const mine = ++asked;
+  clearTimeout(suggTimer);
+  suggRun++;
+  hideSugg();
+  if (!FR_WORD.test(word)) {
+    renderMessage('Tapez un mot anglais ou français (lettres, apostrophe ou tiret, 48 caractères maximum).');
     return;
   }
-  navigate(`?w=${encodeURIComponent(word)}`, { fresh: true });
+  let to = lang;
+  if (!to) {
+    const found = await within(frenchWords(word).catch(() => []), 1500);
+    if (mine !== asked) return;
+    // Without its accents (« ecole »), a word is only French if English hasn't got it.
+    to = !WORD_RE.test(word) || (found?.length && !found.some((x) => x.e && foldFr(x.w) === foldFr(word)) && !(await isEnglish(word, found))) ? 'fr' : 'en';
+    if (mine !== asked) return;
+  }
+  navigate(`?${to === 'fr' ? 'f' : 'w'}=${encodeURIComponent(word)}`, { fresh: true });
+}
+/** An English word, when the spelling typed isn't the French one's (« deja », « resume »). */
+async function isEnglish(word, found) {
+  const low = word.toLowerCase();
+  if (found.some((x) => x.w.toLowerCase() === low)) return false;
+  return Boolean((await within(api.suggest(low).catch(() => []), 1500))?.includes(low));
 }
 
 // ---------------------------------------------------------------- modules
@@ -438,7 +502,7 @@ async function playWord(word, btn) {
 
 let verbsMounted = false;
 let idiomsMounted = false;
-const shared = () => ({ playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w), canOpen: (w) => WORD_RE.test(w), tvBlock, prefetchTv, humanSentences, loadSentences, sayButton, playSentence, findRecording });
+const shared = () => ({ playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w, 'en'), canOpen: (w) => WORD_RE.test(w), tvBlock, prefetchTv, humanSentences, loadSentences, sayButton, playSentence, findRecording });
 
 /** Go to an address of the app ('' = home); options: see route(). */
 function navigate(search, options) {
@@ -511,7 +575,7 @@ function route({ fresh = false, open = false, back = false } = {}) {
   } else if (m === 'verbs') {
     document.title = 'Verbes irréguliers · Dites-le';
     kept = verbsMounted;
-    if (!verbsMounted) { verbsMounted = true; mountVerbs($('verbs'), { playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w) }); }
+    if (!verbsMounted) { verbsMounted = true; mountVerbs($('verbs'), { playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w, 'en') }); }
   } else if (m === 'settings') {
     document.title = 'Réglages · Dites-le';
     settingsPage?.stop();
@@ -532,11 +596,13 @@ function pronScreen(params) {
   lookupCtl?.abort();
   const ex = params.get('ex');
   const w = params.get('w');
+  const f = params.get('f');
   if (ex) {
     $('band').classList.add('compact');
     document.title = 'S’entraîner · Dites-le';
-    mountPronPractice($('result'), ex, { playWord, speak, openWord: (w2) => go(w2), back: goHome });
-  } else if (w && WORD_RE.test(w)) lookup(w);
+    mountPronPractice($('result'), ex, { playWord, speak, openWord: (w2) => go(w2, 'en'), back: goHome });
+  } else if (f && FR_WORD.test(f)) lookupFr(f);
+  else if (w && WORD_RE.test(w)) lookup(w);
   else {
     $('band').classList.remove('compact');
     $('result').replaceChildren(dailyCard(), podcastCard(), pronMenu((k) => navigate(`?ex=${k}`, { fresh: true })), progressCard());
@@ -549,6 +615,7 @@ function pronScreen(params) {
 // ------------------------------------------------------------ autocomplete
 let suggCtl = null;
 let suggTimer = 0;
+let suggRun = 0; // an answer that comes after the search is dropped
 let active = -1;
 function hideSugg() {
   $('sugg').hidden = true;
@@ -559,9 +626,9 @@ function hideSugg() {
 function showSugg(list) {
   const ul = $('sugg');
   if (!list.length) return hideSugg();
-  ul.replaceChildren(...list.map((w, i) => {
-    const li = h('li', { role: 'option', id: `s${i}`, 'aria-selected': 'false' }, w);
-    li.addEventListener('mousedown', (e) => { e.preventDefault(); go(w); });
+  ul.replaceChildren(...list.map(({ w, lang }, i) => {
+    const li = h('li', { role: 'option', id: `s${i}`, 'aria-selected': 'false', 'data-lang': lang }, h('span', { lang }, w), h('span', { class: 'lg' }, lang.toUpperCase()));
+    li.addEventListener('mousedown', (e) => { e.preventDefault(); go(w, lang); });
     return li;
   }));
   ul.hidden = false;
@@ -575,24 +642,35 @@ function moveActive(delta) {
   $('q').setAttribute('aria-activedescendant', items[active].id);
 }
 
+/** Both languages, turn by turn; the words typed in full come first. */
+function mixed(q, en, fr) {
+  const a = en.map((w) => ({ w, lang: 'en' }));
+  const b = fr.map((x) => ({ w: x.w, lang: 'fr' }));
+  const all = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) all.push(...[a[i], b[i]].filter(Boolean));
+  const full = (x) => foldFr(x.w) === foldFr(q);
+  return [...all.filter(full), ...all.filter((x) => !full(x))].slice(0, 8);
+}
+$('q').addEventListener('focus', warmFrench, { once: true });
 $('q').addEventListener('input', () => {
   clearTimeout(suggTimer);
-  const q = $('q').value.trim().toLowerCase();
-  if (!/^[a-z][a-z'-]{0,39}$/.test(q)) return hideSugg();
+  const q = $('q').value.normalize('NFC').trim().toLowerCase().replace(/’/g, "'");
+  suggRun++;
+  if (!FR_WORD.test(q)) return hideSugg();
+  const run = ++suggRun;
   suggTimer = setTimeout(async () => {
     suggCtl?.abort();
     suggCtl = new AbortController();
-    try {
-      const list = await api.suggest(q, suggCtl.signal);
-      if ($('q').value.trim().toLowerCase() === q) showSugg(list.filter((w) => WORD_RE.test(w)));
-    } catch { /* ignore */ }
+    const none = () => [];
+    const [en, fr] = await Promise.all([/^[a-z][a-z'-]{0,39}$/.test(q) ? api.suggest(q, suggCtl.signal).catch(none) : [], suggestFrench(q).catch(none)]);
+    if (run === suggRun) showSugg(mixed(q, en.filter((w) => WORD_RE.test(w)), fr));
   }, 120);
 });
 $('q').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') { e.preventDefault(); moveActive(1); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
   else if (e.key === 'Escape') hideSugg();
-  else if (e.key === 'Enter' && active >= 0 && !$('sugg').hidden) { e.preventDefault(); go($('sugg').children[active].textContent); }
+  else if (e.key === 'Enter' && active >= 0 && !$('sugg').hidden) { e.preventDefault(); const li = $('sugg').children[active]; go(li.firstChild.textContent, li.dataset.lang); }
 });
 $('q').addEventListener('blur', () => setTimeout(hideSugg, 100));
 
@@ -611,7 +689,9 @@ for (const [id, [mod, first]] of Object.entries(TABS)) {
 watchDue($('due'));
 document.addEventListener('click', (e) => {
   const b = e.target.closest?.('button[data-w]');
-  if (b) go(b.dataset.w);
+  if (b) go(b.dataset.w, 'en');
+  const f = e.target.closest?.('button[data-f]');
+  if (f) go(f.dataset.f, 'fr');
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); }

@@ -51,7 +51,7 @@ export function merge(a, b) {
 const card = (c) => isObj(c) && Number.isInteger(c.b) && c.b >= 0 && c.b <= 5 && Number.isInteger(c.d);
 export function mergeStore(key, mine, file) {
   if (key === 'dl.recent.v1') {
-    const words = (Array.isArray(file) ? file : []).filter((w) => typeof w === 'string' && /^[A-Za-z][A-Za-z'’ -]{0,47}$/.test(w));
+    const words = (Array.isArray(file) ? file : []).filter((w) => typeof w === 'string' && /^(?:fr:)?[A-Za-zÀ-ÖØ-öø-ÿŒœ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’ -]{0,47}$/.test(w));
     return [...new Set([...(Array.isArray(mine) ? mine : []), ...words])].slice(0, 10);
   }
   if (!isObj(file)) return mine;

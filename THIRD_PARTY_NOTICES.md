@@ -18,6 +18,10 @@ them. The Docker image you build *does* contain them, so keep this file with it.
 | Microsoft Fluent Emoji ("Color" style), `public/pics/` (from `data/pictures/svg/`) | **included in the repository** for "What is this called?"; optimised with SVGO, otherwise unmodified | MIT, © Microsoft Corporation, https://github.com/microsoft/fluentui-emoji |
 | Game-icons.net silhouettes, `public/pics/` | **included in the repository**; the black background square is removed and the white fill replaced with a colour gradient (modified) | CC BY 3.0, by the author named under each icon in the app (Delapouite, Lorc, Skoll and others; per-icon author in `data/pictures/gi-authors.json`), https://game-icons.net |
 | Test recordings in `site/check/` | synthesised with flite (via ffmpeg) for the diagnostic page | flite: BSD-style licence, © Carnegie Mellon University |
+| English Wiktionary's French entries and translation tables, extracted by Wiktextract (T. Ylonen, https://kaikki.org) | `public/frdict/`: **included**, French to English, shortened and regrouped | CC BY-SA 4.0 (`frdict/` stays under CC BY-SA 4.0) |
+| Lexique 3 (B. New, C. Pallier, L. Ferrand and others, http://www.lexique.org) | `public/french.txt`: **included**, how common each French word is | CC BY-SA 4.0 (`french.txt` stays under CC BY-SA 4.0) |
+| Princeton WordNet 3.0 | `public/defs/`: **included**, and the definitions inside `frdict/` | WordNet License: "WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved." Free to use, copy, modify and distribute for any purpose, without warranty; Princeton's name may not be used to advertise. https://wordnet.princeton.edu/license-and-commercial-use |
+| WOLF (B. Sagot, D. Fišer), through the Open Multilingual Wordnet; FrequencyWords (H. Dave) | used only while building, to match a French word with the right WordNet definition and to sort; not in the app | CeCILL-C; CC BY-SA 4.0 |
 
 ## Word banks written for this project
 
