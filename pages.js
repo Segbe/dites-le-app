@@ -51,7 +51,7 @@ const PAGES = {
   ]],
   mentions: ['Mentions légales', () => [
     sec('Éditeur',
-      p('Dites-le est un site personnel, gratuit et sans but commercial, édité par un particulier sous le nom de Segbe.'),
+      p('Dites-le est un site personnel, gratuit et sans but commercial, édité par un particulier.'),
       p('Contact en privé : l’adresse e-mail est sur ', a(ME, 'la page personnelle de l’éditeur'), '.'),
       p('Signaler une erreur ou demander un retrait : par e-mail aussi, ou sur ', a(`${REPO}/issues`, 'la page des demandes, sur GitHub'), '. Celle-ci est publique : n’y écrivez rien de personnel.')),
     sec('Hébergement',
