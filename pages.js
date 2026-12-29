@@ -2,6 +2,7 @@
 // the short welcome shown once. Reached from the footer (?m=infos&p=…).
 import { h } from './dom.js';
 
+const ME = 'https://sites.google.com/view/rosnelsessinou'; // the owner's page, with an e-mail address
 const REPO = 'https://github.com/Segbe/dites-le-app';
 const a = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
 const p = (...x) => h('p', {}, x);
@@ -51,7 +52,8 @@ const PAGES = {
   mentions: ['Mentions légales', () => [
     sec('Éditeur',
       p('Dites-le est un site personnel, gratuit et sans but commercial, édité par un particulier sous le nom de Segbe.'),
-      p('Contact, signalement d’un problème ou demande de retrait : ', a(`${REPO}/issues`, 'la page des demandes, sur GitHub'), '. Cette page est publique : n’y écrivez rien de personnel.')),
+      p('Contact en privé : l’adresse e-mail est sur ', a(ME, 'la page personnelle de l’éditeur'), '.'),
+      p('Signaler une erreur ou demander un retrait : par e-mail aussi, ou sur ', a(`${REPO}/issues`, 'la page des demandes, sur GitHub'), '. Celle-ci est publique : n’y écrivez rien de personnel.')),
     sec('Hébergement',
       p('Le site : GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis. ', a('https://github.com', 'github.com')),
       p('Le relais des conversations et de l’écoute en ligne : Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis. ', a('https://www.cloudflare.com', 'cloudflare.com'))),
@@ -71,7 +73,7 @@ const PAGES = {
         'Ces deux entreprises sont américaines : ces données peuvent être traitées aux États-Unis et dans d’autres pays, avec les garanties prévues par leurs contrats.'),
       h('h3', {}, 'Vos droits'),
       p('Vous pouvez demander à voir, corriger ou effacer vos données, en limiter l’usage, vous y opposer ou retirer votre accord. En pratique, tout est sur votre appareil, et vous avez la main : les Réglages permettent d’en faire une copie ou de tout effacer. Nous n’avons rien qui nous permette de vous reconnaître.'),
-      p('Pour nous écrire en privé, ouvrez une demande intitulée « Contact privé » sur ', a(`${REPO}/issues`, 'GitHub'), ', sans aucun détail : la page est publique, nous vous dirons comment continuer.'),
+      p('Pour une question ou une demande sur vos données, écrivez-nous en privé : l’adresse e-mail est sur ', a(ME, 'la page personnelle de l’éditeur'), '.'),
       p('Vous pouvez aussi vous plaindre à l’autorité de votre pays : la ', a('https://www.cnil.fr/fr/plaintes', 'CNIL'), ' en France, l’', a('https://ico.org.uk/make-a-complaint/', 'ICO'), ' au Royaume-Uni, l’', a('https://www.oaic.gov.au/privacy/privacy-complaints', 'OAIC'), ' en Australie.')),
     sec('Responsabilité',
       p(`Dites-le est un outil d’apprentissage, en version d’essai et fourni tel quel : il peut changer, s’arrêter ou se tromper. ${NOT_ADVICE}`)),
