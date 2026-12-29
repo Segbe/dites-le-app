@@ -5,16 +5,12 @@ import { h } from './dom.js';
 import { saveCopy } from './backup.js';
 import { closePlayer } from './player.js';
 import { mine, serviceOf } from './ownai.js';
-import { leave } from './together.js';
-import { DB } from './salon.js';
 
 const ours = (k) => k.startsWith('dl.');
 const names = (box) => Array.from({ length: box.length }, (_, i) => box.key(i));
 
 export async function wipe() {
   closePlayer();
-  leave();
-  try { indexedDB.deleteDatabase(DB); } catch { /* none */ }
   let alone = true; // nobody else at this address
   for (const box of [() => localStorage, () => sessionStorage]) {
     try { const b = box(); for (const k of names(b)) { if (ours(k)) b.removeItem(k); else alone = false; } } catch { /* storage blocked: nothing kept */ }
@@ -27,6 +23,7 @@ export async function wipe() {
     // The downloaded models hold nothing personal; another app may use them too.
     if (alone) await caches.delete('transformers-cache');
   } catch { /* no caches here */ }
+  try { indexedDB.deleteDatabase('dites-le-ensemble'); } catch { /* none */ } // left by a test in December 2026
   try { await (await navigator.serviceWorker.getRegistration())?.unregister(); } catch { /* none */ }
   // A last save on the way out must not bring anything back: theme.js, the
   // first script of the next page, clears once more.
