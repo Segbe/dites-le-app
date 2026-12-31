@@ -870,7 +870,7 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .preal { display: block; margin: 0; color: var(--muted); font-size: 15px; font-weight: 600; }
 .pdock { position: fixed; z-index: 18; right: 16px; width: min(440px, calc(100vw - 32px)); overflow: hidden; border: 1px solid #ffffff33; border-radius: 16px; background: #0f2350; color: #fff; box-shadow: 0 8px 30px rgb(0 0 0 / .35); }
 .phead > .pstep { width: 44px; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; } .phead > .pstep { font-size: 22px; line-height: 1; } .pstep:disabled { opacity: .35; cursor: default; }
-.phead { display: flex; align-items: stretch; } .pbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 6px 6px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.phead { display: flex; align-items: stretch; } .phead .pbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 6px 6px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .ptxt { min-width: 0; display: grid; line-height: 1.25; } .ptxt > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ptxt b { font-size: 15px; } .ptxt span { font-size: 13px; color: #c9d5f5; }
 .pchev { flex: none; width: 10px; height: 10px; margin-top: -5px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .folded .pchev { margin-top: 5px; transform: rotate(225deg); }
 .pclose { width: 52px; border: 0; background: none; color: inherit; font-size: 18px; cursor: pointer; } .pdock button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
