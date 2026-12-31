@@ -921,3 +921,22 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .entry [hidden] { display: none; }
 @media (min-width: 900px) { .entry .cols { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
 @media (max-width: 899px) { .entry .cols > .stackc { display: contents; } .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; } }
+
+/* Quantifiers: the table and the game */
+.a-quantifiers { --a1: #1b3a86; --a2: #2a55b8; }
+.atelier:has(.a-quantifiers[aria-current]) { --w: var(--accent); }
+.qlist { display: grid; gap: 26px; }
+.qgroup { display: grid; gap: 8px; } .qgroup h2, .qgroup > .note { margin: 0; }
+.qrow { border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.qrow[open] { border-color: var(--w); }
+.qrow summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 56px; padding: 10px 16px; cursor: pointer; list-style: none; }
+.qrow summary::-webkit-details-marker { display: none; }
+.qname { display: grid; gap: 2px; } .qname strong { font-size: 19px; } .qname .note { margin: 0; }
+.qpills { display: flex; flex-wrap: wrap; gap: 6px; }
+.qpill { display: inline-block; padding: 3px 11px; border-radius: 99px; font-size: 13.5px; color: var(--ink); background: color-mix(in srgb, var(--q) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--q) 45%, var(--card)); }
+.qS { --q: #0891b2; } .qP { --q: #7c3aed; } .qU { --q: #d97706; } .qn { --q: #64748b; }
+.qbody { display: grid; gap: 12px; padding: 4px 16px 16px; } .qbody p, .gmiss p, .gafter .qnote, .qrule { margin: 0; }
+.quse { display: grid; gap: 6px; justify-items: start; } .qv { color: var(--w); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.qnote { padding: 10px 14px; border-radius: 12px; background: var(--sea); }
+.gmiss { display: grid; gap: 10px; }
+.qrow[open] .qpills { display: none; }

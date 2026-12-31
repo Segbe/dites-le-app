@@ -1,11 +1,12 @@
-// Module "Atelier" (?m=atelier): thirteen workshops in one place.
+// Module "Atelier" (?m=atelier): fourteen workshops in one place.
 //   ?m=atelier                 the hub (tiles, progress, cards to review)
 //   ?m=atelier&s=sounds        Les sons (20 lessons and the sound map; &l=th opens one)
 //   ?m=atelier&s=roleplay      Role-plays (spoken conversations)
 //   ?m=atelier&s=heart         Le cœur (feelings, love, dating)
 //   ?m=atelier&s=podcasts      Podcasts, mostly the BBC's (Apple's player)
 //   ?m=atelier&s=terms         Mots de la vie (health, pay and money words)
-//   ?m=atelier&s=grammar       Grammaire (109 lessons and games)
+//   ?m=atelier&s=grammar       Grammaire (119 lessons and games)
+//   ?m=atelier&s=quantifiers   Quantifiers (every, many, none of…: singular or plural?)
 //   ?m=atelier&s=fauxamis      Faux amis
 //   ?m=atelier&s=pictures      What is this called? (picture naming game)
 //   ?m=atelier&s=phrasal       Phrasal verbs
@@ -27,6 +28,7 @@ import { mountTerms } from './terms.js';
 import { mountHeart } from './heart.js';
 import { mountPodcasts } from './podcasts.js';
 import { mountGrammar } from './grammar.js';
+import { mountQuantifiers } from './quantifiers.js';
 import { mountPictures } from './pictures.js';
 import { mountReview, reviewCounts, onReviewChange, registerDeck } from './review.js';
 import { withSayIt } from './sayit.js';
@@ -37,7 +39,8 @@ export const SUBS = [
   { id: 'heart', title: 'Le cœur', glyph: '♥\uFE0E', desc: 'Dire ce que vous ressentez, séduire, consoler. Et apprendre la grammaire, la Lune ou le hors-jeu dans des lettres d’amour.', mount: mountHeart, stat: '55 déclarations · 12 lettres' },
   { id: 'podcasts', title: 'Podcasts', glyph: '▶\uFE0E', desc: 'La BBC et quelques autres voix : des émissions choisies par niveau, à écouter ici.', mount: mountPodcasts, stat: '53 émissions' },
   { id: 'terms', title: 'Mots de la vie', glyph: '“”', desc: 'Santé, salaire, argent, émotions : les mots, les expressions et les phrases du quotidien, au Royaume-Uni et en Australie.', mount: mountTerms, stat: '669 mots · 250 phrases' },
-  { id: 'grammar', title: 'Grammaire', glyph: 'if', desc: 'Toute la grammaire anglaise en leçons d’une minute et en jeux, avec les pièges français.', mount: mountGrammar, stat: '109 leçons · 679 exercices' },
+  { id: 'grammar', title: 'Grammaire', glyph: 'if', desc: 'Toute la grammaire anglaise en leçons d’une minute et en jeux, avec les pièges français.', mount: mountGrammar, stat: '119 leçons · 771 exercices' },
+  { id: 'quantifiers', title: 'Quantifiers', glyph: '+s', desc: 'Every, many, much, none of… Après chaque mot de quantité : nom au singulier ou au pluriel ? is ou are ?', mount: mountQuantifiers, stat: '65 quantifieurs · un jeu' },
   { id: 'fauxamis', title: 'Faux amis', glyph: '≠', desc: 'Actually n’est pas « actuellement ». Les pièges qui trompent les francophones.', bank: fauxamisBank, store: 'dl.fauxamis.v1', unit: 'mots' },
   { id: 'pictures', title: 'What is this called?', glyph: '?', desc: 'A picture, a few seconds: name it! Drawings, silhouettes and real photos, by theme or by level.', mount: mountPictures, stat: '2,201 pictures · 25 themes' },
   { id: 'phrasal', title: 'Phrasal verbs', glyph: 'up', desc: 'Get up, look after, run out of : le verbe et sa particule, avec de vraies voix.', bank: phrasalBank, store: 'dl.phrasal.v1', unit: 'verbes' },
@@ -97,7 +100,7 @@ function hub(root, go) {
     h('section', { class: 'ahero' },
       h('p', { class: 'akicker' }, 'Atelier'),
       h('h1', {}, 'Aller plus loin que le mot.'),
-      h('p', {}, 'Treize ateliers pour comprendre l’anglais tel qu’on le parle et le dire avec naturel. Chacun avec de vraies voix, des exercices, et des révisions qui reviennent au bon moment.'),
+      h('p', {}, 'Quatorze ateliers pour comprendre l’anglais tel qu’on le parle et le dire avec naturel. Chacun avec de vraies voix, des exercices, et des révisions qui reviennent au bon moment.'),
       due ? h('a', { href: '?m=atelier&s=revisions', class: 'acta', onclick: (e) => { e.preventDefault(); go('revisions'); } }, `↻ ${due} carte${due > 1 ? 's' : ''} à revoir aujourd’hui`) : null),
     h('div', { class: 'agrid' }, SUBS.map(tile)),
     h('p', { class: 'note acredits' }, 'Faux amis et phrasal verbs vérifiés dans le Wiktionary ; phrases et voix de Tatoeba ; extraits télévisés de l’Internet Archive. Vos progrès restent sur cet appareil.'));

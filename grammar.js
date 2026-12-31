@@ -1,4 +1,4 @@
-// Atelier · Grammaire: a complete grammar course in 14 parts and 109 short
+// Atelier · Grammaire: a complete grammar course in 15 parts and 119 short
 // lessons (public/grammar.json, written in data/grammar). A lesson shows the
 // idea, the rules with examples to hear and say, and the French trap; then a
 // round of small games: choose, find the mistake, put in order, sort, rewrite.
@@ -11,7 +11,7 @@ import { addReview, registerDeck } from './review.js';
 import { stopAudio } from './audio.js';
 
 const STORE = 'dl.grammar.v1';
-const LEVELS = { 1: 'Basics', 2: 'Everyday', 3: 'Advanced' };
+export const LEVELS = { 1: 'Basics', 2: 'Everyday', 3: 'Advanced' };
 const NAMES = { pick: 'Choose', fix: 'Find the mistake', order: 'Put in order', write: 'Rewrite', sort: 'Sort' };
 
 // ------------------------------------------------------------ data
@@ -29,6 +29,12 @@ function load() {
 }
 function progress() {
   try { const p = JSON.parse(localStorage.getItem(STORE) || '{}'); return { stars: p.stars || {}, sprint: p.sprint || 0, sprints: p.sprints && typeof p.sprints === 'object' ? p.sprints : {} }; } catch { return { stars: {}, sprint: 0 }; }
+}
+/** The lessons of one part, with the learner's stars. */
+export async function lessonsOf(part) {
+  const d = await load();
+  const p = progress();
+  return d.units.filter((u) => u.part === part).map((u) => ({ id: u.id, title: u.title, level: u.level, stars: p.stars[u.id] || 0 }));
 }
 function saveProgress(p) { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode */ } }
 
@@ -57,7 +63,7 @@ export function pieces(s) {
 }
 
 // ------------------------------------------------------------ bits of UI
-const stars = (n) => h('span', { class: 'gstars', role: 'img', 'aria-label': `${n} of 3 stars` }, [1, 2, 3].map((i) => h('span', { class: i <= n ? 'on' : '' }, '★')));
+export const stars = (n) => h('span', { class: 'gstars', role: 'img', 'aria-label': `${n} of 3 stars` }, [1, 2, 3].map((i) => h('span', { class: i <= n ? 'on' : '' }, '★')));
 const rich = (s) => s.split(/\*([^*]+)\*/).map((p, i) => (i % 2 ? h('b', {}, p) : p));
 const button = (cls, text, fn) => h('button', { type: 'button', class: cls, onclick: fn }, text);
 const meta = (s) => /^In "|^In the US|is read|^"It's gotten|^British people|American would/.test(s);
@@ -260,7 +266,7 @@ export async function mountGrammar(root, ctx) {
       egu.length ? `English Grammar in Use, unit${egu.length > 1 ? 's' : ''} ${egu.join(', ')}` : app.length ? `English Grammar in Use, appendix ${app.join(', ')}` : null,
       `Oxford Guide to English Grammar, chapter${u.og.length > 1 ? 's' : ''} ${u.og.join(', ')}`,
     ].filter(Boolean).join(' · ');
-    const go = { 'irregular-patterns': ['?m=verbes', 'All the irregular verbs →'], 'phrasal-grammar': ['?m=atelier&s=phrasal', '100 phrasal verbs →'], particles: ['?m=atelier&s=phrasal', '100 phrasal verbs →'], 'question-tags': ['?m=atelier&s=intonation', 'The music of tags →'] }[u.id];
+    const go = { 'irregular-patterns': ['?m=verbes', 'All the irregular verbs →'], 'phrasal-grammar': ['?m=atelier&s=phrasal', '100 phrasal verbs →'], particles: ['?m=atelier&s=phrasal', '100 phrasal verbs →'], 'question-tags': ['?m=atelier&s=intonation', 'The music of tags →'] }[u.id] || (u.part === 'quantity' ? ['?m=atelier&s=quantifiers', 'Every quantifier in one table →'] : null);
     show(
       h('div', { class: 'gtop' }, button('link-btn', '← All lessons', () => { map(); top(); }), stars(progress().stars[u.id] || 0)),
       h('article', { class: 'card glesson' },
