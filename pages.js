@@ -34,7 +34,7 @@ const PAGES = {
         'Larousse, Oxford, Cambridge, Collins et Merriam-Webster sont protégés par le droit d’auteur : rien n’en est copié, chaque mot a un lien vers leur page. Les noms français des sens les plus courants sont de nous.',
         [a('https://commons.wikimedia.org', 'Wikimedia Commons'), ' et ', a('https://lingualibre.org', 'Lingua Libre'), ' : voix humaines. L’auteur et la licence sont indiqués sous chaque mot.'],
         [a('https://github.com/cmusphinx/cmudict', 'CMUdict'), ' : prononciations américaines.'],
-        [a('https://tatoeba.org', 'Tatoeba'), ' : phrases dites par de vraies personnes. Quand la traduction manque ou nous semble fausse, c’est la nôtre. Une partie des voix est copiée telle quelle dans l’app, chacune avec son auteur et sa licence.'],
+        [a('https://tatoeba.org', 'Tatoeba'), ' : phrases dites par de vraies personnes. Quand la traduction manque ou nous semble fausse, c’est la nôtre. Une partie des voix est copiée telle quelle dans l’app, chacune avec son auteur et sa licence. Quand personne n’a enregistré une phrase, l’app vous en fait entendre une proche, et vous montre laquelle. Aucune voix de synthèse, sauf si vous l’activez dans les réglages.'],
         [a('https://archive.org/details/tv', 'Internet Archive'), ' et ', a('https://joinpeertube.org', 'PeerTube'), ' : extraits vidéo.'])),
     sec('Les modules',
       p('Verbes irréguliers : fiches et exercices du dossier « Irregular verbs » (116 verbes, 9 familles de sons).'),

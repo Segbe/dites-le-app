@@ -8,6 +8,7 @@ import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { sayButton } from './sentences.js';
+import { canSpeak } from './audio.js';
 
 const STORE = 'dl.heart.v1';
 // From the top of the pyramid to its base.
@@ -173,7 +174,7 @@ export async function mountHeart(root, ctx) {
     const finished = () => {
       ask.parentElement.classList.remove('ldock'); // the letter can be read in peace
       ask.replaceChildren(h('p', {}, h('b', {}, `${good} / ${gaps.length}`), good === gaps.length ? ' · Perfect grammar.' : ' · In red: the words to look at again.'),
-        ...a.text.map((p, i) => h('div', { class: 'trow' }, h('span', { class: 'note' }, a.text.length > 1 ? `Paragraph ${i + 1}` : 'The letter'), (() => { const b = h('button', { type: 'button', class: 'say', 'aria-label': `Listen to paragraph ${i + 1}` }, 'listen'); b.addEventListener('click', () => ctx.speak(whole(p), undefined, b)); return b; })())),
+        ...(canSpeak() ? a.text : []).map((p, i) => h('div', { class: 'trow' }, h('span', { class: 'note' }, a.text.length > 1 ? `Paragraph ${i + 1}` : 'The letter'), (() => { const b = h('button', { type: 'button', class: 'say', 'aria-label': `Listen to paragraph ${i + 1}` }, 'listen · device voice'); b.addEventListener('click', () => ctx.speak(whole(p), undefined, b)); return b; })())),
         h('div', { class: 'row' }, btn('primary', 'Did you understand? →', () => { questions(); top(); }), lessonLink(a)));
     };
     const questions = () => quiz(`${a.icon} ${a.title}`, a.id, a.ask.map((q) => ({ ask: [h('p', { class: 'qsentence', lang: 'en' }, q.q)], options: q.a, right: q.a[0], after: () => [] })), { start: () => letter(a), stop: () => letter(a) },

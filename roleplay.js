@@ -1,11 +1,10 @@
 // Atelier · Role-plays: the app plays one side of a short conversation, the
 // learner answers aloud in their own words (or picks an answer). The goal is
 // given in French, never the sentence; a hint shows model answers.
-import { get } from './settings.js';
 import { h, stepDone, placeUrl, WHOLE } from './dom.js';
 import { shuffle } from './bank.js';
 import { addReview, registerDeck } from './review.js';
-import { sayButton } from './sentences.js';
+import { sayButton, lineButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { judge, starsOf } from './roleplay-judge.js';
@@ -104,10 +103,7 @@ export async function mountRoleplay(root, ctx) {
     const here = () => me === live;
     const down = () => dock.scrollIntoView({ block: 'nearest' });
     const them = (text) => {
-      const again = h('button', { type: 'button', class: 'rpplay', 'aria-label': 'Listen again' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
-      again.addEventListener('click', () => ctx.speak(text, lang, again));
-      log.append(h('div', { class: 'rpb them' }, h('small', {}, s.who), h('p', { lang: 'en' }, text), again));
-      if (get('autoplay')) ctx.speak(text, lang, again);
+      log.append(h('div', { class: 'rpb them' }, h('small', {}, s.who), h('p', { lang: 'en' }, text), lineButton(text, lang)));
     };
     const you = (text) => log.append(h('div', { class: 'rpb you' }, h('small', {}, 'Vous'), h('p', { lang: 'en' }, text)));
 

@@ -3899,7 +3899,6 @@ camps kAmps
 campus kAmp@s
 campuses kAmp@s@z
 can kAn
-canada kAn@d@
 canal k@nAl
 canals k@nAlz
 canaries k@nerIz
@@ -12287,7 +12286,6 @@ geraniums JREnI@mz
 gerbil JRbil
 gerbils JRbils
 germ JRm
-german JRm@n
 germicide JRm@syd
 germinate JRm@nEt
 germinated JRm@nEtid
@@ -15691,7 +15689,6 @@ jamb JAm
 jammed JAmd
 jamming JAmiN
 jams JAmz
-jane JEn
 jangle JANg@l
 jangled JANg@ld
 janitor JAn@tR
@@ -15786,14 +15783,12 @@ jockey JakI
 jockeying JakIiN
 jockeys JakIz
 jocular Jakj@lR
-joe JO
 jog Jag
 jogged Jagd
 jogger JagR
 joggers JagRz
 jogging JagiN
 jogs Jagz
-john Jan
 join JYn
 joined JYnd
 joining JYniN
@@ -18286,7 +18281,6 @@ monarchy manarkI
 monasteries man@sterIz
 monastery man@sterI
 monastic m@nAstik
-monday mundI
 monetarism man@tRiz@m
 monetary man@terI
 money munI
@@ -19189,6 +19183,7 @@ nugget nugit
 nuggets nug@ts
 nuisance nUs@ns
 nuisances nUs@nsiz
+nuke nUk
 null nul
 nullified nul@fyd
 nullifies nul@fyz
@@ -24970,7 +24965,6 @@ salvaging sAlviJiN
 salvation sAlvES@n
 salve sav
 salves savz
-sam sAm
 same sEm
 sameness sEmn@s
 sames sEmz
@@ -28560,6 +28554,7 @@ switched sWiCt
 switcher sWiCR
 switches sWiC@z
 switching sWiCiN
+switzerland sWitsRl@nd
 swivel sWiv@l
 swiveled sWiv@ld
 swiveling sWiv@liN
@@ -28870,7 +28865,6 @@ taxing tAksiN
 taxis tAksIz
 taxpayer tAkspER
 taxpayers tAkspERz
-tay tE
 tea tI
 teach tIC
 teacher tICR
@@ -29347,7 +29341,6 @@ thunders TundRz
 thunderstorm TundRstorm
 thunderstorms TundRstormz
 thunderstruck TundRstruk
-thursday TRzdE
 thus Dus
 thwart TWort
 thwarted TWortid
@@ -29521,7 +29514,6 @@ toll tOl
 tolled tOld
 tolling tOliN
 tolls tOlz
-tom tam
 tomahawk tam@Hok
 tomahawks tam@Hoks
 tomato t@mEtO

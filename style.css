@@ -220,6 +220,11 @@ details.en ol { margin-top: 6px; }
 .hs .form-btn.synth.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .say.busy { opacity: .55; }
 .say.on { text-decoration: underline; }
+.say[hidden], .form-btn[hidden], .rpplay[hidden] { display: none; }
+.nearby { flex-basis: 100%; display: grid; gap: 1px; margin: 2px 0 4px; padding: 6px 10px; border-inline-start: 3px solid var(--accent); font-size: 15px; font-weight: 400; line-height: 1.35; }
+.nearby .fr { color: var(--muted); font-size: 14px; }
+.heardline { position: fixed; z-index: 30; inset: auto 12px calc(16px + env(safe-area-inset-bottom)); max-width: 520px; margin-inline: auto; padding: 10px 16px; border-radius: 14px; background: #0f2350; color: #fff; border: 1px solid #ffffff30; box-shadow: 0 8px 24px #0a143055; line-height: 1.35; }
+.heardline b { color: inherit; } .heardline small { opacity: .8; }
 
 /* ------------------------------------------------------------ Expressions */
 .icard > summary .ien { font-size: 19px; font-weight: 700; }

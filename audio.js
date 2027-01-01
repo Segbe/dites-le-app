@@ -1,5 +1,6 @@
-// Audio playback shared by both modules: human recordings (HTML audio) and,
-// when no recording exists, the device's speech synthesis.
+// Audio playback shared by every module: human recordings (HTML audio). The
+// device's speech synthesis only speaks when the learner has asked for it
+// (setting "robot", off by default): a machine is no model for an accent.
 //
 // Fixes for clips that were cut short:
 //  • Phones (and Bluetooth headphones) power their audio output down when
@@ -16,6 +17,7 @@ let player = null; // created on first use
 let slow = false;
 let playingBtn = null;
 let pending = [];
+let queue = []; // what to say after this recording
 const RIVAL_MS = 1200; // a voice still silent after this: its second source joins the race
 
 /** "Lent" for this word, otherwise the learner's usual speed. */
@@ -30,7 +32,13 @@ function getPlayer() {
   if (player) return player;
   player = new Audio();
   player.preload = 'auto';
-  player.addEventListener('ended', () => done(playingBtn));
+  player.addEventListener('ended', () => {
+    const next = queue.shift();
+    if (!next) { done(playingBtn); return; }
+    pending = next.slice(1);
+    player.src = next[0];
+    player.play().catch(() => done(playingBtn));
+  });
   player.addEventListener('error', () => {
     // Try the next candidate file (e.g. the original Ogg after the MP3 copy).
     if (pending.length) {
@@ -78,14 +86,15 @@ const done = (btn) => {
 };
 
 export function stopAudio() {
+  queue = [];
   player?.pause();
   done(playingBtn);
   playingBtn = null;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
-/** Play the first URL that works. Tapping the same button again stops it. */
-export async function playUrl(urls, btn) {
+/** Play the first URL that works. Tapping the same button again stops it. then: more lists of URLs, said one after the other. */
+export async function playUrl(urls, btn, then = []) {
   if (btn && playingBtn === btn && player && !player.paused) return stopAudio();
   stopAudio();
   const list = (Array.isArray(urls) ? urls : [urls]).filter(Boolean);
@@ -95,6 +104,7 @@ export async function playUrl(urls, btn) {
   await wakeOutput();
   if (playingBtn !== (btn || null)) return false; // another sound was requested meanwhile
   pending = list.slice(1);
+  queue = then.filter((l) => l.length);
   getPlayer().src = list[0];
   player.defaultPlaybackRate = player.playbackRate = rate(); // kept when the source changes
   player.preservesPitch = true;
@@ -120,8 +130,11 @@ export async function playUrl(urls, btn) {
 // ---------------------------------------------------------- speech synthesis
 let utterance = null; // kept referenced so Chrome doesn't cut it short
 
+/** May the device's voice be used? Only if the learner turned it on. */
+export const canSpeak = () => get('robot') && 'speechSynthesis' in window;
+
 export async function speak(text, lang = get('accent'), btn = null) {
-  if (!('speechSynthesis' in window)) return;
+  if (!canSpeak()) return;
   const wasSpeaking = speechSynthesis.speaking || speechSynthesis.pending;
   stopAudio();
   await wakeOutput();

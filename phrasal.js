@@ -4,7 +4,7 @@
 // saying it (literal uses filtered out) and TV clips.
 import { h } from './dom.js';
 import { createBank, marked, matcher, stressLine, shuffle, wikiUrl } from './bank.js';
-import { listenButton } from './idioms.js';
+import { phraseButton } from './sentences.js';
 
 const re = (it) => matcher(it.match);
 const verbOf = (it) => it.en.split(' ')[0];
@@ -40,7 +40,7 @@ export const phrasalBank = createBank({
   summary: (it) => [it.en, it.equiv],
   search: (it) => [it.en, it.equiv, it.sens],
   body: (it, ctx) => [
-    h('div', { class: 'row ilisten' }, listenButton(ctx, it.en), stressLine(it.say)),
+    h('div', { class: 'row ilisten' }, phraseButton(it.en), stressLine(it.say)),
     h('p', { class: 'note' }, it.say === it.say.toLowerCase() ? '' : 'En gras : le mot accentué.'),
     h('dl', { class: 'idl' },
       h('dt', {}, 'Sens'), h('dd', {}, it.sens),
@@ -62,7 +62,7 @@ export const phrasalBank = createBank({
     sens: {
       title: 'The meaning', desc: 'A phrasal verb: choose its translation.', lang: 'fr',
       prompt: (it, ctx) => [h('p', { class: 'note' }, 'What does this verb mean?'),
-        h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, it.en, ''))],
+        h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', phraseButton(it.en, ''))],
       right: (it) => it.equiv, field: (x) => x.equiv,
     },
     equiv: {
@@ -94,12 +94,12 @@ export const phrasalBank = createBank({
     },
   },
   feedback: (it, ctx) => [
-    h('p', { class: 'row' }, listenButton(ctx, it.en), stressLine(it.say)),
+    h('p', { class: 'row' }, phraseButton(it.en), stressLine(it.say)),
     h('p', {}, h('strong', {}, it.equiv), ' : ', it.sens),
     example(it, ctx),
   ],
   flash: (it, ctx) => ({
-    front: [h('p', { class: 'fq' }, 'What does this verb mean?'), h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, it.en, ''))],
+    front: [h('p', { class: 'fq' }, 'What does this verb mean?'), h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', phraseButton(it.en, ''))],
     back: [h('p', { class: 'fa' }, h('strong', {}, it.equiv)), h('p', {}, it.sens), example(it, ctx)],
   }),
 });

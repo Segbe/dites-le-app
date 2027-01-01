@@ -89,7 +89,8 @@ const rich = (s) => s.split(/\*([^*]+)\*/).map((p, i) => (i % 2 ? h('b', {}, p) 
 const button = (cls, text, fn) => h('button', { type: 'button', class: cls, onclick: fn }, text);
 const meta = (s) => /^In "|^In the US|is read|^"It's gotten|^British people|American would/.test(s);
 const sayable = (s) => /^["“]?[A-Z]/.test(s) && /[.!?]["”]?$/.test(s) && s.split(' ').length > 2 && !s.includes('…') && !meta(s);
-const say = (ctx, s) => (sayable(s) ? ctx.sayButton(s.replace(/["“”]/g, '').replace(/[()]/g, '')) : null);
+const spoken = (s) => s.replace(/["“”()]/g, '');
+const say = (ctx, s) => (sayable(s) ? ctx.sayButton(spoken(s)) : meta(s) ? null : ctx.sayButton(spoken(s), { local: true, practice: false }));
 const label = (o) => (o === '-' ? '∅ (nothing)' : o);
 
 /**

@@ -7,17 +7,9 @@
 //    the idiom. Missed answers go to the reviews.
 import { h } from './dom.js';
 import { createBank, marked, matcher, stressLine, blanked, esc, wikiUrl } from './bank.js';
-import { withSayIt } from './sayit.js';
+import { phraseButton } from './sentences.js';
 
 const re = (it) => matcher(it.match);
-const spoken = (it) => it.say.toLowerCase();
-
-export function listenButton(ctx, text, label = 'Listen') {
-  const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${text} »` },
-    h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label);
-  b.addEventListener('click', () => ctx.speak(text, undefined, b));
-  return withSayIt(b, text);
-}
 
 const example = (it, ctx) => h('div', { class: 'iex' },
   h('p', { class: 'en', lang: 'en' }, marked(it.ex.en, re(it)), ' ', ctx.sayButton(it.ex.en)),
@@ -36,7 +28,7 @@ export const idiomsBank = createBank({
   summary: (it) => [it.en, it.equiv],
   search: (it) => [it.en, it.equiv, it.sens, it.lit],
   body: (it, ctx) => [
-    h('div', { class: 'row ilisten' }, listenButton(ctx, spoken(it)), stressLine(it.say)),
+    h('div', { class: 'row ilisten' }, phraseButton(it.en), stressLine(it.say)),
     h('p', { class: 'note' }, 'En gras : les syllabes accentuées, à dire plus fort et plus longues.'),
     h('dl', { class: 'idl' },
       h('dt', {}, 'Sens'), h('dd', {}, it.sens),
@@ -61,7 +53,7 @@ export const idiomsBank = createBank({
     sens: {
       title: 'The meaning', desc: 'An English idiom: choose what it means.', lang: 'fr',
       prompt: (it, ctx) => [h('p', { class: 'note' }, 'What does this idiom mean?'),
-        h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, spoken(it), ''))],
+        h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', phraseButton(it.en, ''))],
       right: (it) => it.sens, field: (x) => x.sens,
     },
     equiv: {
@@ -78,13 +70,13 @@ export const idiomsBank = createBank({
     },
   },
   feedback: (it, ctx) => [
-    h('p', { class: 'row' }, listenButton(ctx, spoken(it)), stressLine(it.say)),
+    h('p', { class: 'row' }, phraseButton(it.en), stressLine(it.say)),
     h('p', {}, h('strong', {}, it.equiv), ' : ', it.sens),
     example(it, ctx),
   ],
   flash: (it, ctx) => ({
     front: [h('p', { class: 'fq' }, 'What does this idiom mean?'),
-      h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', listenButton(ctx, spoken(it), ''))],
+      h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', phraseButton(it.en, ''))],
     back: [h('p', { class: 'fa' }, h('strong', {}, it.equiv)), h('p', {}, it.sens), example(it, ctx)],
   }),
 });

@@ -1,13 +1,13 @@
 // Pronunciation exercises (module "Prononciation", ?ex=…), for the sounds and
 // habits that trip up French speakers. Words are played with a human
-// recording when the dictionary has one, otherwise with the device's voice;
-// the next question's word is fetched while you answer the current one.
+// recording; the next question's word is fetched while you answer the current one.
 //  • paires: hear one word of a minimal pair (ship / sheep), pick it.
 //  • accent: tap the stressed syllable (PHOtograph, phoTOgrapher).
 //  • muettes: tap the silent letter (Knife, isLand).
 import { get } from './settings.js';
 import { h, live } from './dom.js';
 import { withSayIt } from './sayit.js';
+import { phraseButton } from './sentences.js';
 import { api } from './api.js';
 
 const STORE = 'dl.pron.v1';
@@ -144,11 +144,11 @@ function makeRun(kind) {
 
 const wordOf = (kind, q) => (kind === 'paires' ? q.target : q.w);
 
-let ctx = null; // { playWord(word, btn), speak(text, lang, btn), openWord(word) }
+let ctx = null; // { playWord(word, btn), openWord(word) }
 
-function listen(word, label, { speakOnly = false, practice = true } = {}) {
+function listen(word, label, { practice = true } = {}) {
   const b = h('button', { type: 'button', class: 'form-btn', 'aria-label': `Listen: « ${word} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), label);
-  b.addEventListener('click', () => (speakOnly ? ctx.speak(word, undefined, b) : ctx.playWord(word, b)));
+  b.addEventListener('click', () => ctx.playWord(word, b));
   // "Say it" too, except on the question itself (its score would give the answer away).
   return practice ? withSayIt(b, word) : b;
 }
@@ -208,8 +208,8 @@ function question(kind, run, done) {
         sylBtns.forEach((x, j) => { x.disabled = true; if (j === q.i) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
         const shown = q.syl.map((s2, j) => (j === q.i ? s2.toUpperCase() : s2)).join('·');
         finish(i === q.i, [
-          // Verbs: the device voice reads "to record", which puts the stress on the verb.
-          h('p', { class: 'row' }, listen(q.say || q.w, 'Listen', { speakOnly: Boolean(q.say) }), h('span', { class: 'stress', lang: 'en' }, shown)),
+          // Verbs: heard in a sentence, since "record" alone is the noun.
+          h('p', { class: 'row' }, q.say ? phraseButton(q.say) : listen(q.w, 'Listen'), h('span', { class: 'stress', lang: 'en' }, shown)),
           q.i === q.syl.length - 1 ? null : h('p', { class: 'itip' }, 'En français, l’accent tombe sur la dernière syllabe ; en anglais, il est souvent ailleurs, et la voyelle non accentuée s’affaiblit en /ə/.'),
           q.label ? h('p', { class: 'itip' }, 'Même orthographe, accent différent : sur la 1re syllabe pour le nom, la 2e pour le verbe.') : null,
           q.say ? null : wordLink(q.w),

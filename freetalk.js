@@ -5,7 +5,7 @@
 // Without any, the written scene goes on by itself (freetalk-brain.js).
 import { get, set } from './settings.js';
 import { h, stepDone, WHOLE } from './dom.js';
-import { sayButton } from './sentences.js';
+import { sayButton, lineButton } from './sentences.js';
 import { canRecognise, prepareRecognition, hearOnce } from './sayit.js';
 import { stopAudio } from './audio.js';
 import { scriptURL } from './trust.js';
@@ -210,7 +210,17 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     if (t) hints.replaceChildren(h('p', { class: 'note' }, t.goal), ...t.ok.map((a) => h('p', { lang: 'en' }, a, ' ', sayButton(a))));
   });
   const hints = h('div', { class: 'rphint fthint' });
-  const dock = h('form', { class: 'card rpdock' }, h('div', { class: 'row' }, mic), h('div', { class: 'row ftrow' }, field, h('button', { type: 'submit', class: 'ghost' }, 'Send')), status, h('div', { class: 'row' }, hint), hints);
+  let last = null; // their last line
+  const voice = (b, text) => { last = { b, text }; b.append(lineButton(text, lang)); };
+  // Nobody can record what an AI has just made up: it is there to be read, unless the learner prefers a machine's voice.
+  const aloud = get('robot') ? null : btn('link-btn', 'Entendre les réponses (voix de synthèse)', () => {
+    set('robot', true);
+    aloud.remove();
+    if (!last) return;
+    last.b.querySelector('.rpplay')?.remove();
+    voice(last.b, last.text);
+  });
+  const dock = h('form', { class: 'card rpdock' }, h('div', { class: 'row' }, mic), h('div', { class: 'row ftrow' }, field, h('button', { type: 'submit', class: 'ghost' }, 'Send')), status, h('div', { class: 'row' }, hint, aloud), hints);
   box.replaceChildren(sheet, log, dock);
   const down = () => dock.scrollIntoView({ block: 'nearest' });
 
@@ -220,12 +230,6 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     log.append(b);
     return { b, p };
   };
-  const voice = (b, text) => {
-    const again = h('button', { type: 'button', class: 'rpplay', 'aria-label': 'Listen again' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
-    again.addEventListener('click', () => ctx.speak(text, lang, again));
-    b.append(again);
-    if (get('autoplay')) ctx.speak(text, lang, again);
-  };
   const lock = (on, text = '') => { busy = on; mic.disabled = on; status.textContent = text; };
 
   const tip = (after, { why, better, ai }) => {
@@ -233,7 +237,7 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     if (fixes === 'off') return;
     if (better) notes.push({ better, why });
     if (fixes === 'end') return;
-    after.after(h('div', { class: 'fttip' }, why ? h('p', {}, why) : null, better ? h('p', {}, h('span', { class: 'note' }, ai === 'sound' ? '' : ai === 'net' ? 'Mieux\u00a0: ' : ai ? 'Suggestion\u00a0: ' : 'Par exemple\u00a0: '), h('b', { lang: 'en' }, better), ' ', sayButton(better)) : null));
+    after.after(h('div', { class: 'fttip' }, why ? h('p', {}, why) : null, better ? h('p', {}, h('span', { class: 'note' }, ai === 'sound' ? '' : ai === 'net' ? 'Mieux\u00a0: ' : ai ? 'Suggestion\u00a0: ' : 'Par exemple\u00a0: '), h('b', { lang: 'en' }, better), ' ', sayButton(better, { local: true })) : null));
   };
 
   // Misheard: take the sentence back, put it right, send it again.
@@ -361,7 +365,7 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
     stepDone('say', WHOLE, { score: done.size / scene.turns.length, level: scene.level });
     onEnd(stars);
     dock.replaceWith(h('div', { class: 'card gresult' }, h('div', { class: 'gbig' }, buttons.stars(stars)), h('p', { class: 'big-score' }, `${done.size} / ${scene.turns.length}`), h('p', {}, done.size === scene.turns.length ? 'Tous vos buts sont atteints !' : 'La conversation s’arrête ici. Rejouez pour atteindre les autres buts.')),
-      notes.length ? h('section', { class: 'card' }, h('h3', {}, 'À retenir'), notes.map((x) => h('div', { class: 'ftnote' }, h('p', { lang: 'en' }, x.better, ' ', sayButton(x.better)), x.why ? h('p', { class: 'note' }, x.why) : null))) : get('fixes') === 'off' ? null : h('p', { class: 'note' }, 'Rien à corriger cette fois.'),
+      notes.length ? h('section', { class: 'card' }, h('h3', {}, 'À retenir'), notes.map((x) => h('div', { class: 'ftnote' }, h('p', { lang: 'en' }, x.better, ' ', sayButton(x.better, { local: true })), x.why ? h('p', { class: 'note' }, x.why) : null))) : get('fixes') === 'off' ? null : h('p', { class: 'note' }, 'Rien à corriger cette fois.'),
       h('div', { class: 'row gmid' }, buttons.again(), buttons.menu()));
     log.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }

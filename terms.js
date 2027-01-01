@@ -5,7 +5,7 @@ import { get, set } from './settings.js';
 import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle, fold } from './bank.js';
 import { addReview, registerDeck } from './review.js';
-import { sayButton, loadSentences, sentenceList } from './sentences.js';
+import { sayButton, loadSentences, sentenceList, hasSentence } from './sentences.js';
 import { cardsWithSentences } from './realvoice.js';
 
 const STORE = 'dl.terms.v1';
@@ -92,6 +92,7 @@ export async function mountTerms(root, ctx) {
     atMenu = false;
     setUrl(p.id);
     const list = words(p);
+    findMute(list);
     const scenes = data.scenes.filter((s) => s.pack === p.id);
     const go = () => btn('primary big', 'Play →', () => { game(p); top(); });
     show(h('div', { class: 'gtop' }, ['Émotions', 'Amour'].includes(p.group) ? btn('link-btn', '← Le cœur', () => document.dispatchEvent(new CustomEvent('dl:lesson', { detail: { sub: 'heart', id: '' } }))) : btn('link-btn', '← Tous les thèmes', () => { menu(); top(); }), stars(progress().best[p.id] || 0)),
@@ -108,12 +109,14 @@ export async function mountTerms(root, ctx) {
   }
 
   // -------------------------------------------------------------- the game
+  const mute = new Set(); // expressions nobody says in our recordings: never asked by ear
+  const findMute = (list) => list.filter((t) => /\s/.test(t.en)).forEach((t) => hasSentence(t.en).then((yes) => { if (!yes) mute.add(t); }));
   function game(p) {
     const list = words(p);
     // One short sentence at a time: long ones make a tedious puzzle.
     const short = shuffle(p.say.filter((x) => x.en.split(' ').length <= 9 && !/[.?!] /.test(x.en))).slice(0, get('round') < 10 ? 1 : 3);
     const terms = shuffle([...list]).slice(0, get('round') - short.length);
-    const kinds = shuffle(terms.map((t, i) => ['gap', 'ear', 'fr', 'gap'][i % 4]));
+    const kinds = shuffle(terms.map((t, i) => (mute.has(t) && i % 4 === 1 ? 'fr' : ['gap', 'ear', 'fr', 'gap'][i % 4])));
     const qs = shuffle([...terms.map((t, i) => ({ t, k: kinds[i] })), ...short.map((x) => ({ x, k: 'order' }))]);
     const box = h('section', { class: 'card quiz' });
     let i = 0;
@@ -152,9 +155,9 @@ export async function mountTerms(root, ctx) {
         return b;
       });
       const play = k === 'ear' ? h('button', { type: 'button', class: 'form-btn big-play' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Listen') : null;
-      play?.addEventListener('click', () => (/\s/.test(t.en) ? ctx.speak(t.en, t.c === 'AU' ? 'en-AU' : t.c === 'UK' ? 'en-GB' : undefined, play) : ctx.playWord(t.en, play)));
+      play?.addEventListener('click', () => ctx.playWord(t.en, play, { quiet: true }));
       box.replaceChildren(...[count,
-        h('p', { class: 'fq' }, { gap: 'Complete the sentence.', ear: 'Listen. What does it mean?', fr: 'How do you say it?' }[k]),
+        h('p', { class: 'fq' }, { gap: 'Complete the sentence.', ear: /\s/.test(t.en) ? 'Listen to the sentence. Which of these is in it?' : 'Listen. What does it mean?', fr: 'How do you say it?' }[k]),
         k === 'gap' ? h('div', {}, h('p', { class: 'qsentence', lang: 'en' }, blank(t)), h('p', { class: 'note' }, t.fr, ' ', flag(t))) : k === 'fr' ? h('p', { class: 'qsentence' }, t.fr, ' ', flag(t)) : h('div', { class: 'row' }, play),
         h('div', { class: 'opts' }, buttons), after].filter(Boolean));
       if (play && get('autoplay')) setTimeout(() => { if (play.isConnected) play.click(); }, 150);

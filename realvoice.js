@@ -3,6 +3,8 @@
 //  • cards.json: the sentences of a card ("idioms|call-it-a-day");
 //  • voices.json: the app's own sentences that someone has recorded word for
 //    word, and the ones we know nobody has (no need to look for them);
+//  • near.json: for a text nobody has recorded, a real recorded sentence close
+//    to it, or one that contains the word or the expression;
 //  • sents/ab.json: sentences for the dictionary's common words (in ab…).
 // race(): our copy and Tatoeba, the first to answer wins.
 // No DOM here: the build scripts use textKey() and hash() too.
@@ -15,6 +17,7 @@ export const hash = (t) => { let x = 2166136261; for (let i = 0; i < t.length; i
 const once = (file) => { let p = null; return () => (p ??= fetch(file).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch((e) => { p = null; throw e; })); };
 const cardsFile = once('cards.json');
 const voicesFile = once('voices.json');
+const nearFile = once('near.json');
 const page = (id) => `https://tatoeba.org/fr/sentences/show/${id}`;
 const audio = (d, [id, who, lic], here = true) => ({ id, ...(here ? { file: `voices/${id}.mp3` } : {}), url: `https://api.tatoeba.org/v1/audios/${id}/file`, author: d.who[who], license: d.lic[lic] });
 
@@ -30,14 +33,54 @@ export async function cardSentences(card) {
 export const cardsWithSentences = () => cardsFile().then((d) => new Set(Object.keys(d.cards))).catch(() => new Set());
 
 let none = null;
+const said = (d, text) => {
+  const k = textKey(text);
+  if (!Object.hasOwn(d.say, k)) return null;
+  const [id, ...a] = d.say[k];
+  return { id, en: text, page: page(id), audio: audio(d, a) };
+};
 /** Someone's recording of exactly this text; null: nobody has one; undefined: not a text of the app. */
 export async function voiceOf(text) {
   let d;
   try { d = await voicesFile(); } catch { return undefined; }
-  const k = textKey(text);
-  if (Object.hasOwn(d.say, k)) { const [id, ...a] = d.say[k]; return { id, en: text, page: page(id), audio: audio(d, a) }; }
   none ??= new Set(d.none.split(' '));
-  return none.has(hash(k)) ? null : undefined;
+  return said(d, text) || (none.has(hash(textKey(text))) ? null : undefined);
+}
+
+/** The sentences of a text. */
+export const pieces = (text) => String(text).split(/(?<=[.!?…])\s+/).filter((x) => textKey(x));
+/**
+ * A text cut into bits that are all recorded, the longest first: « Hi! » +
+ * « What can I get you? ». find(bit) gives its recording; null when one is missing.
+ */
+export function cut(text, find) {
+  const whole = find(text);
+  if (whole) return [whole];
+  const p = pieces(text);
+  const from = (i) => {
+    if (i === p.length) return [];
+    for (let j = p.length; j > i; j--) {
+      const one = find(p.slice(i, j).join(' '));
+      const rest = one && from(j);
+      if (rest) return [one, ...rest];
+    }
+    return null;
+  };
+  return p.length > 1 && p.length < 7 ? from(0) : null;
+}
+/** The recordings that say this text from beginning to end, in order; null when a part has none. */
+export async function voicesOf(text) {
+  const d = await voicesFile();
+  return cut(text, (t) => said(d, t));
+}
+/** A recorded sentence close to this text, or that contains this word or expression; null when we have none. */
+export async function nearOf(text) {
+  let d;
+  try { d = await nearFile(); } catch { return null; }
+  const k = hash(textKey(text));
+  if (!Object.hasOwn(d.near, k)) return null;
+  const [id, en, fr, aid, who, lic, ours] = d.near[k];
+  return { id, en, fr, page: page(id), audio: { ...audio(d, [aid, who, lic], Boolean(ours)), fast: `https://audio.tatoeba.org/sentences/eng/${id}.mp3` } };
 }
 
 const sents = new Map();

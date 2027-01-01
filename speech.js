@@ -111,7 +111,7 @@ function dictQuestion(ctx, render) {
   play.addEventListener('click', async () => {
     run.plays++;
     const rec = await ctx.playSentence(it.en, play);
-    voice.textContent = rec ? `Human voice: ${rec.audio.author || 'anonymous'} (${rec.audio.license}), Tatoeba` : 'Device voice (synthesised)';
+    voice.textContent = rec ? `Human voice: ${rec.audio.author || 'anonymous'} (${rec.audio.license}), Tatoeba` : 'The recording can’t be reached right now.';
     play.lastChild.textContent = 'Listen again';
   });
   const input = h('input', { type: 'text', class: 'dinput', lang: 'en', placeholder: 'Write what you hear…', 'aria-label': 'What you hear', autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'false', enterkeyhint: 'done' });

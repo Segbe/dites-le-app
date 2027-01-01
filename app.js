@@ -24,8 +24,8 @@ import { resume } from './ownai-panel.js';
 import { mountPage, pageTitle, welcome } from './pages.js';
 import { initSoundMap, openLesson } from './soundmap.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
-import { playUrl, speak, stopAudio, isSlow, setSlow } from './audio.js';
-import { humanSentences, sayButton, loadSentences, playSentence, findRecording, within } from './sentences.js';
+import { playUrl, speak, canSpeak, stopAudio, isSlow, setSlow } from './audio.js';
+import { humanSentences, sayButton, loadSentences, playSentence, playInSentence, hasSentence, findRecording, within, notice } from './sentences.js';
 import { preloadImages } from './prefetch.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
 const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
@@ -188,8 +188,14 @@ function entryPage(word) {
         return [i ? ' · ' : '', url ? h('a', { href: url, rel: 'noopener noreferrer' }, name || a.source) : name || a.source, a.license ? ` (${a.license})` : ''];
       }), ' · auteurs et licences sur Wikimedia Commons.'));
     } else {
-      setListen(play('Listen', 'device voice', () => speak(d.word)));
-      put(voices, h('p', { class: 'src' }, 'Pas encore d’enregistrement humain pour ce mot : voix de l’appareil.'));
+      const robot = canSpeak() ? play('Listen', 'device voice', () => speak(d.word)) : null;
+      setListen(...[robot].filter(Boolean));
+      put(voices, h('p', { class: 'src' }, 'Personne n’a encore enregistré ce mot seul. ', robot ? 'C’est la voix de synthèse de votre appareil qui le lit.' : null));
+      // Heard in a real sentence, if we have one.
+      hasSentence(d.word).then((yes) => {
+        if (!yes || d.word !== title.textContent) return;
+        setListen(...[play('In a sentence', 'voix humaine', (b) => playInSentence(d.word, b)), robot].filter(Boolean));
+      });
     }
     if (d.tips.length) {
       put(tips, h('section', { class: 'tips card' },
@@ -516,10 +522,9 @@ function showModule(name) {
 }
 
 /**
- * Play a word with a human recording when the dictionary has one, else the
- * device voice. Sound starts within 1.2 s: if the dictionary is slow, the
- * device voice plays now and the lookup finishes in the background (cached),
- * so the next tap gets the human voice.
+ * Play a word with a human recording: of the word alone when the dictionary
+ * has one, else of a sentence that has it. The device's voice only speaks if
+ * the learner asked for it. quiet: the sentence isn't shown (games).
  */
 const wordLookups = new Map();
 function lookupWord(word) {
@@ -530,13 +535,27 @@ function lookupWord(word) {
   }
   return wordLookups.get(word);
 }
-async function playWord(word, btn) {
+async function playWord(word, btn, { quiet = false } = {}) {
   btn?.classList.add('busy');
-  const all = await within(lookupWord(word), 1200);
-  const a = all?.find((x) => x.accent === get('accent').slice(3).toLowerCase().replace('gb', 'uk')) || all?.[0];
+  const voice = async (w) => { const all = await within(lookupWord(w), 8000); return all?.find((x) => x.accent === get('accent').slice(3).toLowerCase().replace('gb', 'uk')) || all?.[0]; };
+  // « to book », « a bargain », « got (UK) »: the word itself is the one recorded.
+  const bare = word.replace(/^(?:to|an?|the) (?=\S)/i, '').replace(/ \(.*\)$/, '');
+  const one = /\s/.test(bare) ? null : await voice(bare);
+  const a = one || await voice(word) || null;
+  if (a) { btn?.classList.remove('busy'); return playUrl(api.audioSources(a), btn); }
+  if (await playInSentence(word, btn, { quiet })) { btn?.classList.remove('busy'); return true; }
+  // Nobody says the whole expression: its words, one after the other.
+  const words = bare.split(/[\s-]+/);
+  const each = words.length > 1 && words.length < 5 ? await Promise.all(words.map(voice)) : [];
   btn?.classList.remove('busy');
-  if (a) return playUrl(api.audioSources(a), btn);
-  speak(word, undefined, btn);
+  if (each.length && each.every(Boolean)) {
+    const [first, ...rest] = each.map((x) => api.audioSources(x));
+    if (!quiet) notice(h('b', {}, 'Mot par mot : '), h('span', { lang: 'en' }, words.join(' · ')));
+    return playUrl(first, btn, rest);
+  }
+  if (canSpeak()) return speak(word, undefined, btn);
+  if (!quiet) notice('Personne n’a encore enregistré « ', h('span', { lang: 'en' }, word), ' ».');
+  return false;
 }
 
 let verbsMounted = false;
