@@ -25,6 +25,7 @@ import { mountPage, pageTitle, welcome } from './pages.js';
 import { initSoundMap, openLesson } from './soundmap.js';
 import { pronMenu, mountPronPractice } from './pronpractice.js';
 import { playUrl, speak, canSpeak, stopAudio, isSlow, setSlow } from './audio.js';
+import { voiceOf as recorded } from './realvoice.js';
 import { humanSentences, sayButton, loadSentences, playSentence, playInSentence, hasSentence, findRecording, within, notice } from './sentences.js';
 import { preloadImages } from './prefetch.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
@@ -538,6 +539,8 @@ function lookupWord(word) {
 async function playWord(word, btn, { quiet = false } = {}) {
   btn?.classList.add('busy');
   const voice = async (w) => { const all = await within(lookupWord(w), 8000); return all?.find((x) => x.accent === get('accent').slice(3).toLowerCase().replace('gb', 'uk')) || all?.[0]; };
+  const ours = await recorded(word);
+  if (ours) { btn?.classList.remove('busy'); return playUrl([ours.audio.file], btn); }
   // « to book », « a bargain », « got (UK) »: the word itself is the one recorded.
   const bare = word.replace(/^(?:to|an?|the) (?=\S)/i, '').replace(/ \(.*\)$/, '');
   const one = /\s/.test(bare) ? null : await voice(bare);

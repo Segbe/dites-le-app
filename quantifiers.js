@@ -148,7 +148,8 @@ export async function mountQuantifiers(root, ctx) {
           gap.classList.add('filled');
           const next = btn('primary', i + 1 < list.length ? 'Next →' : 'Finish', () => { i++; step(); top(); });
           after.replaceChildren(h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Right!' : 'Not quite.'),
-            h('p', { class: 'gsol', lang: 'en' }, h('strong', {}, q.full), ' ', ctx.sayButton(q.full)),
+            h('p', { class: 'gsol', lang: 'en' }, h('strong', {}, q.full)),
+            h('p', { class: 'gex', lang: 'en' }, h('span', {}, rich(use.ex)), ' ', ctx.sayButton(bare(use.ex))), // one that a person says
             h('p', { class: 'qrule' }, h('strong', { lang: 'en' }, item.en), ' ', pill(use)),
             h('p', { class: 'qnote', lang: 'fr' }, item.note),
             h('div', { class: 'row' }, next));

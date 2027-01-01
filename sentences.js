@@ -12,7 +12,7 @@ import { h } from './dom.js';
 import { api } from './api.js';
 import { playUrl, speak, canSpeak } from './audio.js';
 import { sayIt, withSayIt } from './sayit.js';
-import { cardSentences, voiceOf, voicesOf, nearOf, wordSentences, race } from './realvoice.js';
+import { cardSentences, voiceOf, voicesOf, nearOf, slangIn, wordSentences, race } from './realvoice.js';
 import { get } from './settings.js';
 
 const https = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
@@ -55,6 +55,23 @@ export async function voicesFor(text, { local = false } = {}) {
 const playAll = (recs, btn) => { const [first, ...rest] = recs.map((r) => api.sentenceSources(r)); return playUrl(first, btn, rest); };
 const who = (recs) => [...new Set(recs.map((r) => `${r.audio.author || 'anonyme'} (${r.audio.license})`))].join(', ');
 
+/** « Australian voice »: for a word recorded in its own country. */
+const where = { AU: 'Australian voice', UK: 'British voice' };
+const credit = (recs) => `Voix : ${who(recs)}, via ${recs[0].site || 'Tatoeba'}`;
+/** Nobody says the whole sentence, but its slang has a voice: « arvo ». */
+function slangButtons(text) {
+  const box = h('span', { class: 'slang', hidden: true });
+  slangIn(text).then((l) => {
+    box.append(...l.map((r) => {
+      const b = h('button', { type: 'button', class: 'say', title: credit([r]), 'aria-label': `Listen: « ${r.en} », ${where[r.accent]}` }, h('span', {}, `“${r.en}”`), h('small', {}, where[r.accent]));
+      b.addEventListener('click', () => playAll([r], b));
+      return b;
+    }));
+    box.hidden = !l.length;
+  });
+  return box;
+}
+
 const LOOK = 8000; // looking for a recording takes a second or two, never longer
 /**
  * Play exactly this sentence, said by a person; the device's voice only if the
@@ -81,10 +98,10 @@ export function sayButton(text, { local = false, practice = true } = {}) {
   const ready = voicesFor(text, { local });
   const name = { same: 'listen', near: practice ? 'hear a similar one' : 'hear it in a sentence', robot: 'listen · device voice', ask: 'listen' };
   ready.then(({ how, recs }) => {
-    if (how === 'none') { b.remove(); return; }
-    label.textContent = name[how];
+    if (how === 'none') { b.replaceWith(slangButtons(text)); return; }
+    label.textContent = recs[0]?.accent ? `listen · ${where[recs[0].accent]}` : name[how];
     if (how === 'near') b.setAttribute('aria-label', `Hear a similar sentence: ${recs[0].en}`);
-    if (how === 'same') b.title = `Voix : ${who(recs)}, via Tatoeba`;
+    if (how === 'same') b.title = credit(recs);
     b.hidden = false;
   });
   b.addEventListener('click', async () => {
@@ -124,7 +141,11 @@ export function phraseButton(text, label = 'Listen') {
   const word = h('span', {}, label);
   const b = h('button', { type: 'button', class: 'form-btn', hidden: true, 'aria-label': `Listen: « ${text} »` }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), word);
   const ready = voicesFor(text, { local: true });
-  ready.then(({ how }) => { b.hidden = how === 'none'; if (how === 'near' && label) word.textContent = 'In a sentence'; });
+  ready.then(({ how, recs }) => {
+    b.hidden = how === 'none';
+    if (how === 'near' && label) word.textContent = 'In a sentence';
+    if (how === 'same') b.title = credit(recs);
+  });
   b.addEventListener('click', async () => {
     const { how, recs } = await ready;
     if (how === 'same') playAll(recs, b); else if (how === 'near') playInSentence(text, b); else speak(text, undefined, b);
@@ -141,7 +162,7 @@ export function lineButton(text, lang) {
   const b = h('button', { type: 'button', class: 'rpplay', hidden: true, 'aria-label': 'Listen again' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }));
   const play = (recs) => (recs ? playAll(recs, b) : speak(text, lang, b));
   voicesOf(text).catch(() => null).then((recs) => {
-    if (!recs && !canSpeak()) return;
+    if (!recs && !canSpeak()) { b.replaceWith(slangButtons(text)); return; }
     b.hidden = false;
     b.addEventListener('click', () => play(recs));
     if (get('autoplay') && b.isConnected) play(recs);

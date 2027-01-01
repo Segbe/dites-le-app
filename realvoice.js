@@ -37,8 +37,27 @@ const said = (d, text) => {
   const k = textKey(text);
   if (!Object.hasOwn(d.say, k)) return null;
   const [id, ...a] = d.say[k];
+  // A word or an expression said alone, from Wikimedia Commons: no sentence number, but an accent and a file name.
+  if (!id) return { id: 0, en: text, site: 'Wikimedia Commons', accent: a[3], page: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(a[4].replace(/ /g, '_'))}`, audio: { file: `voices/${a[0]}.mp3`, author: d.who[a[1]], license: d.lic[a[2]] } };
   return { id, en: text, page: page(id), audio: audio(d, a) };
 };
+/** Every word and expression recorded alone, with its credits (for the page of sources). */
+export async function wordVoices() {
+  const d = await voicesFile();
+  return Object.keys(d.say).filter((k) => !d.say[k][0]).sort().map((k) => said(d, k));
+}
+/** The British and Australian expressions of a text that someone has recorded alone (arvo, no worries…), in order. */
+export async function slangIn(text) {
+  let d;
+  try { d = await voicesFile(); } catch { return []; }
+  const t = ` ${textKey(text)} `;
+  const found = [];
+  for (const w of d.slang) { // longest first
+    const at = t.indexOf(` ${w} `);
+    if (at >= 0 && !found.some((x) => x.w.includes(w))) found.push({ w, at });
+  }
+  return found.sort((a, b) => a.at - b.at).slice(0, 3).map(({ w }) => said(d, w));
+}
 /** Someone's recording of exactly this text; null: nobody has one; undefined: not a text of the app. */
 export async function voiceOf(text) {
   let d;

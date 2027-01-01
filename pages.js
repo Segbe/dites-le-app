@@ -1,6 +1,7 @@
 // The plain pages: sources and licences, legal notices, code of conduct; and
 // the short welcome shown once. Reached from the footer (?m=infos&p=…).
 import { h } from './dom.js';
+import { wordVoices } from './realvoice.js';
 
 const ME = 'https://sites.google.com/view/rosnelsessinou'; // the owner's page, with an e-mail address
 const REPO = 'https://github.com/Segbe/dites-le-app';
@@ -24,6 +25,20 @@ const SUMMARY = [
 ];
 const summary = () => h('ul', { class: 'csum' }, SUMMARY.map(([b, t]) => h('li', {}, h('b', {}, b), ' ', t)));
 
+/** The voices of Wikimedia Commons shipped with the app, one by one: file, author, licence. */
+function voiceList() {
+  const box = h('ul', {});
+  const el = h('details', {}, h('summary', {}, 'Ces voix, une par une'), box);
+  el.addEventListener('toggle', async () => {
+    if (!el.open || box.childElementCount) return;
+    try {
+      const l = await wordVoices();
+      box.replaceChildren(...l.map((r) => h('li', {}, a(r.page, r.en), ` : ${r.audio.author}, ${r.audio.license}`)));
+    } catch { box.replaceChildren(h('li', {}, 'La liste n’a pas pu s’ouvrir. Réessayez quand vous serez en ligne.')); }
+  });
+  return el;
+}
+
 const PAGES = {
   sources: ['Sources et licences', () => [
     sec('Le dictionnaire',
@@ -32,7 +47,7 @@ const PAGES = {
         [a('https://ouvert.canada.ca/data/fr/dataset/94fc74d6-9b9a-4c2e-9c6c-45a5092453aa', 'TERMIUM Plus®'), ', la banque de données terminologiques et linguistiques du gouvernement du Canada : équivalents officiels (✓) et définitions. Contient de l’information visée par la ', a('https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada', 'Licence du gouvernement ouvert – Canada'), '.'],
         [a('http://www.lexique.org', 'Lexique 3'), ' (CC BY-SA) : fréquence des mots français.'],
         'Larousse, Oxford, Cambridge, Collins et Merriam-Webster sont protégés par le droit d’auteur : rien n’en est copié, chaque mot a un lien vers leur page. Les noms français des sens les plus courants sont de nous.',
-        [a('https://commons.wikimedia.org', 'Wikimedia Commons'), ' et ', a('https://lingualibre.org', 'Lingua Libre'), ' : voix humaines. L’auteur et la licence sont indiqués sous chaque mot.'],
+        [a('https://commons.wikimedia.org', 'Wikimedia Commons'), ' et ', a('https://lingualibre.org', 'Lingua Libre'), ' : voix humaines. L’auteur et la licence sont indiqués sous chaque mot. Les mots et expressions dits seuls par des voix australiennes et britanniques, dont beaucoup de Commander Keane (CC BY-SA 4.0), sont copiés dans l’app : convertis en MP3, silences coupés et volume égalisé.', voiceList()],
         [a('https://github.com/cmusphinx/cmudict', 'CMUdict'), ' : prononciations américaines.'],
         [a('https://tatoeba.org', 'Tatoeba'), ' : phrases dites par de vraies personnes. Quand la traduction manque ou nous semble fausse, c’est la nôtre. Une partie des voix est copiée telle quelle dans l’app, chacune avec son auteur et sa licence. Quand personne n’a enregistré une phrase, l’app vous en fait entendre une proche, et vous montre laquelle. Aucune voix de synthèse, sauf si vous l’activez dans les réglages.'],
         [a('https://archive.org/details/tv', 'Internet Archive'), ' et ', a('https://joinpeertube.org', 'PeerTube'), ' : extraits vidéo.'])),
