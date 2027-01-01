@@ -350,8 +350,11 @@ export async function mountPictures(root, ctx) {
   }
 
   // &l=2: straight into a round of that level (the daily path).
-  const want = data.levels.find((x) => String(x.level) === new URLSearchParams(location.search).get('l'));
-  if (want) { placeUrl(root, '?m=atelier&s=pictures'); start({ level: want.level }); } else menu();
+  // &l=fruitveg: a theme (the quiz at the end of a word's page).
+  const l = new URLSearchParams(location.search).get('l');
+  const want = data.levels.find((x) => String(x.level) === l);
+  const topic = data.themes.find((x) => x.id === l);
+  if (want || topic) { placeUrl(root, '?m=atelier&s=pictures'); start(want ? { level: want.level } : { theme: topic.id }); } else menu();
   // Another module is open: the clock stops, and the same picture waits.
   const pause = () => {
     const g = state.game;

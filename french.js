@@ -101,6 +101,8 @@ export async function english(word) {
   const all = low && await file(`defs/${shard(low)}.json`, (r) => r.json());
   return all && Object.hasOwn(all, low) ? all[low] : null;
 }
+/** All the English words of the app that start like this one. */
+export const sameFile = async (word) => Object.keys(await file(`defs/${shard(word)}.json`, (r) => r.json()) || {});
 /** WordNet's definitions of the first of these words that has some. */
 export async function definitions(...words) {
   for (const w of words) { const x = await english(w); if (x?.d) return { word: w.toLowerCase(), list: x.d }; }

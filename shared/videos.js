@@ -49,21 +49,26 @@ export function parseGdeltClips(data, word, wrapThumb = (u) => u) {
 
 // The Internet Archive's own caption search (the one behind archive.org/details/tv).
 // Primary source: GDELT's TV API has been unreliable.
-export function archiveTvUrl(word, hits = 30) {
-  const p = new URLSearchParams({ service_backend: 'tvs', user_query: `"${word.toLowerCase().replace(/"/g, '')}"`, hits_per_page: String(hits) });
+// English broadcasts only: the archive also has Indonesian, Chinese or Thai
+// channels with translated captions, which used to fill the whole first page.
+export function archiveTvUrl(word, hits = 50) {
+  const p = new URLSearchParams({
+    service_backend: 'tvs', user_query: `"${word.toLowerCase().replace(/"/g, '')}"`, hits_per_page: String(hits),
+    filter_map: JSON.stringify({ languageSorter: { English: 'inc' } }), aggregations: 'false',
+  });
   return `https://archive.org/services/search/beta/page_production/?${p}`;
 }
 
 /**
  * Caption excerpt centred on the match: about `span` words each side. The
- * search marks matched words with {{{…}}}; the first mark is the centre
- * (works for phrases and conjugated forms too).
+ * search marks matched words with {{{…}}}; the word itself is the centre, or
+ * else the first mark (a phrase, « vegetables » for « vegetable »).
  */
 function excerptAround(text, wordRe, span = 14) {
   const marked = clean(String(text), 4000).split(' ');
-  let i = marked.findIndex((w) => w.includes('{{{'));
   const words = marked.map((w) => w.replace(/\{\{\{|\}\}\}/g, ''));
-  if (i < 0) i = words.findIndex((w) => wordRe.test(w.replace(/^[^\w']+|[^\w']+$/g, '')));
+  let i = words.findIndex((w) => wordRe.test(w.replace(/^[^\w']+|[^\w']+$/g, '')));
+  if (i < 0) i = marked.findIndex((w) => w.includes('{{{'));
   if (i < 0) return '';
   const a = Math.max(0, i - span);
   const b = Math.min(words.length, i + span + 1);
@@ -73,6 +78,12 @@ function excerptAround(text, wordRe, span = 14) {
   return out.slice(0, 300);
 }
 
+/** Is one of the marked words the same word with another ending? */
+const near = (raw, w) => {
+  const stem = w.toLowerCase().replace(/[ey]$/, '');
+  return [...raw.matchAll(/\{\{\{([^{}]+)\}\}\}/g)].some(([, m]) => new RegExp(`^${stem}(?:e|es|s|d|ed|ies|ied|ing|'s)?$`, 'i').test(m.trim()));
+};
+
 export function parseArchiveTv(data, word, wrapThumb = (u) => u) {
   const w = word.replace(/[^a-zA-Z' -]/g, '');
   const wordRe = new RegExp(`^${w.replace(/ /g, '\\s+')}$`, 'i');
@@ -80,6 +91,7 @@ export function parseArchiveTv(data, word, wrapThumb = (u) => u) {
   const hits = data?.response?.body?.hits?.hits;
   const seenShows = new Set();
   const out = [];
+  const forms = [];
   for (const hit of Array.isArray(hits) ? hits : []) {
     const f = hit?.fields || {};
     const id = String(f.identifier || '');
@@ -89,8 +101,10 @@ export function parseArchiveTv(data, word, wrapThumb = (u) => u) {
     if (!Number.isInteger(start) || start < 0 || start > 400000) continue;
     const raw = (Array.isArray(hit.highlight?.text) ? hit.highlight.text : []).join(' ');
     let snippet = excerptAround(raw, wordRe);
-    // A single word must appear as such; a phrase may be conjugated (marked by the search).
-    if (!snippet || (!w.includes(' ') && !anyRe.test(snippet)) || SENSITIVE.test(raw)) continue;
+    // The word itself is best; its other forms (« vegetables »), marked by the search, are welcome after it.
+    if (!snippet || SENSITIVE.test(raw)) continue;
+    const same = anyRe.test(snippet);
+    if (!same && !w.includes(' ') && !near(raw, w)) continue; // not « universe » for « university »
     snippet = snippet.charAt(0).toUpperCase() + snippet.slice(1);
     seenShows.add(id);
     const end = start + 60;
@@ -98,7 +112,7 @@ export function parseArchiveTv(data, word, wrapThumb = (u) => u) {
     const date = typeof f.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(f.date) ? f.date.slice(0, 10) : '';
     const title = clean(String(f.title || '').split(' : ')[0], 80);
     const creator = clean((Array.isArray(f.creator) ? f.creator[0] : f.creator) || '', 40);
-    out.push({
+    (same ? out : forms).push({
       source: 'tv',
       id,
       title: title || 'Journal télévisé',
@@ -114,7 +128,7 @@ export function parseArchiveTv(data, word, wrapThumb = (u) => u) {
     });
     if (out.length >= 6) break;
   }
-  return out;
+  return [...out, ...forms].slice(0, 6);
 }
 
 /** Search the Internet Archive's TV News Archive directly (fallback link). */
@@ -162,7 +176,9 @@ export function parseSepia(data, topic, hosts, wrapThumb = (u) => u) {
     if (seconds > 20 * 60) continue;
     let thumb = '';
     try {
-      const t = new URL(String(v.thumbnailUrl || v.previewUrl || ''));
+      // The picture on its own server, not through the search engine's.
+      const own = /^\/[A-Za-z0-9_.\/-]{5,200}$/.test(v.thumbnailPath || '') ? `https://${embed.hostname}${v.thumbnailPath}` : '';
+      const t = new URL(own || String(v.thumbnailUrl || v.previewUrl || ''));
       if (t.protocol === 'https:' && hosts.has(t.hostname)) thumb = wrapThumb(t.href);
     } catch { /* no thumbnail */ }
     out.push({
@@ -182,8 +198,9 @@ export function parseSepia(data, topic, hosts, wrapThumb = (u) => u) {
   return out;
 }
 
-export function sepiaUrl(topic) {
-  const q = new URLSearchParams({ search: topic.q, count: '30', sort: '-match', nsfw: 'false' });
+/** hosts: the trusted ones. With one, only it is searched: the others fill the first page. */
+export function sepiaUrl(topic, hosts = new Set()) {
+  const q = new URLSearchParams({ search: topic.q, count: '30', sort: '-match', nsfw: 'false', ...(hosts.size === 1 ? { host: [...hosts][0] } : {}) });
   return `https://sepiasearch.org/api/v1/search/videos?${q}`;
 }
 

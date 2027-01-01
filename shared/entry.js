@@ -27,6 +27,9 @@ export function buildEntry({ word, wiki, free, enw = null, cmu, wikiFailed = fal
   for (const p of enw?.ipa || []) pushIpa(p.text, p.accent, 'Wiktionary');
   for (const p of free?.ipa || []) pushIpa(p.text, p.accent, 'Wiktionary');
   for (const p of wiki?.ipa || []) pushIpa(p.text, accentFromFile('', p.label).accent, 'Wiktionnaire');
+  // Transcriptions of Indian English (ʈ, ɖ) would teach another accent than the recordings.
+  const usual = ipa.filter((x) => !/[ʈɖ]/.test(x.text));
+  if (usual.length || cmu) ipa.splice(0, ipa.length, ...usual);
   if (cmu && !ipa.length) pushIpa(cmu, 'us', 'CMUdict');
   ipa.sort((a, b) => (ACCENT_ORDER[a.accent] ?? 9) - (ACCENT_ORDER[b.accent] ?? 9));
 

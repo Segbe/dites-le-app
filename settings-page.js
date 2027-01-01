@@ -14,7 +14,7 @@ const shown = (s) => !s.site || api.edition === 'static';
 /** One setting. quick: in the side tab (short words, no explanation). */
 export function row(s, quick = false) {
   const id = `${quick ? 'quick' : 'set'}-${s.id}`;
-  const box = h('div', { class: 'segs setopts', role: 'radiogroup', 'aria-labelledby': id });
+  const box = h('div', { class: `segs setopts${s.dots ? ' dots' : ''}`, role: 'radiogroup', 'aria-labelledby': id });
   const state = h('p', { class: 'note setask' }, 'Pas encore choisi : l’app vous le demandera.');
   const extra = h('div', { class: 'setpanel' });
   const paint = () => {
@@ -27,6 +27,7 @@ export function row(s, quick = false) {
   for (const [v, label] of s.options) {
     const b = h('button', { type: 'button', class: 'seg', role: 'radio', 'data-v': String(v) }, (quick && s.quick[v]) || label);
     b.value0 = v;
+    if (s.dots && v !== s.def) b.dataset.colour = v;
     b.addEventListener('click', () => set(s.id, v));
     box.append(b);
   }

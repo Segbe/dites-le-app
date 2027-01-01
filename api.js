@@ -150,7 +150,7 @@ export const api = {
     const clips = getJson(archiveTvUrl(word), null, 3_000_000, 8000).then((d) => parseArchiveTv(d, word)).catch(() => [])
       .then((c) => (c.length ? c : getJson(gdeltUrl(word), null, 1_500_000, 5000).then((d) => parseGdeltClips(d, word)).catch(() => [])));
     const lessons = Promise.all(topicsFor(word, ipa ? [ipa] : []).map((t) =>
-      getJson(sepiaUrl(t), null, 2_000_000).then((d) => parseSepia(d, t, PEERTUBE_HOSTS)).catch(() => []))).then((r) => {
+      getJson(sepiaUrl(t, PEERTUBE_HOSTS), null, 2_000_000).then((d) => parseSepia(d, t, PEERTUBE_HOSTS)).catch(() => []))).then((r) => {
       const seen = new Set();
       return r.flat().filter((v) => !seen.has(v.id) && seen.add(v.id)).slice(0, 6);
     });

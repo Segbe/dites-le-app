@@ -25,6 +25,7 @@ export const GROUPS = [
  * panel    { value: name }: more to fill in when this value is chosen
  *          (PANELS in settings-page.js)
  * quick    also in the side tab (quick.js); { value: shorter word } when needed
+ * dots     the values are colours: a dot each (style.css, [data-colour])
  * old()    a value kept by an earlier version, read once
  */
 export const SETTINGS = [
@@ -78,6 +79,9 @@ export const SETTINGS = [
   { id: 'remind', group: 'daily', label: 'Me rappeler de sauvegarder mes progrès', def: 21,
     options: [[7, 'Chaque semaine'], [21, 'Toutes les 3 semaines'], [0, 'Jamais']] },
 
+  { id: 'colour', group: 'look', label: 'Votre couleur', def: 'marine', quick: {}, dots: true,
+    help: 'La teinte s’ajuste seule pour que le texte reste lisible, en clair comme en sombre.',
+    options: [['marine', 'Marine'], ['ciel', 'Ciel'], ['turquoise', 'Lagon'], ['vert', 'Vert'], ['olive', 'Olive'], ['dore', 'Doré'], ['orange', 'Orange'], ['rouge', 'Rouge'], ['rose', 'Rose'], ['violet', 'Violet'], ['marron', 'Marron'], ['gris', 'Gris']] },
   { id: 'theme', group: 'look', label: 'Thème', def: 'auto', quick: { auto: 'Auto' },
     options: [['light', 'Clair'], ['dark', 'Sombre'], ['auto', 'Comme le téléphone']], old: (read) => read('dl.theme.v1') },
   { id: 'country', group: 'look', label: 'Vocabulaire de quel pays ?', def: '',

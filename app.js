@@ -28,6 +28,7 @@ import { playUrl, speak, canSpeak, stopAudio, isSlow, setSlow } from './audio.js
 import { voiceOf as recorded } from './realvoice.js';
 import { humanSentences, sayButton, loadSentences, playSentence, playInSentence, hasSentence, findRecording, within, notice } from './sentences.js';
 import { preloadImages } from './prefetch.js';
+import { wordQuiz } from './wordquiz.js';
 const WORD_RE = /^[A-Za-z](?:[A-Za-z'’-]|\s(?=[A-Za-z])){0,47}$/;
 const VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
 
@@ -108,7 +109,7 @@ function entryPage(word) {
   const accLabel = { uk: 'UK', us: 'US', au: 'AU', ca: 'CA', ie: 'IE', nz: 'NZ', sc: 'SC' };
   const slot = (cls) => h('div', { class: cls, hidden: true });
   const put = (el, ...kids) => { el.replaceChildren(...kids.flat(5).filter(Boolean)); el.hidden = !el.childNodes.length; };
-  const [sw, prons, bref, fr, tips, reference, en, phrases, videos, voices, sources] = ['', 'prons', '', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6', '', ''].map(slot);
+  const [sw, prons, bref, fr, tips, reference, en, phrases, videos, quiz, voices, sources] = ['', 'prons', '', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'wqslot', '', ''].map(slot);
   const title = h('h1', { class: 'word', lang: 'en' }, word);
   const listen = h('div', { class: 'listen' });
   const openFr = (w) => go(w, 'fr');
@@ -139,23 +140,27 @@ function entryPage(word) {
   /** Broad transcriptions only: « laɪt », not « ɫɐɪ̯ʔ ». */
   const plain = (list) => {
     const seen = new Set();
-    const l = list.map((p) => ({ ...p, text: p.text.replace(/\u032f/g, '') }));
+    const l = list.map((p) => ({ ...p, text: p.text.replace(/[\u032f\u035c\u0361.]/g, '') })); // « d͡ʒ », « vɛ.dʒə »: the same sounds
     const broad = l.filter((p) => !/[ɫʔ\u0300-\u036f]/.test(p.text));
     return (broad.length ? broad : l).filter((p) => { const k = p.text.replace(/[ˈˌ.]/g, ''); return !seen.has(k) && seen.add(k); });
   };
-  const showIpa = (list) => put(prons, plain(list).map((p) => h('span', {}, p.accent ? h('span', { class: 'acc' }, accLabel[p.accent] || p.accent.toUpperCase()) : null, ipaNode(p.text))));
+  let ipa1 = ''; // the one the quiz asks about
+  const showIpa = (list) => { const l = plain(list); ipa1 = (l.find((p) => /ˈ/.test(p.text)) || l[0])?.text || ''; return put(prons, l.map((p) => h('span', {}, p.accent ? h('span', { class: 'acc' }, accLabel[p.accent] || p.accent.toUpperCase()) : null, ipaNode(p.text)))); };
   const showDefs = (found) => put(reference, h('section', { class: 'card refdefs' }, h('h2', {}, 'Définitions en anglais', found.word !== word.toLowerCase() ? h('span', { class: 'note' }, ` (${found.word})`) : null), definitionList(found, { open: (w) => (WORD_RE.test(w) ? () => go(w, 'en') : null) })));
   let more = false; // videos and sentences asked for
 
   const el = h('article', { class: 'entry' },
     h('div', { class: 'head' }, sw, title, prons, bref, listen),
     h('div', { class: 'cols' }, h('div', { class: 'stackc' }, fr, reference, en, phrases), h('div', { class: 'stackc' }, tips, videos)),
-    publishers(word, 'en'), voices, sources);
+    quiz, publishers(word, 'en'), voices, sources);
 
   /** Sentences and videos don't depend on the dictionary. */
-  const extras = (examples = []) => {
+  const extras = (examples = [], tipList = [], lemmas = []) => {
     if (more) return;
     more = true;
+    const hard = tipList.find((t) => LESSON[t.sound]);
+    wordQuiz(title.textContent, { ipa: ipa1, also: lemmas, playWord, lesson: hard ? { id: LESSON[hard.sound], sound: hard.sound === 'finale' ? 'final' : hard.sound } : null, go: (url) => navigate(url, { open: true, fresh: true }) })
+      .then((q) => put(quiz, q)).catch((e) => console.error('quiz', e));
     put(phrases, humanSentences([title.textContent], { extra: examples }));
     const box = h('section', { class: 'videos card' }, h('h2', {}, 'Vidéos courtes'), h('div', { class: 'skel' }));
     put(videos, box);
@@ -234,7 +239,7 @@ function entryPage(word) {
         return [i ? ' · ' : '', url ? h('a', { href: url, rel: 'noopener noreferrer' }, s.name) : s.name, ` (${s.license})`];
       }),
       d.partial ? ' · une source était indisponible, résultat partiel.' : ''));
-    extras(d.examples || []);
+    extras(d.examples || [], d.tips, d.fr.flatMap((s) => s.defs.map((x) => x.lemma)).filter(Boolean).slice(0, 2));
   };
   /** The open dictionaries don't answer, or don't have it: what we have is still good. */
   const alone = (text) => { put(sources, h('p', { class: 'src' }, text)); extras(); };
@@ -251,7 +256,7 @@ const fmtDate = (d) => {
 function highlight(text, word) {
   const esc = word.replace(/[^a-zA-Z' -]/g, '').replace(/ /g, '\\s+');
   if (!esc) return text;
-  return text.split(new RegExp(`(\\b${esc}\\b)`, 'i')).map((part, i) => (i % 2 ? h('b', {}, part) : part));
+  return text.split(new RegExp(`(\\b${esc}(?:e?s|e?d|ing)?\\b)`, 'i')).map((part, i) => (i % 2 ? h('b', {}, part) : part));
 }
 
 function videoCard(v, word, onPlay) {
