@@ -53,7 +53,7 @@ export const SETTINGS = [
     options: [['en-GB', 'Britannique'], ['en-US', 'Américain'], ['en-AU', 'Australien']] },
 
   { id: 'round', group: 'games', label: 'Questions par partie', def: 10,
-    help: 'Pour tous les exercices, sauf les leçons de grammaire. Moins, si une liste est plus courte.',
+    help: 'Pour tous les exercices. Moins, si une liste est plus courte.',
     options: [[5, '5'], [10, '10'], [15, '15'], [20, '20']] },
   { id: 'picTime', group: 'games', label: 'Temps pour nommer une image', def: 1,
     help: 'Dans « What is this called? ».',

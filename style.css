@@ -940,3 +940,7 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .qnote { padding: 10px 14px; border-radius: 12px; background: var(--sea); }
 .gmiss { display: grid; gap: 10px; }
 .qrow[open] .qpills { display: none; }
+/* Grammar: the level filter */
+.glevels { display: flex; flex-wrap: wrap; gap: 8px; }
+.glevel { min-height: 40px; padding: 6px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.glevel[aria-pressed="true"] { border-color: var(--w); background: color-mix(in srgb, var(--w) 14%, var(--card)); }

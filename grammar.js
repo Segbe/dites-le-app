@@ -1,4 +1,4 @@
-// Atelier · Grammaire: a complete grammar course in 15 parts and 119 short
+// Atelier · Grammaire: a complete grammar course in 15 parts and 207 short
 // lessons (public/grammar.json, written in data/grammar). A lesson shows the
 // idea, the rules with examples to hear and say, and the French trap; then a
 // round of small games: choose, find the mistake, put in order, sort, rewrite.
@@ -18,6 +18,7 @@ const NAMES = { pick: 'Choose', fix: 'Find the mistake', order: 'Put in order', 
 let data = null;
 let loading = null;
 const units = new Map();
+const asked = new Map(); // how many times each question was asked since the app was opened
 const exercises = new Map();
 function load() {
   loading ||= fetch('grammar.json').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((d) => {
@@ -47,7 +48,27 @@ export function same(a) {
     .replace(/n't\b/g, ' not').replace(/'ll\b/g, ' will').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/\bi'm\b/g, 'i am')
     .replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
-export const isRight = (typed, answers) => answers.some((a) => same(a) === same(typed));
+/** "It's" is "it is" or "it has", "I'd" is "I would" or "I had": what follows tells. */
+export function forms(a) {
+  const words = same(a).split(' ');
+  let out = [[]];
+  words.forEach((w, i) => {
+    const next = words[i + 1] === 'not' ? words[i + 2] || '' : words[i + 1] || '';
+    const done = /(ed|en|own|ought)$/.test(next) || /^(been|got|gone|had|done|made|seen|left|met|told|put|begun|lost|won)$/.test(next);
+    const m = w.match(/^(it|he|she|that|there|who|what|where|here|how|everybody|someone|i|you|we|they)'(s|d)$/);
+    let to = [w];
+    if (m?.[2] === 's' && !/^(i|you|we|they)$/.test(m[1])) to = done ? ['is', 'has'].map((x) => `${m[1]} ${x}`) : [`${m[1]} is`];
+    else if (m?.[2] === 'd') to = next === 'better' ? [`${m[1]} had`] : done ? ['would', 'had'].map((x) => `${m[1]} ${x}`) : [`${m[1]} would`];
+    out = out.flatMap((o) => to.map((x) => [...o, x]));
+  });
+  return out.map((o) => o.join(' '));
+}
+export const isRight = (typed, answers) => { const t = new Set(forms(typed)); return answers.some((a) => forms(a).some((x) => t.has(x))); };
+/** The next questions of a lesson: the ones asked least so far, in the order of the lesson. */
+export function batch(ex, n, asked = new Map()) {
+  const some = new Set([...ex].sort((a, b) => (asked.get(a.id) || 0) - (asked.get(b.id) || 0)).slice(0, n));
+  return ex.filter((e) => some.has(e));
+}
 /** The full correct sentence of an exercise. */
 export function solution(e) {
   const tidy = (s) => s.replace(/\s+/g, ' ').replace(/ ([.,!?;:])/g, '$1').replace(/(\w) '(m|s|re|ve|ll|d)\b/g, "$1'$2").trim();
@@ -193,6 +214,7 @@ function explain(e, ctx) {
 export async function mountGrammar(root, ctx) {
   let timer = 0;
   let part = null;
+  let level = 0; // 0: all
   let pauseSprint = null; // while the clock is running
   const quiet = () => { clearInterval(timer); pauseSprint = null; stopAudio(); };
   const show = (...kids) => { quiet(); root.replaceChildren(h('div', { class: 'vhead' }, ctx.header()), ...kids.flat().filter(Boolean)); };
@@ -213,14 +235,17 @@ export async function mountGrammar(root, ctx) {
     part ||= next?.part || data.parts[0].id;
     const search = h('input', { type: 'search', class: 'gsearch', placeholder: 'Search: since, passive, much…', 'aria-label': 'Search a lesson' });
     const list = h('div', { class: 'glist' });
+    const levels = h('nav', { class: 'glevels', 'aria-label': 'Level' });
     const chips = h('nav', { class: 'gparts', 'aria-label': 'Parts' });
     const tile = (u) => {
       const b = button('gunit', null, () => { lesson(u); top(); });
       b.replaceChildren(h('span', { class: 'gut' }, h('strong', {}, u.title), h('span', { class: `glv l${u.level}` }, LEVELS[u.level])), stars(p.stars[u.id] || 0));
       return b;
     };
+    const fits = (u) => !level || u.level === level;
     const paint = () => {
       const q = search.value.trim().toLowerCase();
+      levels.replaceChildren(...['All levels', ...Object.values(LEVELS)].map((t, i) => { const b = button('glevel', t, () => { level = i; paint(); }); b.setAttribute('aria-pressed', String(level === i)); return b; }));
       const x = data.parts.find((y) => y.id === part);
       chips.replaceChildren(...data.parts.map((y) => {
         const k = y.ids.filter((id) => p.stars[id]).length;
@@ -230,9 +255,9 @@ export async function mountGrammar(root, ctx) {
         return b;
       }));
       if (q) {
-        const found = data.units.filter((u) => [u.title, u.idea, ...u.rules.map((r) => `${r.text} ${r.ex}`)].join(' ').toLowerCase().replace(/\*/g, '').includes(q));
+        const found = data.units.filter((u) => [u.title, u.idea, ...u.rules.map((r) => `${r.text} ${r.ex}`)].join(' ').toLowerCase().replace(/\*/g, '').includes(q) && fits(u));
         list.replaceChildren(h('h2', {}, found.length ? `${found.length} lesson${found.length > 1 ? 's' : ''}` : 'No lesson found'), h('div', { class: 'gunits' }, found.map(tile)));
-      } else list.replaceChildren(h('h2', {}, x.title), h('p', { class: 'note' }, x.desc), h('div', { class: 'gunits' }, x.ids.map((id) => tile(units.get(id)))));
+      } else list.replaceChildren(h('h2', {}, x.title), h('p', { class: 'note' }, x.desc), h('div', { class: 'gunits' }, x.ids.map((id) => units.get(id)).filter(fits).map(tile)));
     };
     search.addEventListener('input', paint);
     const game = (cls, title, desc, fn) => { const b = button(`choice ${cls}`, null, () => { fn(); top(); }); b.replaceChildren(h('strong', {}, title), h('span', {}, desc)); return b; };
@@ -244,7 +269,7 @@ export async function mountGrammar(root, ctx) {
         game('', 'Check-up', 'Two questions per part: find out what to study.', checkup),
         game('', 'Mistake hunt', live(() => `${get('round')} sentences, ${get('round')} mistakes French speakers make.`), () => hunt()),
         game('', live(() => `${long(get('sprint'))} sprint`), live(() => (record(progress(), get('sprint')) ? `Your record: ${record(progress(), get('sprint'))} right answers.` : 'As many right answers as you can.')), sprint)),
-      search, chips, list,
+      search, levels, chips, list,
       h('p', { class: 'note acredits' }, 'Lessons, examples and exercises written for Dites-le. The programme covers the topics of two reference books, given as further reading in each lesson: R. Murphy, English Grammar in Use, 5th ed. (Cambridge University Press, 2019) and J. Eastwood, Oxford Guide to English Grammar (Oxford University Press, 1994). Dites-le is not affiliated with either publisher.'));
     paint();
     for (const el of root.querySelectorAll('.pfill')) el.style.width = `${el.dataset.pct}%`;
@@ -258,7 +283,12 @@ export async function mountGrammar(root, ctx) {
     placeUrl(root, `?m=atelier&s=grammar&l=${u.id}`);
     const i = data.units.indexOf(u);
     const sibling = (v, text) => (v ? button('link-btn', text(v.title), () => { lesson(v); top(); }) : h('span', {}));
-    const play = () => { round({ title: u.title, unit: u, list: u.ex }); top(); };
+    const play = (n = get('round')) => {
+      const list = batch(u.ex, n, asked);
+      for (const e of list) asked.set(e.id, (asked.get(e.id) || 0) + 1);
+      round({ title: u.title, unit: u, list, again: () => play(n) });
+      top();
+    };
     const examples = (ex) => h('div', { class: 'gexs' }, ex.split(' / ').map((s) => h('p', { class: 'gex', lang: 'en' }, h('span', {}, rich(s)), ' ', say(ctx, s.replace(/\*/g, '')))));
     const egu = u.egu.filter((x) => /^\d/.test(x));
     const app = u.egu.filter((x) => /^A/.test(x)).map((x) => x.slice(1));
@@ -279,7 +309,7 @@ export async function mountGrammar(root, ctx) {
           h('p', { lang: 'en' }, h('s', {}, t.no)),
           h('p', { class: 'gyes', lang: 'en' }, h('strong', {}, t.yes)),
           h('p', { lang: 'fr' }, t.fr))),
-        h('div', { class: 'row' }, button('primary big', `Play · ${u.ex.length} exercises`, play), go ? h('a', { href: go[0], class: 'link-btn' }, go[1]) : null),
+        h('div', { class: 'row' }, button('primary big', live(() => `Play · ${Math.min(get('round'), u.ex.length)} questions`), () => play()), u.ex.length > get('round') ? button('ghost', `All ${u.ex.length}`, () => play(u.ex.length)) : null, go ? h('a', { href: go[0], class: 'link-btn' }, go[1]) : null),
         h('p', { class: 'note' }, `Further reading: ${refs}.`)),
       h('div', { class: 'cardnav' }, sibling(data.units[i - 1], (t) => `← ${t}`), sibling(data.units[i + 1], (t) => `${t} →`)));
   }
