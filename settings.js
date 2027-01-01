@@ -25,9 +25,13 @@ export const GROUPS = [
  * panel    { value: name }: more to fill in when this value is chosen
  *          (PANELS in settings-page.js)
  * quick    also in the side tab (quick.js); { value: shorter word } when needed
- * dots     the values are colours: a dot each (style.css, [data-colour])
+ * dots     the values are colours, a dot each (style.css, [data-colour]); its value
+ *          is the setting they go with: white on white is not possible
+ * swap     a button that exchanges it with that other one
  * old()    a value kept by an earlier version, read once
  */
+const PALETTE = [['marine', 'Marine'], ['ciel', 'Ciel'], ['turquoise', 'Lagon'], ['vert', 'Vert'], ['olive', 'Olive'], ['dore', 'Doré'], ['orange', 'Orange'],
+  ['rouge', 'Rouge'], ['rose', 'Rose'], ['violet', 'Violet'], ['marron', 'Marron'], ['gris', 'Gris'], ['blanc', 'Blanc'], ['noir', 'Noir']];
 export const SETTINGS = [
   { id: 'voice', group: 'voice', label: 'Qui écoute votre voix ?', def: null, device: true, site: true,
     help: 'En ligne : bien plus juste avec un accent français ; l’enregistrement est envoyé à Cloudflare, écrit en texte, puis effacé. Sur mon appareil : rien n’est envoyé, mais c’est moins précis (63 Mo à télécharger une fois).',
@@ -79,9 +83,10 @@ export const SETTINGS = [
   { id: 'remind', group: 'daily', label: 'Me rappeler de sauvegarder mes progrès', def: 21,
     options: [[7, 'Chaque semaine'], [21, 'Toutes les 3 semaines'], [0, 'Jamais']] },
 
-  { id: 'colour', group: 'look', label: 'Votre couleur', def: 'marine', quick: {}, dots: true,
-    help: 'La teinte s’ajuste seule pour que le texte reste lisible, en clair comme en sombre.',
-    options: [['marine', 'Marine'], ['ciel', 'Ciel'], ['turquoise', 'Lagon'], ['vert', 'Vert'], ['olive', 'Olive'], ['dore', 'Doré'], ['orange', 'Orange'], ['rouge', 'Rouge'], ['rose', 'Rose'], ['violet', 'Violet'], ['marron', 'Marron'], ['gris', 'Gris']] },
+  { id: 'ground', group: 'look', label: 'Couleur du fond', def: 'blanc', quick: {}, dots: 'colour', swap: 'Inverser les deux couleurs',
+    help: 'Claire le jour, profonde la nuit. « Inverser » échange les deux couleurs : des boutons blancs sur un fond bleu marine, par exemple.', options: PALETTE },
+  { id: 'colour', group: 'look', label: 'Votre couleur', def: 'marine', quick: {}, dots: 'ground',
+    help: 'Celle des boutons, des titres et des cartes. Elle s’ajuste seule pour que le texte reste lisible.', options: PALETTE },
   { id: 'theme', group: 'look', label: 'Thème', def: 'auto', quick: { auto: 'Auto' },
     options: [['light', 'Clair'], ['dark', 'Sombre'], ['auto', 'Comme le téléphone']], old: (read) => read('dl.theme.v1') },
   { id: 'country', group: 'look', label: 'Vocabulaire de quel pays ?', def: '',
@@ -128,10 +133,22 @@ const tell = (id) => globalThis.document?.dispatchEvent(new CustomEvent('dl:sett
 export function set(id, v) {
   const s = byId.get(id);
   if (!s || valid(s, v) === undefined) return false;
+  // White on white, black on black: the other one takes the colour that leaves.
+  const other = s.dots && ['blanc', 'noir'].includes(v) && get(s.dots) === v ? s.dots : null;
+  if (other) load()[other] = get(id);
   load()[id] = v;
   store();
   tell(id);
+  if (other) tell(other);
   return true;
+}
+/** Exchange two settings that have the same values (the two colours). */
+export function swap(a, b) {
+  const [x, y] = [get(a), get(b)];
+  Object.assign(load(), { [a]: y, [b]: x });
+  store();
+  tell(a);
+  tell(b);
 }
 /** Everything as on the first day (consents are asked again). */
 export function resetAll() {

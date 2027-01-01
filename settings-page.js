@@ -2,7 +2,7 @@
 // here when a setting is added. A faulty entry is skipped, never the page.
 import { h } from './dom.js';
 import { api } from './api.js';
-import { GROUPS, SETTINGS, get, set, chosen, resetAll } from './settings.js';
+import { GROUPS, SETTINGS, get, set, swap, chosen, resetAll } from './settings.js';
 import { aiPanel } from './ownai-panel.js';
 import { askWipe } from './wipe.js';
 
@@ -17,17 +17,19 @@ export function row(s, quick = false) {
   const box = h('div', { class: `segs setopts${s.dots ? ' dots' : ''}`, role: 'radiogroup', 'aria-labelledby': id });
   const state = h('p', { class: 'note setask' }, 'Pas encore choisi : l’app vous le demandera.');
   const extra = h('div', { class: 'setpanel' });
+  const name1 = s.dots ? h('span', { class: 'setname' }) : null; // dots have no words: the one chosen is named
   const paint = () => {
     const now = get(s.id);
     for (const b of box.children) { const on = b.value0 === now; b.setAttribute('aria-checked', String(on)); b.tabIndex = on || (now === null && b === box.firstChild) ? 0 : -1; }
     state.hidden = now !== null;
+    name1?.replaceChildren(` · ${s.options.find(([v]) => v === now)[1]}`);
     const name = s.panel?.[now] || '';
     if (extra.dataset.panel !== name) { extra.dataset.panel = name; extra.replaceChildren(...(name ? [PANELS[name]()] : [])); }
   };
   for (const [v, label] of s.options) {
-    const b = h('button', { type: 'button', class: 'seg', role: 'radio', 'data-v': String(v) }, (quick && s.quick[v]) || label);
+    const b = h('button', { type: 'button', class: 'seg', role: 'radio', 'data-v': String(v) }, s.dots ? null : (quick && s.quick[v]) || label);
     b.value0 = v;
-    if (s.dots && v !== s.def) b.dataset.colour = v;
+    if (s.dots) { b.title = label; b.setAttribute('aria-label', label); if (v !== 'marine') b.dataset.colour = v; }
     b.addEventListener('click', () => set(s.id, v));
     box.append(b);
   }
@@ -41,7 +43,7 @@ export function row(s, quick = false) {
     next.focus();
   });
   paint();
-  return { id: s.id, paint, el: h('div', { class: 'setrow', [quick ? 'data-quick' : 'data-setting']: s.id }, h('h3', { id }, s.label), box, ...(quick ? [] : [state, extra, s.help ? h('p', { class: 'note' }, s.help) : null])) };
+  return { id: s.id, paint, el: h('div', { class: 'setrow', [quick ? 'data-quick' : 'data-setting']: s.id }, h('h3', { id }, s.label, name1), box, s.swap ? h('button', { type: 'button', class: 'ghost setswap', onclick: () => swap(s.id, s.dots) }, `⇄ ${s.swap}`) : null, ...(quick ? [] : [state, extra, s.help ? h('p', { class: 'note' }, s.help) : null])) };
 }
 
 /** go: { back(), level(), backup() } from app.js. */
