@@ -4,7 +4,8 @@
 //   f · Microsoft Fluent Emoji (MIT), shipped with the app
 //   g · game-icons.net silhouettes (CC BY 3.0), recoloured, shipped
 //   w · photos: the main free picture of a Wikipedia article (Wikimedia
-//       Commons), credited (author, licence) under the picture
+//       Commons), credited (author, licence) under the picture. Most
+//       things have a real photo; d is the drawing shown if it can't load
 // Photo details (file, author, licence) are looked up once, at build time.
 // Play by level (all themes) or by theme (all levels, easiest first).
 //  • Tap mode: pick the name among four (same kind of thing, never two
@@ -49,8 +50,23 @@ const photoPage = (it) => `https://${it.img.startsWith('en/') ? 'en.wikipedia.or
 /** The picture of an item: an SVG of the app, or the photo's thumbnail. */
 function pic(it, cls = 'pimg') {
   const src = it.s === 'w' ? api.picSrc(it.img) : `pics/${it.id}.svg`;
-  return h('img', { src, alt: '', class: `${cls} ${it.s}`, width: '160', height: '160', decoding: 'async', draggable: 'false', referrerpolicy: 'no-referrer' });
+  const img = h('img', { src, alt: '', class: `${cls} ${it.s}`, width: '160', height: '160', decoding: 'async', draggable: 'false', referrerpolicy: 'no-referrer' });
+  // No network, or the photo has gone: the drawing (and its own credit) instead.
+  if (it.s === 'w' && it.d) img.addEventListener('error', () => undress(img, it, cls), { once: true });
+  return img;
 }
+function undress(img, it, cls) {
+  const drawn = drawing(it);
+  img.src = `pics/${it.id}.svg`;
+  img.className = `${cls} ${drawn.s}`;
+  const frame = img.closest('.pframe');
+  frame?.classList.replace('w', drawn.s);
+  const line = frame?.nextElementSibling;
+  if (line?.classList.contains('pcredit')) line.replaceWith(credit(drawn) || '');
+}
+/** The item as a drawing: small icons stay drawings. */
+const drawing = (it) => (it.d ? { ...it, ...it.d, d: undefined } : it);
+const isDrawn = (it, s) => drawing(it).s === s;
 
 /** Credit line under a photo or a silhouette. */
 function credit(it) {
@@ -154,7 +170,7 @@ export async function mountPictures(root, ctx) {
       body = h('div', { class: 'lvgrid' }, data.levels.map((lv) => {
         const list = data.items.filter((x) => x.level === lv.level);
         const best = p[`${state.mode}${lv.level}`];
-        const sample = list.filter((x) => x.s === 'f').slice(0, 3);
+        const sample = list.filter((x) => isDrawn(x, 'f')).slice(0, 3).map(drawing);
         const b = h('button', { type: 'button', class: `lvcard lv${lv.level}` },
           h('span', { class: 'lvpics', 'aria-hidden': 'true' }, sample.map((x) => pic(x, 'lvpic'))),
           h('span', { class: 'lvtext' },
@@ -167,9 +183,9 @@ export async function mountPictures(root, ctx) {
     } else {
       body = h('div', { class: 'thgrid' }, data.themes.map((t) => {
         const best = p[`${state.mode}t-${t.id}`];
-        const icon = data.items.find((x) => x.theme === t.id && x.s === 'f') || data.items.find((x) => x.theme === t.id && x.s === 'g');
+        const icon = data.items.find((x) => x.theme === t.id && isDrawn(x, 'f')) || data.items.find((x) => x.theme === t.id && isDrawn(x, 'g'));
         const b = h('button', { type: 'button', class: `thcard th-${t.id}` },
-          icon ? pic(icon, 'thpic') : null,
+          icon ? pic(drawing(icon), 'thpic') : null,
           h('span', { class: 'thtext' }, h('strong', {}, t.title), h('span', {}, `${t.count} pictures${best ? ` · best ${best.right}/10` : ''}`)));
         b.addEventListener('click', () => start({ theme: t.id }));
         return b;

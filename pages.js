@@ -54,7 +54,7 @@ const PAGES = {
     sec('Les modules',
       p('Verbes irréguliers : fiches et exercices du dossier « Irregular verbs » (116 verbes, 9 familles de sons).'),
       p('Expressions : 100 expressions courantes, vérifiées dans le Wiktionary.'),
-      p('Le cœur : 55 phrases et 12 lettres originales. Les besoins viennent des travaux d’Abraham Maslow. L’argot amoureux a été vérifié dans les dictionnaires Merriam-Webster, Cambridge, Collins et Dictionary.com ; rien n’en est recopié.'),
+      p('Le cœur : 103 phrases et 18 lettres originales. Les besoins viennent des travaux d’Abraham Maslow. L’argot amoureux a été vérifié dans les dictionnaires Merriam-Webster, Cambridge, Collins et Dictionary.com ; rien n’en est recopié.'),
       p('Podcasts : les émissions, leurs noms et leurs images appartiennent à la BBC, ou à l’auteur indiqué sur leur page. Elles s’écoutent dans le lecteur qu’Apple Podcasts propose pour les autres sites, et la liste des épisodes vient de l’annuaire d’Apple. Dites-le n’en garde aucune copie. Nos descriptions sont originales.'),
       p('Atelier : 20 leçons sur les sons de l’anglais, 49 jeux de rôle originaux, 794 mots et expressions et 286 phrases de la vie courante, 207 leçons de grammaire originales (2 558 exercices), un tableau de 65 quantifieurs, 72 faux amis et 100 phrasal verbs vérifiés dans le Wiktionary, 63 phrases de parler naturel. La plupart des mots d’argot ont été vérifiés dans des dictionnaires et des guides, cités sous chaque liste.'),
       p('« What is this called? » : 2 201 images. Fluent Emoji de Microsoft (MIT), silhouettes de ', a('https://game-icons.net', 'game-icons.net'), ' (CC BY 3.0) et 1 098 photos de Wikimedia Commons, créditées sous chacune.')),
