@@ -126,7 +126,7 @@ export async function mountSounds(root, ctx) {
         if (got.say) return;
         got.say = 1;
         reward();
-        stepDone('say', WHOLE);
+        stepDone('sounds', WHOLE);
         status.textContent = 'Leçon terminée ! Continuez si vous voulez.';
         const at = d.sounds.indexOf(s);
         const nx = d.sounds[(at + 1) % d.sounds.length];

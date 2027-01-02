@@ -362,7 +362,7 @@ export function freeTalk(box, scene, ctx, { onEnd, buttons }) {
   function finish() {
     live = false;
     const stars = starsOf(done.size, scene.turns.length);
-    stepDone('say', WHOLE, { score: done.size / scene.turns.length, level: scene.level });
+    stepDone('roleplay', WHOLE, { score: done.size / scene.turns.length, level: scene.level });
     onEnd(stars);
     dock.replaceWith(h('div', { class: 'card gresult' }, h('div', { class: 'gbig' }, buttons.stars(stars)), h('p', { class: 'big-score' }, `${done.size} / ${scene.turns.length}`), h('p', {}, done.size === scene.turns.length ? 'Tous vos buts sont atteints !' : 'La conversation s’arrête ici. Rejouez pour atteindre les autres buts.')),
       notes.length ? h('section', { class: 'card' }, h('h3', {}, 'À retenir'), notes.map((x) => h('div', { class: 'ftnote' }, h('p', { lang: 'en' }, x.better, ' ', sayButton(x.better, { local: true })), x.why ? h('p', { class: 'note' }, x.why) : null))) : get('fixes') === 'off' ? null : h('p', { class: 'note' }, 'Rien à corriger cette fois.'),

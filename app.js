@@ -12,8 +12,8 @@ import { FR_WORD, fold as foldFr, warmFrench, frenchWords, suggestFrench, lookup
 import './quick.js';
 import { api } from './api.js';
 import { h, $, parkFrames, unparkFrames } from './dom.js';
-import { mountVerbs } from './verbs.js';
-import { mountIdioms } from './idioms.js';
+import { mountVerbs, openGroup } from './verbs.js';
+import { mountIdioms, idiomsBank } from './idioms.js';
 import { scriptURL } from './trust.js';
 import { sayIt, stopListening } from './sayit.js';
 import { mountAtelier, paneUrl, noteUrl, parkAtelier, isSub, watchDue, SUBS } from './atelier.js';
@@ -585,6 +585,8 @@ initDaily((sub) => { if (sub) atelierNav(sub); else navigate(''); });
 
 initSoundMap();
 document.addEventListener('dl:lesson', (e) => {
+  // The daily path (tour.js) knows the address of each theme.
+  if (e.detail.url) { navigate(e.detail.url, { open: true }); return; }
   navigate(`?m=atelier&s=${isSub(e.detail.sub) ? e.detail.sub : 'sounds'}&l=${encodeURIComponent(e.detail.id)}`, { open: true });
 });
 
@@ -620,6 +622,7 @@ function route({ fresh = false, open = false, back = false } = {}) {
     }
   }
   const same = view?.mod === m;
+  const theme = open ? params.get('l') : null;
   // Where "← Retour" goes: the last screen that wasn't one of the plain pages.
   if (view && !PLAIN.includes(view.mod)) before = last[view.mod]?.url ?? '';
   const was = last[m];
@@ -637,11 +640,11 @@ function route({ fresh = false, open = false, back = false } = {}) {
   } else if (m === 'idioms') {
     document.title = 'Expressions idiomatiques · Dites-le';
     kept = idiomsMounted;
-    if (!idiomsMounted) { idiomsMounted = true; mountIdioms($('idioms'), shared()); }
+    if (!idiomsMounted) { idiomsMounted = true; mountIdioms($('idioms'), shared()); } else if (theme) kept = !openTheme(idiomsBank.open(theme));
   } else if (m === 'verbs') {
     document.title = 'Verbes irréguliers · Dites-le';
     kept = verbsMounted;
-    if (!verbsMounted) { verbsMounted = true; mountVerbs($('verbs'), { playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w, 'en') }); }
+    if (!verbsMounted) { verbsMounted = true; mountVerbs($('verbs'), { playWord, prefetchWord: lookupWord, speak, openWord: (w) => go(w, 'en') }); } else if (theme) kept = !openTheme(openGroup(theme));
   } else if (m === 'settings') {
     document.title = 'Réglages · Dites-le';
     settingsPage?.stop();
@@ -649,12 +652,21 @@ function route({ fresh = false, open = false, back = false } = {}) {
   } else if (m === 'infos') {
     document.title = `${pageTitle(params.get('p'))} · Dites-le`;
     mountPage($('infos'), params.get('p'), leave);
-  } else if (!fresh && was?.url === location.search) {
+  } else if (!fresh && !open && was?.url === location.search) {
     kept = true;
     document.title = was.title || document.title;
     refreshDaily();
   } else pronScreen(params);
   window.scrollTo({ top: (kept && !fresh) || back ? scrolls.get(key) || 0 : 0 });
+}
+
+/** A theme opened in a module that was already there: its plain address again. */
+function openTheme(ok) {
+  if (!ok) return false;
+  const url = location.search.replace(/&l=.*$/, '');
+  history.replaceState(history.state, '', url);
+  last[view.mod].url = url;
+  return true;
 }
 
 /** The first module: an exercise, a word, or the home page. */

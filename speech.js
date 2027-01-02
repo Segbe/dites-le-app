@@ -4,10 +4,10 @@
 //  • Dictée: listen, type what you hear, see word by word what you got.
 //    "I'm" and "I am", "gonna" and "going to" both count as right.
 import { get } from './settings.js';
-import { h, live } from './dom.js';
+import { h, live, stepDone, WHOLE } from './dom.js';
 import { watchCards } from './prefetch.js';
+import { freshFirst, markSeen } from './seen.js';
 import { addReview, registerDeck, reviewToggle } from './review.js';
-import { shuffle } from './bank.js';
 import { norm } from './score.js';
 import { sayIt } from './sayit.js';
 
@@ -79,7 +79,7 @@ function learnView(ctx, render) {
 }
 
 function startDictation(ids) {
-  state.run = { items: shuffle([...ids]).slice(0, get('round')).map((id) => byId.get(id)), i: 0, score: 0, wrong: [], checked: false, plays: 0 };
+  state.run = { items: freshFirst(ids.map((id) => byId.get(id)), 'parler', (x) => x.cat).slice(0, get('round')), i: 0, score: 0, wrong: [], checked: false, plays: 0 };
 }
 
 function dictSetup(render) {
@@ -121,6 +121,7 @@ function dictQuestion(ctx, render) {
   const finish = (given) => {
     if (run.checked) return;
     run.checked = true;
+    markSeen('parler', it.cat, it.id);
     input.readOnly = true;
     check.hidden = reveal.hidden = true;
     const d = diff(it.en, given);
@@ -156,6 +157,7 @@ function dictQuestion(ctx, render) {
 
 function dictResults(render) {
   const run = state.run;
+  if (!run.told) { run.told = true; stepDone('parler', WHOLE); }
   const again = h('button', { type: 'button', class: 'primary' }, 'Another dictation');
   again.addEventListener('click', () => { state.run = null; render(); });
   return [h('section', { class: 'card result' },
@@ -171,6 +173,8 @@ export async function mountSpeech(root, ctx) {
     root.replaceChildren(h('p', { class: 'msg' }, 'Impossible de charger les phrases. Vérifiez votre connexion.'));
     return;
   }
+  const want = new URLSearchParams(location.search).get('l');
+  if (catOf(want)) Object.assign(state, { view: 'learn', cat: want, run: null });
   const render = () => {
     stopWatch(); stopWatch = () => {};
     const tabs = h('div', { class: 'segs', role: 'group', 'aria-label': 'Section' },

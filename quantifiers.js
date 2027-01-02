@@ -3,7 +3,8 @@
 // written in data/quantifiers). A table to look things up, a game made from
 // it, and the grammar lessons on the subject.
 import { get } from './settings.js';
-import { h, live, placeUrl } from './dom.js';
+import { h, live, placeUrl, stepDone } from './dom.js';
+import { freshFirst, markSeen } from './seen.js';
 import { shuffle, fold } from './bank.js';
 import { addReview, registerDeck } from './review.js';
 import { stopAudio } from './audio.js';
@@ -130,7 +131,7 @@ export async function mountQuantifiers(root, ctx) {
   // ------------------------------------------------------------- the game
   function game() {
     const seen = new Set();
-    const list = shuffle(askable(data, group)).filter(({ item }) => !seen.has(item.id) && seen.add(item.id)).slice(0, get('round'));
+    const list = freshFirst(askable(data, group), 'quantifiers', (x) => x.item.group, (x) => x.item.id).filter(({ item }) => !seen.has(item.id) && seen.add(item.id)).slice(0, get('round'));
     const missed = [];
     let i = 0;
     const step = () => {
@@ -144,6 +145,7 @@ export async function mountQuantifiers(root, ctx) {
           const ok = o === q.right;
           for (const x of opts) { x.disabled = true; if (x.textContent === q.right) x.classList.add('right'); }
           if (!ok) { b.classList.add('wrong'); missed.push(item); addReview('quantifiers', item.id); }
+          markSeen('quantifiers', item.group, item.id);
           gap.textContent = q.right;
           gap.classList.add('filled');
           const next = btn('primary', i + 1 < list.length ? 'Next →' : 'Finish', () => { i++; step(); top(); });
@@ -170,6 +172,7 @@ export async function mountQuantifiers(root, ctx) {
     };
     const end = () => {
       const right = list.length - missed.length;
+      stepDone('quantifiers', 1, { score: right / list.length });
       show(h('section', { class: 'card result gresult' },
         h('p', { class: 'note' }, 'One or many?'),
         h('p', { class: 'big-score' }, `${right} / ${list.length}`),
@@ -182,6 +185,8 @@ export async function mountQuantifiers(root, ctx) {
   }
 
   const want = new URLSearchParams(location.search).get('l');
+  // &l=play.one: that family, ready to play (the daily path).
+  if (data.groups.some((g) => want === `play.${g.id}`)) group = want.slice(5);
   table(items.has(want) ? want : null);
   return stopAudio;
 }

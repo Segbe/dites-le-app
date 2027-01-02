@@ -5,7 +5,8 @@
 //  • accent: tap the stressed syllable (PHOtograph, phoTOgrapher).
 //  • muettes: tap the silent letter (Knife, isLand).
 import { get } from './settings.js';
-import { h, live } from './dom.js';
+import { h, live, stepDone, WHOLE } from './dom.js';
+import { freshFirst, markSeen } from './seen.js';
 import { withSayIt } from './sayit.js';
 import { phraseButton } from './sentences.js';
 import { api } from './api.js';
@@ -100,6 +101,8 @@ export const SILENT = [
   ['scissors', [1]], ['guitar', [1]], ['build', [1]], ['guest', [1]], ['Wednesday', [2]], ['knight', [0, 3, 4]],
 ];
 
+/** How many questions each exercise has. */
+export const sizeOf = (kind) => (kind === 'paires' ? PAIRS.reduce((n, g) => n + g.pairs.length, 0) : kind === 'accent' ? STRESS.length : SILENT.length);
 export const KINDS = {
   paires: { title: 'Listen and choose', desc: 'Ship or sheep? Think or sink? Hear the difference between two almost identical words.' },
   accent: { title: 'Where is the stress?', desc: 'PHOtograph, phoTOgrapher: tap the stressed syllable.' },
@@ -133,13 +136,15 @@ async function ipaOf(word) {
 }
 
 // ---------------------------------------------------------------- questions
+/** What identifies a question in the record of what was met (seen.js). */
+const idOf = (q) => q.pair?.join('/') || q.label || q.w;
 function makeRun(kind) {
   if (kind === 'paires') {
     const all = PAIRS.flatMap((g) => g.pairs.map((p) => ({ g, p })));
-    return shuffle(all).slice(0, get('round')).map(({ g, p }) => ({ g, pair: p, target: p[Math.round(Math.random())] }));
+    return freshFirst(all, 'pron', kind, ({ p }) => p.join('/')).slice(0, get('round')).map(({ g, p }) => ({ g, pair: p, target: p[Math.round(Math.random())] }));
   }
-  if (kind === 'accent') return shuffle([...STRESS]).slice(0, get('round'));
-  return shuffle([...SILENT]).slice(0, get('round')).map(([w, idx]) => ({ w, idx }));
+  if (kind === 'accent') return freshFirst(STRESS, 'pron', kind, idOf).slice(0, get('round'));
+  return freshFirst(SILENT, 'pron', kind, ([w]) => w).slice(0, get('round')).map(([w, idx]) => ({ w, idx }));
 }
 
 const wordOf = (kind, q) => (kind === 'paires' ? q.target : q.w);
@@ -165,6 +170,7 @@ function question(kind, run, done) {
   const card = h('section', { class: 'quiz card' });
   const finish = (ok, extra) => {
     run.done++;
+    markSeen('pron', kind, idOf(q));
     if (ok) run.score++; else run.wrong.push(q);
     const last = run.i >= run.items.length - 1;
     const next = h('button', { type: 'button', class: 'primary' }, last ? 'See your score' : 'Next →');
@@ -280,6 +286,7 @@ export function mountPronPractice(root, kind, context) {
     run.answered = false;
     if (run.i >= run.items.length) {
       saveBest(kind, run.score);
+      stepDone('pron', WHOLE);
       const again = h('button', { type: 'button', class: 'primary' }, 'Try again');
       again.addEventListener('click', () => mountPronPractice(root, kind, context));
       const other = h('button', { type: 'button', class: 'ghost', onclick: () => context.back() }, 'Another exercise');

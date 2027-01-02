@@ -4,7 +4,8 @@
 //    the stressed word; find the meaning, or tap the word to stress.
 //  • Monter ou descendre: does the voice go up or down at the end?
 import { get } from './settings.js';
-import { h, live } from './dom.js';
+import { h, live, stepDone, WHOLE } from './dom.js';
+import { freshFirst, markSeen } from './seen.js';
 import { addReview, registerDeck } from './review.js';
 import { shuffle } from './bank.js';
 import { withSayIt } from './sayit.js';
@@ -74,9 +75,11 @@ export function flipTag(tag) {
   return `${neg} ${pron}`;
 }
 
+/** The card of a question. */
+const idOf = (q) => q.item?.id || `${q.g.id}-${q.x.i}`;
 function tagQuestions() {
   const all = [...new Set(data.tags.map((t) => t.tag))];
-  return shuffle([...data.tags]).slice(0, get('round')).map((t) => {
+  return freshFirst(data.tags, 'intonation', 'tags').slice(0, get('round')).map((t) => {
     // Wrong answers: the opposite polarity, then the same pronoun, then any.
     const pron = t.tag.split(' ')[1];
     const pool = [flipTag(t.tag), ...shuffle(all.filter((x) => x.split(' ')[1] === pron)), ...shuffle(all)];
@@ -94,11 +97,11 @@ function stressQuestions() {
         : { kind: 'word', g, x, right: String(x.i) });
     }
   }
-  return shuffle(out).slice(0, get('round'));
+  return freshFirst(out, 'intonation', 'stress', idOf).slice(0, get('round'));
 }
 
 function toneQuestions() {
-  return shuffle([...data.tones]).slice(0, get('round')).map((t) => ({ kind: 'tone', item: t, right: t.tone, options: ['up', 'down', 'updown'] }));
+  return freshFirst(data.tones, 'intonation', 'tones').slice(0, get('round')).map((t) => ({ kind: 'tone', item: t, right: t.tone, options: ['up', 'down', 'updown'] }));
 }
 
 const plain = (w) => w.replace(/[.,?!]/g, '');
@@ -122,7 +125,8 @@ function questionView(ctx, render) {
     run.answered = true;
     const ok = given === q.right;
     run.done++;
-    if (ok) run.score++; else addReview('intonation', q.item?.id || `${q.g.id}-${q.x.i}`);
+    markSeen('intonation', state.view, idOf(q));
+    if (ok) run.score++; else addReview('intonation', idOf(q));
     for (const b of buttons) {
       b.disabled = true;
       if (b.dataset.v === q.right) b.classList.add('right');
@@ -173,6 +177,7 @@ function explain(q, ctx) {
 
 function results(render) {
   const run = state.run;
+  if (!run.told) { run.told = true; stepDone('intonation', WHOLE); }
   const again = h('button', { type: 'button', class: 'primary' }, 'Try again');
   again.addEventListener('click', () => { start(); render(); });
   return [h('section', { class: 'card result' },
@@ -204,6 +209,8 @@ export async function mountIntonation(root, ctx) {
     root.replaceChildren(h('p', { class: 'msg' }, 'Impossible de charger les exercices. Vérifiez votre connexion.'));
     return;
   }
+  const want = new URLSearchParams(location.search).get('l');
+  if (Object.hasOwn(VIEWS, want)) Object.assign(state, { view: want, run: null });
   const render = () => {
     const tabs = h('div', { class: 'segs', role: 'group', 'aria-label': 'Partie' }, Object.entries(VIEWS).map(([k, v]) => {
       const b = h('button', { type: 'button', class: 'seg', 'aria-pressed': String(state.view === k) }, v.title);

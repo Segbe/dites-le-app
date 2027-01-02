@@ -73,6 +73,9 @@ export const SETTINGS = [
     help: 'Un record est gardé pour chaque durée.',
     options: [[30, '30 s'], [60, '1 min'], [120, '2 min'], [180, '3 min']] },
 
+  { id: 'dayLen', group: 'daily', label: 'Votre parcours du jour', def: 4,
+    help: 'Cartes à revoir et phrases à dire, toujours ; le reste change chaque jour, pour passer par tous les ateliers.',
+    options: [[4, '4 étapes, 10 min'], [5, '5 étapes, 15 min'], [6, '6 étapes, 20 min']] },
   { id: 'daySay', group: 'daily', label: 'Phrases à dire par jour', def: 3,
     options: [[1, '1'], [3, '3'], [5, '5'], [10, '10']] },
   { id: 'dayCards', group: 'daily', label: 'Cartes à revoir par jour', def: 10,
@@ -184,6 +187,7 @@ export const RECORDS = {
   'dl.fauxamis.v1': 'cards known', 'dl.phrasal.v1': 'cards known', 'dl.idioms.v1': 'cards known', 'dl.verbs.v1': 'verbs known',
   'dl.pron.v1': 'best scores', 'dl.sounds.v1': 'map of sounds', 'dl.roleplay.v1': 'stars, last kind of conversation',
   'dl.terms.v1': 'stars', 'dl.heart.v1': 'stars', 'dl.world.v1': 'best scores (geography, body, illnesses, history)', 'dl.films.v1': 'best scores', 'dl.podcasts.v1': 'favourite shows, last one played, playlists', 'dl.daily.v1': 'the daily path and the level (chosen on the home page, it also moves by itself)',
+  'dl.seen.v1': 'what was already met in each workshop',
   'dl.recent.v1': 'last words', 'dl.backup.v1': 'date of the last copy', 'dl.notice': 'a message kept during a reload', 'dl.wipe': 'for one reload, after everything was erased',
   'dl.charter.v1': 'version of the charter already read',
   'dl.stt.v1': 'the recogniser is downloaded', 'dl.chat.v1': 'the conversation AI is downloaded',

@@ -223,9 +223,10 @@ function writtenItem(s, forms, re) {
  * people first (Tatoeba); when there aren't enough, written sentences
  * (Wiktionary quotations, Tatoeba, Wikipedia), to read.
  * @param {string[]} forms   word or verb forms to look for
- * @param {{level?: string, limit?: number, extra?: object[], card?: string, match?: string[], what?: string}} [opts]
+ * @param {{level?: string, limit?: number, extra?: object[], card?: string, find?: boolean, match?: string[], what?: string}} [opts]
  *        card: "idioms|call-it-a-day": the sentences chosen for this card,
- *        shipped with the app (realvoice.js); nothing is searched
+ *        shipped with the app (realvoice.js); nothing is searched, unless
+ *        find is set and none was chosen
  *        match: patterns to highlight (idioms, phrasal verbs)
  *        extra: written sentences already at hand (Wiktionary quotations)
  * loadSentences fetches (and caches) the list, so the app can fetch it ahead
@@ -247,19 +248,20 @@ async function writtenSentences(forms, room, human, extra) {
   }
   return out;
 }
-export function loadSentences(forms, { limit = 6, extra = [], card = '', match = null } = {}) {
+export function loadSentences(forms, { limit = 6, extra = [], card = '', find = false, match = null } = {}) {
   const key = JSON.stringify([forms, limit, card, extra.length]);
   if (loaded.has(key)) return loaded.get(key);
   const p = (async () => {
     if (card) {
       const list = (await cardSentences(card)).slice(0, limit);
-      return { human: list.filter((s) => s.audio), written: list.filter((s) => !s.audio), re: match ? marker(match) : null };
+      if (list.length || !find) return { human: list.filter((s) => s.audio), written: list.filter((s) => !s.audio), re: match ? marker(match) : null, picked: true };
     }
     const human = (await race(() => wordSentences(forms[0]), () => api.sentences(forms))).slice(0, limit);
     // Not enough: written ones follow, without holding back the first.
+    const re = match ? marker(match) : null;
     const more = human.length >= limit ? null : writtenSentences(forms, limit - human.length, human, extra);
-    if (more && !human.length) return { human, written: await more, re: null };
-    return { human, written: [], re: null, more };
+    if (more && !human.length) return { human, written: await more, re };
+    return { human, written: [], re, more };
   })();
   loaded.set(key, p);
   p.catch(() => loaded.delete(key));
@@ -280,7 +282,7 @@ export function humanSentences(forms, opts = {}) {
   const box = h('section', { class: `human${level === 'h2' ? ' card' : ''}` },
     h(level, {}, `Phrases avec ${what}`),
     h('div', { class: 'skel' }));
-  const show = (human, written, re) => {
+  const show = (human, written, re, picked) => {
     if (!human.length && !written.length) {
       if (opts.card) { box.remove(); return; } // its own example is enough
       box.replaceChildren(h(level, {}, `Phrases avec ${what}`), h('p', { class: 'note' }, 'Aucune phrase trouvée pour l’instant.'));
@@ -289,14 +291,14 @@ export function humanSentences(forms, opts = {}) {
     box.replaceChildren(
       h(level, {}, written.length ? `Phrases avec ${what}` : 'Phrases dites par de vraies personnes'),
       sentenceList({ human, written, re }, forms),
-      h('p', { class: 'note' }, opts.card ? 'Phrases de la communauté Tatoeba, choisies une par une.'
+      h('p', { class: 'note' }, picked ? 'Phrases de la communauté Tatoeba, choisies une par une.'
         : !written.length ? 'Enregistrements de la communauté Tatoeba : de vraies voix, avec leurs auteurs et licences.'
           : human.length ? 'D’abord de vraies voix (Tatoeba), puis des phrases écrites (Wiktionary, Tatoeba, Wikipédia).'
             : 'Pas encore d’enregistrement humain : phrases écrites (Wiktionary, Tatoeba, Wikipédia).'));
   };
   (async () => {
-    const { human, written, re, more } = await loadSentences(forms, opts);
-    show(human, written, re);
+    const { human, written, re, more, picked } = await loadSentences(forms, opts);
+    show(human, written, re, picked);
     preload(human);
     const late = await more;
     if (late?.length) show(human, late, re);

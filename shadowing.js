@@ -1,13 +1,15 @@
 // Atelier · Shadowing: listen to a real person, say it the same way right
 // after, compare. Sentences recorded by Tatoeba volunteers (data/sentences,
 // with French translations), by theme. Your voice never leaves the device.
-import { h } from './dom.js';
+import { h, stepDone, WHOLE } from './dom.js';
+import { markSeen, seenIn } from './seen.js';
 import { api } from './api.js';
 import { playUrl, stopAudio, isSlow, setSlow } from './audio.js';
 import { loadSentences } from './sentences.js';
 import { sayIt } from './sayit.js';
 
 let themes = null;
+const SESSION = 5; // sentences
 const state = { theme: null, list: null, i: 0, hide: false };
 let myUrl = null;
 let recorder = null;
@@ -95,7 +97,12 @@ function player(root, ctx, render) {
   const prev = h('button', { type: 'button', class: 'ghost', disabled: state.i === 0 }, '← Previous');
   const next = h('button', { type: 'button', class: 'ghost', disabled: state.i >= state.list.length - 1 }, 'Next →');
   prev.addEventListener('click', () => { state.i--; render(); });
-  next.addEventListener('click', () => { state.i++; render(); });
+  // Five sentences followed (or the whole list): a session.
+  next.addEventListener('click', () => {
+    state.i++;
+    if (state.i === Math.min(SESSION, state.list.length - 1)) { if (!seenIn('shadowing', t.id).length) markSeen('shadowing', t.id, 'done'); stepDone('shadowing', WHOLE); }
+    render();
+  });
   // The next recording starts downloading now: no wait when you move on.
   const nx = state.list[state.i + 1];
   if (nx) for (const u of api.sentenceSources(nx).slice(0, 1)) { const a = new Audio(); a.preload = 'auto'; a.src = u; }
@@ -150,5 +157,7 @@ export async function mountShadowing(root, ctx) {
     root.querySelector('.bigplay')?.focus({ preventScroll: true });
   };
   render();
+  const want = themes.find((t) => t.id === new URLSearchParams(location.search).get('l'));
+  if (want) openTheme(want, render, root);
   return () => { stopAudio(); if (recorder?.state === 'recording') recorder.stop(); };
 }

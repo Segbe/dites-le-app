@@ -4,6 +4,7 @@
 import { get, set } from './settings.js';
 import { h, stepDone, placeUrl } from './dom.js';
 import { shuffle, fold } from './bank.js';
+import { freshFirst, markSeen, seenIn } from './seen.js';
 import { addReview, registerDeck } from './review.js';
 import { sayButton, loadSentences, sentenceList, hasSentence } from './sentences.js';
 import { cardsWithSentences } from './realvoice.js';
@@ -115,7 +116,7 @@ export async function mountTerms(root, ctx) {
     const list = words(p);
     // One short sentence at a time: long ones make a tedious puzzle.
     const short = shuffle(p.say.filter((x) => x.en.split(' ').length <= 9 && !/[.?!] /.test(x.en))).slice(0, get('round') < 10 ? 1 : 3);
-    const terms = shuffle([...list]).slice(0, get('round') - short.length);
+    const terms = freshFirst(list, 'terms', p.id).slice(0, get('round') - short.length);
     const kinds = shuffle(terms.map((t, i) => (mute.has(t) && i % 4 === 1 ? 'fr' : ['gap', 'ear', 'fr', 'gap'][i % 4])));
     const qs = shuffle([...terms.map((t, i) => ({ t, k: kinds[i] })), ...short.map((x) => ({ x, k: 'order' }))]);
     const box = h('section', { class: 'card quiz' });
@@ -134,6 +135,7 @@ export async function mountTerms(root, ctx) {
       const after = h('div', { class: 'gafter', hidden: true, 'aria-live': 'polite' });
       const count = h('p', { class: 'note' }, `${i + 1} / ${qs.length}`);
       const end = (ok, ...more) => {
+        if (q.t) markSeen('terms', p.id, q.t.id);
         if (ok) good++; else if (q.t) addReview('terms', `${p.id}.${q.t.id}`);
         after.replaceChildren(...[h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Right!' : 'Not quite.'), ...more.filter(Boolean),
           h('div', { class: 'row' }, btn('primary', i + 1 < qs.length ? 'Next →' : 'Finish', () => { i++; step(); }))]);
@@ -188,7 +190,9 @@ export async function mountTerms(root, ctx) {
       const pr = progress();
       pr.best[p.id] = Math.max(pr.best[p.id] || 0, n);
       save(pr);
-      stepDone('say', 1);
+      // All the words of the chosen country met: nothing is left here.
+      if (list.every((t) => seenIn('terms', p.id).includes(t.id))) markSeen('terms', p.id, ...p.terms.map((t) => t.id));
+      stepDone('terms', 1);
       const scene = data.scenes.find((s) => s.pack === p.id);
       box.replaceWith(h('div', { class: 'card gresult' }, h('div', { class: 'gbig' }, stars(n)), h('p', { class: 'big-score' }, `${good} / ${qs.length}`), h('p', {}, n === 3 ? 'Sans faute !' : 'Les mots manqués vous attendent dans Révisions.')),
         h('div', { class: 'row gmid' }, scene ? btn('primary', `${scene.icon} Jouer la scène →`, () => open('roleplay', scene.id)) : null, btn(scene ? 'ghost' : 'primary', 'Play again', () => { game(p); top(); }), btn('ghost', 'Tous les thèmes', () => { menu(); top(); })));

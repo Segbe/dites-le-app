@@ -3,13 +3,18 @@
 //  • Apprendre: themes (sticky chips), a search box, one folded card per item
 //    (one open at a time, ← → inside the card, media loaded ahead while you
 //    scroll), "Je la connais" and "+ À réviser".
-//  • S'entraîner: short quizzes on one theme or all; missed answers
-//    go to the reviews (review.js).
+//  • S'entraîner: short games on one theme or all, what has never been asked
+//    first; missed answers go to the reviews (review.js). "A bit of
+//    everything" mixes the kinds.
+//  • &l=travail in the address opens that theme (the daily path).
 // Each bank gives its own content through a config object (see idioms.js).
 import { get } from './settings.js';
-import { h, live } from './dom.js';
+import { h, live, stepDone } from './dom.js';
 import { watchCards } from './prefetch.js';
 import { addReview, registerDeck, reviewToggle } from './review.js';
+import { voicesOf } from './realvoice.js';
+import { freshFirst, markSeen } from './seen.js';
+import * as play from './bankplay.js';
 
 export const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -37,13 +42,52 @@ export function blanked(sentence, re) {
   return [sentence.slice(0, m.index), h('span', { class: 'blank', 'aria-label': 'missing word' }, '_____'), sentence.slice(m.index + m[0].length)];
 }
 
+/** A big "Listen" for a question, started by itself if the learner likes that. */
+function hearIt(text, ctx) {
+  const b = h('button', { type: 'button', class: 'form-btn big-play' }, h('span', { class: 'mini-ic', 'aria-hidden': 'true' }), 'Listen');
+  b.addEventListener('click', () => ctx.playSentence(text, b));
+  if (get('autoplay')) setTimeout(() => { if (b.isConnected) b.click(); }, 150);
+  return h('div', { class: 'row' }, b);
+}
+const ask = (t) => h('p', { class: 'note' }, t);
+/** Marks the examples a person has recorded (it.v): only these are asked by ear. */
+export const withVoices = (list) => Promise.all(list.map(async (it) => { it.v = Boolean(await voicesOf(it.ex.en).catch(() => null)); }));
+/** Exercises every bank can have: key is the word to write, fr(it) its French side. */
+export const commonModes = ({ key, fr }) => ({
+  listen: {
+    group: 'Listen and speak', title: 'By ear', desc: 'A person says a sentence: what was in it?', usable: (it) => it.v,
+    prompt: (it, ctx) => [ask('Listen. Which one do you hear?'), hearIt(it.ex.en, ctx)],
+    right: (it) => it.en, field: (x) => x.en,
+  },
+  say: {
+    group: 'Listen and speak', title: 'Say it', desc: 'From the French, say the sentence out loud.', kind: 'say', text: (it) => it.ex.en, usable: (it) => it.ex.en.split(' ').length < 13,
+    prompt: (it) => [ask('Say it in English:'), h('p', { class: 'qsentence' }, it.ex.fr), h('p', { class: 'note', lang: 'en' }, `Use: ${it.en}`)],
+  },
+  order: {
+    group: 'Build it', title: 'Put it in order', desc: 'Rebuild the sentence, word by word.', kind: 'order', text: (it) => it.ex.en, usable: (it) => play.canOrder(it.ex.en),
+    prompt: (it) => [ask('Say it in English: tap the words in order.'), h('p', { class: 'qsentence' }, it.ex.fr)],
+  },
+  write: {
+    group: 'Build it', title: 'Write it', desc: 'The missing word, without any choices.', kind: 'write', answers: (it) => [key(it)], usable: (it) => Boolean(key(it)) && new RegExp(`\\b${esc(key(it))}\\b`, 'i').test(it.ex.en),
+    prompt: (it) => [ask('Write the missing word:'), h('p', { class: 'qsentence', lang: 'en' }, blanked(it.ex.en, new RegExp(`\\b${esc(key(it))}\\b`, 'i'))), h('p', { class: 'fr' }, it.ex.fr)],
+  },
+  pairs: {
+    group: 'Build it', title: 'Pairs', desc: 'Five in English, five in French: who goes with whom?', kind: 'pairs', solo: true, label: (it) => [it.en, fr(it)],
+    prompt: () => [ask('Tap one on each side.')],
+  },
+});
+
 /**
  * cfg: {
  *   id, url, list ('idioms' | 'items'), store, title, intro(data, known),
  *   word: { one, many, known, knownMany }, accent (CSS class),
  *   summary(it) → [english, french], body(it, ctx) → nodes,
  *   media(it) → { forms, opts, tv } | null, links(it, ctx) → nodes,
- *   search(it) → strings, modes: { key: { title, desc, prompt(it, ctx), right(it), field(x), lang } },
+ *   search(it) → strings,
+ *   modes: { key: { title, desc, group, prompt(it, ctx), right(it), field(x) or options(it, list), lang, usable(it), solo } },
+ *     solo: not in the mix; kind: 'order' | 'write' | 'say' | 'pairs' (bankplay.js), else four answers, with
+ *     text(it) for order and say, answers(it) for write, label(it) for pairs,
+ *   prepare(list): once, before the first use (optional),
  *   feedback(it, ctx) → nodes, flash(it, ctx) → { front, back }
  * }
  */
@@ -67,6 +111,11 @@ export function createBank(cfg) {
       data.list = d[cfg.list];
       byId = new Map(data.list.map((it) => [it.id, it]));
       state.theme ??= data.themes[0].id;
+      return cfg.prepare?.(data.list);
+    }).then(() => {
+      // Cards marked as known before the record of what was met existed.
+      const known = loadProgress().known || {};
+      for (const t of data.themes) markSeen(cfg.id, t.id, ...t.ids.filter((id) => known[id]));
       return byId;
     }).catch((e) => { loading = null; throw e; });
     return loading;
@@ -188,7 +237,8 @@ export function createBank(cfg) {
     const head = h('section', { class: 'ghead card' },
       h('p', { class: 'gkicker' }, `Thème ${n + 1} sur ${data.themes.length} · ${t.ids.length} ${W.many}${done ? ` · ${done} ${done > 1 ? W.knownMany : W.known}` : ''}`),
       h('h2', {}, t.title),
-      h('p', {}, t.desc));
+      h('p', {}, t.desc),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: () => { state.view = 'practice'; state.practiceTheme = t.id; startMix(); scrollTop(); } }, 'Play this theme →')));
     const go = (k) => { state.theme = data.themes[k].id; render(); scrollTop(); };
     const gnav = h('div', { class: 'row gnav' },
       n > 0 ? h('button', { type: 'button', class: 'ghost', onclick: () => go(n - 1) }, '← Thème précédent') : null,
@@ -237,33 +287,55 @@ export function createBank(cfg) {
     return out;
   }
 
+  const usable = (mode, it) => !cfg.modes[mode].usable || cfg.modes[mode].usable(it);
   function makeQuestion(mode, it) {
     const m = cfg.modes[mode];
+    if (m.kind) return { mode, it };
     const right = m.right(it);
     const wrong = m.options ? m.options(it, data.list) : distractors(it, m.field, right);
-    return { it, right, options: shuffle([right, ...wrong]) };
+    return { mode, it, right, options: shuffle([right, ...wrong]) };
   }
 
-  function startRun(mode, items) {
-    const usable = items.filter((it) => !cfg.modes[mode].usable || cfg.modes[mode].usable(it));
-    state.run = { mode, items: usable.map((it) => makeQuestion(mode, it)), i: 0, score: 0, done: 0, wrong: [], answered: false };
+  const PAIRS = 5; // found together on one screen
+  /** Start a round: questions ready, one after the other. */
+  function run(mode, items, questions) {
+    state.run = { mode, source: items, items: questions, i: 0, score: 0, done: 0, wrong: [], answered: false, theme: state.practiceTheme };
     render();
   }
+  function startRun(mode, items) {
+    if (mode === 'mix') { startMix(items); return; }
+    const ok = items.filter((it) => usable(mode, it));
+    if (!ok.length || (cfg.modes[mode].kind === 'pairs' && ok.length < 2)) { startMix(items); return; }
+    if (cfg.modes[mode].kind === 'pairs') {
+      const groups = [];
+      for (let i = 0; i + 1 < ok.length; i += PAIRS) groups.push({ mode, group: ok.slice(i, i + PAIRS) });
+      run(mode, items, groups);
+    } else run(mode, items, ok.map((it) => makeQuestion(mode, it)));
+  }
+  /** Every kind of question in turn, no kind twice in a row when it can be helped. */
+  function startMix(items = fresh().slice(0, get('round'))) {
+    const kinds = Object.keys(cfg.modes).filter((k) => !cfg.modes[k].solo);
+    const used = Object.fromEntries(kinds.map((k) => [k, 0]));
+    let before = '';
+    run('mix', items, items.map((it) => {
+      const can = shuffle(kinds.filter((k) => usable(k, it))).sort((a, b) => (used[a] + (a === before ? 1 : 0)) - (used[b] + (b === before ? 1 : 0)));
+      before = can[0];
+      used[before]++;
+      return makeQuestion(before, it);
+    }));
+  }
+  /** What has never been asked comes first. */
+  const fresh = () => freshFirst(pool(), cfg.id, (it) => it.theme);
 
   function practiceSetup() {
-    const items = pool();
+    const choice = (cls, title, desc, fn) => h('button', { type: 'button', class: `choice ${cls}`, onclick: fn }, h('strong', {}, title), h('span', {}, desc));
+    const groups = [...new Set(Object.values(cfg.modes).map((m) => m.group || ''))];
     return [
       h('p', { class: 'note' }, 'Pick a theme (or all of them), then an exercise of ', live(() => String(get('round'))), ' questions. Your mistakes go to your reviews.'),
       h('div', { class: 'stickybar' }, themeChips(state.practiceTheme, (id) => { state.practiceTheme = id; render(); }, true, 'All themes')),
-      h('div', { class: 'choices' }, Object.entries(cfg.modes).map(([mode, m]) => {
-        const b = h('button', { type: 'button', class: 'choice' }, h('strong', {}, m.title), h('span', {}, m.desc));
-        b.addEventListener('click', () => {
-          const ok = items.filter((it) => !m.usable || m.usable(it));
-          startRun(mode, shuffle([...ok]).slice(0, get('round')));
-        });
-        return b;
-      })),
-    ];
+      h('div', { class: 'choices' }, choice('wmix', 'A bit of everything', 'Every kind of question, what you have never seen first.', () => startMix())),
+      groups.map((g) => [g ? h('h3', {}, g) : null, h('div', { class: 'choices bkmodes' }, Object.entries(cfg.modes).filter(([, m]) => (m.group || '') === g).map(([mode, m]) => choice('', m.title, m.desc, () => startRun(mode, fresh().filter((it) => usable(mode, it)).slice(0, get('round'))))))]),
+    ].flat(Infinity).filter(Boolean);
   }
 
   function progressBar(run) {
@@ -273,41 +345,61 @@ export function createBank(cfg) {
       h('span', { class: 'plabel' }, `${run.done} / ${run.items.length} · ${run.score} right`));
   }
 
+  /** The answer to one item: counted, kept, sent to the reviews when missed. */
+  function note(run, it, ok) {
+    markSeen(cfg.id, it.theme, it.id);
+    if (ok) setKnown(it.id, true); else { run.wrong.push(it); addReview(cfg.id, it.id); }
+  }
   function question(run) {
     const q = run.items[run.i];
     const it = q.it;
-    const m = cfg.modes[run.mode];
+    const m = cfg.modes[q.mode];
     const out = h('div', { class: 'feedback', 'aria-live': 'polite' });
-    const buttons = q.options.map((opt) => {
-      const b = h('button', { type: 'button', class: 'opt', lang: m.lang || 'en' }, opt);
-      b.addEventListener('click', () => {
-        if (run.answered) return;
-        run.answered = true;
-        const ok = opt === q.right;
-        run.done++;
-        if (ok) { run.score++; setKnown(it.id, true); } else { run.wrong.push(it); addReview(cfg.id, it.id); }
-        for (const x of buttons) {
-          x.disabled = true;
-          if (x.textContent === q.right) x.classList.add('right');
-          else if (x === b) x.classList.add('wrong');
-        }
-        out.replaceChildren(
-          h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Well done!' : 'Not quite. This card goes to your reviews.'),
-          ...[cfg.feedback(it, ctx)].flat(Infinity).filter(Boolean),
-          nextButton(run));
-        const bar = root.querySelector('.pbar');
-        if (bar) bar.replaceWith(progressBar(run));
-        paintBars();
+    const close = (ok, ...more) => {
+      run.done++;
+      if (ok) run.score++;
+      out.replaceChildren(h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Well done!' : q.group ? 'Look at these again: they are in your reviews.' : 'Not quite. This card goes to your reviews.'),
+        ...more.flat(Infinity).filter(Boolean), nextButton(run));
+      const bar = root.querySelector('.pbar');
+      if (bar) bar.replaceWith(progressBar(run));
+      paintBars();
+      out.querySelector('.primary:last-child')?.focus({ preventScroll: true });
+      out.scrollIntoView({ block: 'nearest' });
+    };
+    const finish = (ok, extra = null) => {
+      if (run.answered) return;
+      run.answered = true;
+      note(run, it, ok);
+      close(ok, extra, cfg.feedback(it, ctx));
+    };
+    let area;
+    if (q.group) {
+      area = play.pairs(q.group, m.label, (x, ok) => note(run, x, ok), (ok) => { if (!run.answered) { run.answered = true; close(ok); } });
+    } else if (m.kind === 'order') area = play.order(m.text(it), finish);
+    else if (m.kind === 'write') area = play.write(m.answers(it), finish);
+    else if (m.kind === 'say') area = play.speak(m.text(it), finish);
+    else {
+      const buttons = q.options.map((opt) => {
+        const b = h('button', { type: 'button', class: 'opt', lang: m.lang || 'en' }, opt);
+        b.addEventListener('click', () => {
+          for (const x of buttons) {
+            x.disabled = true;
+            if (x.textContent === q.right) x.classList.add('right');
+            else if (x === b) x.classList.add('wrong');
+          }
+          finish(opt === q.right);
+        });
+        return b;
       });
-      return b;
-    });
-    return h('section', { class: 'quiz card' }, m.prompt(it, ctx), h('div', { class: `opts${m.two ? ' two' : ''}` }, buttons), out);
+      area = h('div', { class: `opts${m.two ? ' two' : ''}` }, buttons);
+    }
+    return h('section', { class: 'quiz card' }, m.prompt(it, ctx), area, out);
   }
 
   function nextButton(run) {
     const last = run.i >= run.items.length - 1;
     const b = h('button', { type: 'button', class: 'primary' }, last ? 'See your score' : 'Next →');
-    b.addEventListener('click', () => { run.i++; run.answered = false; render(); root.querySelector('.opt')?.focus(); });
+    b.addEventListener('click', () => { run.i++; run.answered = false; render(); root.querySelector('.opt, .winput')?.focus({ preventScroll: true }); });
     return b;
   }
 
@@ -316,8 +408,11 @@ export function createBank(cfg) {
   }
 
   function results(run) {
-    const again = h('button', { type: 'button', class: 'primary' }, 'Try again');
-    again.addEventListener('click', () => startRun(run.mode, shuffle(run.items.map((q) => q.it))));
+    if (!run.told) { run.told = true; stepDone(cfg.id, 1, { score: run.score / run.items.length }); }
+    const again = h('button', { type: 'button', class: run.wrong.length ? 'primary' : 'ghost' }, 'Try again');
+    again.addEventListener('click', () => startRun(run.mode, shuffle([...run.source])));
+    const more = h('button', { type: 'button', class: run.wrong.length ? 'ghost' : 'primary' }, 'New questions →');
+    more.addEventListener('click', () => { state.practiceTheme = run.theme; startRun(run.mode, fresh().slice(0, get('round'))); scrollTop(); });
     const retry = run.wrong.length ? h('button', { type: 'button', class: 'ghost' }, `Redo my ${run.wrong.length} mistake${run.wrong.length > 1 ? 's' : ''}`) : null;
     retry?.addEventListener('click', () => startRun(run.mode, shuffle([...run.wrong])));
     const back = h('button', { type: 'button', class: 'ghost' }, 'Choose another exercise');
@@ -327,7 +422,7 @@ export function createBank(cfg) {
       h('p', { class: 'big-score' }, `${run.score} / ${run.items.length}`),
       h('p', {}, pct === 100 ? 'Perfect!' : pct >= 70 ? 'Very good, keep going!' : 'Keep going: read the theme again in the « Apprendre » tab.'),
       run.wrong.length ? h('p', { class: 'note' }, 'To review: ', run.wrong.map((it, i) => [i ? ', ' : '', h('strong', { lang: 'en' }, cfg.summary(it)[0])])) : null,
-      h('div', { class: 'row' }, again, retry, back));
+      h('div', { class: 'row' }, more, again, retry, back));
   }
 
   function practiceView() {
@@ -367,8 +462,12 @@ export function createBank(cfg) {
         }
       }
       if (root !== el) return;
+      const want = new URLSearchParams(location.search).get('l');
+      if (data.themes.some((t) => t.id === want)) Object.assign(state, { view: 'learn', theme: want, run: null, query: '' });
       render();
     },
+    /** Already on the page: show this theme. */
+    open(id) { if (!root || !data?.themes.some((t) => t.id === id)) return false; Object.assign(state, { view: 'learn', theme: id, run: null, query: '' }); render(); return true; },
     unmount() { stopWatch(); stopWatch = () => {}; root = null; },
   };
 }

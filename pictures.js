@@ -15,6 +15,7 @@
 // go to the reviews.
 import { get } from './settings.js';
 import { h, stepDone, placeUrl, live } from './dom.js';
+import { markSeen as met } from './seen.js';
 import { addReview, registerDeck } from './review.js';
 import { shuffle } from './bank.js';
 import { scoreSpeech } from './score.js';
@@ -109,7 +110,9 @@ function candidates(sel) {
   const p = progress();
   const seen = p.seen || {};
   const pool = shuffle(data.items.filter((x) => (sel.theme ? x.theme === sel.theme : x.level === sel.level)));
-  pool.sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0));
+  // In a theme chosen for the learner (sel.near), nothing harder than their level at first.
+  const hard = (x) => (sel.near ? Math.max(0, x.level - sel.near) : 0);
+  pool.sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0) || hard(a) - hard(b));
   return pool;
 }
 
@@ -140,6 +143,9 @@ export async function mountPictures(root, ctx) {
     put(root, h('p', { class: 'msg' }, 'Could not load the pictures. Check your connection.'));
     return;
   }
+  // Pictures met before the record of what was seen existed (seen.js).
+  const old = progress().seen || {};
+  for (const t of data.themes) met('pictures', t.id, ...data.items.filter((x) => x.theme === t.id && old[x.id]).map((x) => x.id));
   let timers = [];
   let listening = null;
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
@@ -269,6 +275,7 @@ export async function mountPictures(root, ctx) {
     const finish = (ok, given = '', heard = '') => {
       if (answered || !card.isConnected) return;
       answered = true;
+      met('pictures', it.theme, it.id);
       g.open = false;
       clearTimers();
       listening?.stop();
@@ -348,7 +355,7 @@ export async function mountPictures(root, ctx) {
     const g = state.game;
     const key = g.sel.theme ? `t-${g.sel.theme}` : String(g.sel.level);
     saveBest(key, state.mode, perTen(g.points, g.items.length), perTen(g.right, g.items.length));
-    stepDone('pictures', 1, g.sel.theme ? {} : { score: g.right / g.items.length, level: g.sel.level });
+    stepDone('pictures', 1, { score: g.right / g.items.length, level: g.sel.near || g.sel.level });
     const again = h('button', { type: 'button', class: 'primary' }, 'Play again');
     again.addEventListener('click', () => start(g.sel));
     const nextLv = !g.sel.theme && data.levels.find((x) => x.level === g.sel.level + 1);
@@ -367,10 +374,11 @@ export async function mountPictures(root, ctx) {
 
   // &l=2: straight into a round of that level (the daily path).
   // &l=fruitveg: a theme (the quiz at the end of a word's page).
-  const l = new URLSearchParams(location.search).get('l');
+  // &l=fruitveg.2: the same at level 2 (the daily path).
+  const [l, near] = (new URLSearchParams(location.search).get('l') || '').split('.');
   const want = data.levels.find((x) => String(x.level) === l);
   const topic = data.themes.find((x) => x.id === l);
-  if (want || topic) { placeUrl(root, '?m=atelier&s=pictures'); start(want ? { level: want.level } : { theme: topic.id }); } else menu();
+  if (want || topic) { placeUrl(root, '?m=atelier&s=pictures'); start(want ? { level: want.level } : { theme: topic.id, near: data.levels.find((x) => String(x.level) === near)?.level }); } else menu();
   // Another module is open: the clock stops, and the same picture waits.
   const pause = () => {
     const g = state.game;

@@ -5,6 +5,7 @@
 import { get } from './settings.js';
 import { h, placeUrl, stepDone } from './dom.js';
 import { shuffle, fold } from './bank.js';
+import { freshFirst, markSeen } from './seen.js';
 import { addReview, registerDeck } from './review.js';
 import { stopAudio } from './audio.js';
 
@@ -108,7 +109,8 @@ export async function mountFilms(root, ctx) {
 
   function game(items, mode, key) {
     const back = () => { const p = data.packs.find((q) => q.id === key); if (p) pack(p); else home(); top(); };
-    const list = shuffle(items.filter((x) => mode === 'mix' || modesOf(x).includes(mode))).slice(0, get('round'));
+    const packOf = (x) => data.packs.find((q) => q.ids.includes(x.id)).id;
+    const list = freshFirst(items.filter((x) => mode === 'mix' || modesOf(x).includes(mode)), 'films', packOf).slice(0, get('round'));
     const missed = [];
     let i = 0;
     function step() {
@@ -121,6 +123,7 @@ export async function mountFilms(root, ctx) {
       const finish = (ok, note = null, close = false) => {
         if (over) return;
         over = true;
+        markSeen('films', packOf(x), x.id);
         if (!ok) { missed.push(x); addReview('films', x.id); }
         const next = btn('primary', i + 1 < list.length ? 'Next →' : 'Finish', () => { i++; step(); top(); });
         after.replaceChildren(...[h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Right!' : close ? 'So close!' : 'Not quite.'), note, ...answer(x, ctx), h('div', { class: 'row' }, next)].filter(Boolean));

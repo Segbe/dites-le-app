@@ -3,7 +3,8 @@
 // The sound, the pictures and the texts stay in Apple's official player, made
 // to be placed on other sites; it streams from the publisher, who counts each play.
 // The list of recent episodes (titles and dates) comes from Apple's directory.
-import { h, placeUrl } from './dom.js';
+import { h, placeUrl, stepDone } from './dom.js';
+import { markSeen } from './seen.js';
 import { fold } from './bank.js';
 import { openPlayer, playing, updateQueue } from './player.js';
 
@@ -146,7 +147,9 @@ export async function mountPodcasts(root, ctx) {
     setUrl(s.id);
     const real = s.nick || s.name;
     let queue = null; // the episodes of the list below, for « suivant »
-    const play = (e) => openPlayer(e ? { id: `${s.id}/${e.id}`, src: `${PLAYER}${s.id}?i=${e.id}`, title: e.title, show: real } : { id: s.id, src: `${PLAYER}${s.id}`, title: s.name, show: 'Dernier épisode' }, queue);
+    const play = (e) => { tried(); openPlayer(e ? { id: `${s.id}/${e.id}`, src: `${PLAYER}${s.id}?i=${e.id}`, title: e.title, show: real } : { id: s.id, src: `${PLAYER}${s.id}`, title: s.name, show: 'Dernier épisode' }, queue); };
+    /** Two minutes with the show in the player: it has been tried. */
+    const tried = () => setTimeout(() => { if (playing()?.split('/')[0] === s.id) { markSeen('podcasts', s.id, 'done'); stepDone('podcasts'); } }, 120_000);
     let latest = null; // without the list, Apple's player still has the last one
     const start = btn('primary', '▶\uFE0E Dernier épisode', () => play(latest));
     const on = () => Boolean(kept().fav[s.id]);

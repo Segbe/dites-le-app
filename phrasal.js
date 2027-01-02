@@ -3,7 +3,7 @@
 // word, separable or not, meaning, French equivalent, example, real people
 // saying it (literal uses filtered out) and TV clips.
 import { h } from './dom.js';
-import { createBank, marked, matcher, stressLine, shuffle, wikiUrl } from './bank.js';
+import { createBank, marked, matcher, stressLine, shuffle, wikiUrl, commonModes, withVoices } from './bank.js';
 import { phraseButton } from './sentences.js';
 
 const re = (it) => matcher(it.match);
@@ -58,15 +58,16 @@ export const phrasalBank = createBank({
     ctx.canOpen(verbOf(it)) ? h('button', { type: 'button', class: 'link-btn', onclick: () => ctx.openWord(verbOf(it)) }, `Prononcer « ${verbOf(it)} » →`) : null,
     h('a', { href: wikiUrl('en.wiktionary.org', it.ew), rel: 'noopener noreferrer' }, 'Wiktionary'),
   ].filter(Boolean),
+  prepare: withVoices,
   modes: {
     sens: {
-      title: 'The meaning', desc: 'A phrasal verb: choose its translation.', lang: 'fr',
+      group: 'Understand', title: 'The meaning', desc: 'A phrasal verb: choose its translation.', lang: 'fr',
       prompt: (it, ctx) => [h('p', { class: 'note' }, 'What does this verb mean?'),
         h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', phraseButton(it.en, ''))],
       right: (it) => it.equiv, field: (x) => x.equiv,
     },
     equiv: {
-      title: 'In English', desc: 'A French verb: find the phrasal verb.',
+      group: 'Understand', title: 'In English', desc: 'A French verb: find the phrasal verb.',
       prompt: (it) => [h('p', { class: 'note' }, 'How do you say this in English?'), h('p', { class: 'qbig' }, it.equiv)],
       right: (it) => it.en,
       // Same verb, other particles first: that is the real difficulty.
@@ -77,7 +78,7 @@ export const phrasalBank = createBank({
       },
     },
     particle: {
-      title: 'The particle', desc: 'A sentence without its particle: up, out, off…?',
+      group: 'Build it', title: 'The particle', desc: 'A sentence without its particle: up, out, off…?',
       usable: (it) => Boolean(particleBlank(it)),
       prompt: (it) => [h('p', { class: 'note' }, 'Which particle is missing?'),
         h('p', { class: 'qsentence', lang: 'en' }, particleBlank(it)),
@@ -92,6 +93,7 @@ export const phrasalBank = createBank({
       },
       two: true,
     },
+    ...commonModes({ key: (it) => (particleBlank(it) ? it.particle : ''), fr: (it) => it.equiv }),
   },
   feedback: (it, ctx) => [
     h('p', { class: 'row' }, phraseButton(it.en), stressLine(it.say)),

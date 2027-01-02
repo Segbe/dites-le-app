@@ -3,7 +3,7 @@
 // might think, what it means, how to say the French word in English, an
 // example, real people using it.
 import { h } from './dom.js';
-import { createBank, marked, blanked, esc, wikiUrl, shuffle } from './bank.js';
+import { createBank, marked, blanked, esc, wikiUrl, shuffle, commonModes, withVoices } from './bank.js';
 import { withSayIt } from './sayit.js';
 
 const re = (it) => new RegExp(`\\b(${it.forms.map(esc).join('|')})\\b`, 'i');
@@ -57,9 +57,10 @@ export const fauxamisBank = createBank({
     ctx.canOpen(it.en) ? h('button', { type: 'button', class: 'link-btn', onclick: () => ctx.openWord(it.en) }, 'Fiche complète : prononciation, définitions →') : null,
     h('a', { href: wikiUrl('en.wiktionary.org', it.ew), rel: 'noopener noreferrer' }, 'Wiktionary'),
   ].filter(Boolean),
+  prepare: withVoices,
   modes: {
     sens: {
-      title: 'The real meaning', desc: 'An English word: choose its meaning… without falling into the trap.', lang: 'fr',
+      group: 'Understand', title: 'The real meaning', desc: 'An English word: choose its meaning… without falling into the trap.', lang: 'fr',
       prompt: (it, ctx) => [h('p', { class: 'note' }, 'What does this word mean?'),
         h('p', { class: 'qbig', lang: 'en' }, it.en, ' ', hearButton(ctx, it.en))],
       right: (it) => short(it.sens),
@@ -75,7 +76,7 @@ export const fauxamisBank = createBank({
       },
     },
     dire: {
-      title: 'The right word', desc: 'A French word: how do you say it in English?',
+      group: 'Understand', title: 'The right word', desc: 'A French word: how do you say it in English?',
       prompt: (it) => [h('p', { class: 'note' }, 'How do you say this in English?'), h('p', { class: 'qbig' }, `« ${it.piege} »`)],
       right: (it) => firstDire(it),
       // The false friend itself is the trap.
@@ -89,13 +90,14 @@ export const fauxamisBank = createBank({
       },
     },
     complete: {
-      title: 'Fill the gap', desc: 'The word is missing from the sentence: which one?',
+      group: 'Build it', title: 'Fill the gap', desc: 'The word is missing from the sentence: which one?',
       prompt: (it) => [h('p', { class: 'note' }, 'Which word is missing?'),
         h('p', { class: 'qsentence', lang: 'en' }, blanked(it.ex.en, new RegExp(`\\b${esc(it.key)}\\b`, 'i'))),
         h('p', { class: 'fr' }, it.ex.fr)],
       right: (it) => it.key,
       field: (x, it) => (x.pos === it.pos ? x.key : null),
     },
+    ...commonModes({ key: (it) => it.key, fr: (it) => short(it.sens) }),
   },
   feedback: (it, ctx) => [trap(it), example(it, ctx)],
   flash: (it, ctx) => ({

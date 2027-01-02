@@ -100,7 +100,7 @@ export async function mountHeart(root, ctx) {
         const all = qs.length + before.n;
         const n = starsOf(good, all);
         save(id, n);
-        stepDone('say', 1);
+        stepDone('heart', 1);
         box.replaceWith(h('div', { class: 'card gresult' }, h('div', { class: 'gbig' }, stars(n)), h('p', { class: 'big-score' }, `${good} / ${all}`), h('p', {}, n === 3 ? 'Sans faute !' : 'Encore un essai ?')), ...extra,
           h('div', { class: 'row gmid' }, btn('primary', 'Play again', () => { again.start(); top(); }), btn('ghost', 'Le cœur', () => { menu(); top(); })));
         top();

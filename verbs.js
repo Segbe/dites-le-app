@@ -7,7 +7,8 @@
 //    (2) translate the French sentences, say which form you used, and compare
 //    with the model answer. Progress stays on this device.
 import { get } from './settings.js';
-import { h, live } from './dom.js';
+import { h, live, stepDone } from './dom.js';
+import { freshFirst, markSeen } from './seen.js';
 import { sayButton, humanSentences, loadSentences } from './sentences.js';
 import { watchCards } from './prefetch.js';
 import { addReview, reviewToggle } from './review.js';
@@ -188,7 +189,8 @@ function learnView() {
     h('p', { class: 'gkicker' }, `Famille ${g.n} sur ${data.groups.length} · ${g.verbs.length} verbes`),
     h('h2', {}, g.title),
     h('p', { class: 'gpattern', lang: 'en' }, g.pattern),
-    h('p', {}, rich(g.desc)));
+    h('p', {}, rich(g.desc)),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'primary', onclick: () => { state.view = 'practice'; state.practiceGroup = g.n; playForms(); scrollTop(); } }, 'Practise this family →')));
   const gnav = h('div', { class: 'row gnav' },
     state.group > 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.group--; render(); scrollTop(); } }, '← Famille précédente') : null,
     state.group < data.groups.length ? h('button', { type: 'button', class: 'ghost', onclick: () => { state.group++; render(); scrollTop(); } }, 'Famille suivante →') : null);
@@ -229,14 +231,24 @@ function practiceVerbs() {
 function startRun(mode, items) {
   state.mode = mode;
   state.run = { mode, items, i: 0, score: 0, done: 0, wrong: [], answered: false };
+  openGroup(new URLSearchParams(location.search).get('l')) || render();
+}
+/** ?m=verbes&l=3: this family. */
+export function openGroup(n) {
+  if (!root || !data?.groups[n - 1]) return false;
+  Object.assign(state, { view: 'learn', group: Number(n), run: null, query: '' });
   render();
+  return true;
 }
 
+const groupOf = (inf) => data.groups.find((g) => g.verbs.includes(inf)).n;
+/** The forms of the chosen family, those never asked first. */
+const playForms = () => startRun('forms', freshFirst(practiceVerbs(), 'verbs', groupOf, (x) => x).slice(0, get('round') * 2));
 function practiceSetup() {
   const verbs = practiceVerbs();
   const formsBtn = h('button', { type: 'button', class: 'choice' },
     h('strong', {}, 'The forms'), h('span', {}, live(() => `Write the past simple and the past participle of ${Math.min(verbs.length, get('round') * 2)} verbs.`)));
-  formsBtn.addEventListener('click', () => startRun('forms', shuffle([...verbs]).slice(0, get('round') * 2)));
+  formsBtn.addEventListener('click', playForms);
   const trBtn = h('button', { type: 'button', class: 'choice' },
     h('strong', {}, 'Translation'), h('span', {}, 'Translate ', live(() => String(get('round'))), ' sentences from French into English and say which verb form you used.'));
   trBtn.addEventListener('click', () => {
@@ -288,6 +300,7 @@ function formsQuestion(run) {
     run.done++;
     if (ok) run.score++; else { run.wrong.push(v.inf); addReview('verbs', v.inf); }
     recordForms(v.inf, ok);
+    markSeen('verbs', groupOf(v.inf), v.inf);
     out.replaceChildren(
       h('p', { class: ok ? 'good' : 'bad' }, ok ? 'Well done!' : 'Not quite.'),
       h('p', { class: 'v3' }, listenButton(v.inf), h('span', { class: 'arrow' }, '→'), formButtons(v.ps), h('span', { class: 'arrow' }, '→'), formButtons(v.pp)),
@@ -334,6 +347,7 @@ function translateQuestion(run) {
     const tagOk = picked === e.tag;
     const ok = formOk && tagOk;
     run.done++;
+    markSeen('verbs', groupOf(e.inf), e.inf);
     if (ok) run.score++; else run.wrong.push(e);
     const say = sayButton(e.en.replace(/\*/g, ''));
     out.replaceChildren(
@@ -360,6 +374,7 @@ function paintBars() {
 }
 
 function results(run) {
+  if (!run.told) { run.told = true; stepDone('verbs', 1, { score: run.score / run.items.length }); }
   const again = h('button', { type: 'button', class: 'primary' }, 'Try again');
   again.addEventListener('click', () => {
     const items = run.mode === 'forms' ? shuffle([...run.items]) : shuffle([...run.items]);

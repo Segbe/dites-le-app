@@ -11,6 +11,7 @@
 import { get } from './settings.js';
 import { h, placeUrl, stepDone } from './dom.js';
 import { shuffle, fold } from './bank.js';
+import { freshFirst, markSeen } from './seen.js';
 import { addReview, registerDeck } from './review.js';
 import { withSayIt } from './sayit.js';
 import { stopAudio } from './audio.js';
@@ -264,7 +265,8 @@ export async function mountWorld(mod, root, ctx) {
   function game(p, kind) {
     const kinds = kind === 'mix' ? kindsOf(p.items) : [kind];
     const total = Math.min(get('round'), Math.max(p.items.length, kinds.length));
-    const pool = shuffle([...p.items]);
+    const packFor = (x) => (p.id === 'all' ? d.packs.find((q) => q.ids.includes(x.id)) : p);
+    const pool = freshFirst(p.items, mod, (x) => packFor(x).id); // what was never asked comes first
     const list = [];
     for (let i = 0, n = 0; list.length < total && n < 400; n++) {
       const x = pool[i++ % pool.length];
@@ -274,7 +276,6 @@ export async function mountWorld(mod, root, ctx) {
     const home2 = p.id === 'all' ? home : () => pack(p.id);
     const missed = [];
     let i = 0;
-    const packFor = (x) => (p.id === 'all' ? d.packs.find((q) => q.ids.includes(x.id)) : p);
 
     function step() {
       if (i >= list.length) { end(); return; }
@@ -286,6 +287,7 @@ export async function mountWorld(mod, root, ctx) {
       const finish = (ok, note = null) => {
         if (over) return;
         over = true;
+        markSeen(mod, here.id, x.id);
         if (!ok) { missed.push(x); addReview(mod, x.id); }
         const next = btn('primary', i + 1 < list.length ? 'Next →' : 'Finish', () => { i++; step(); top(); });
         const more = q.after || [x];
