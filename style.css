@@ -1153,6 +1153,8 @@ body:has(#settings:not([hidden])) .settab { display: none; }
 .pin { fill: #f2672e; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; } .halo { fill: #f2672e; fill-opacity: .25; } .hit { fill: transparent; }
 .pingroup[role="button"] { cursor: pointer; } .pingroup:focus-visible { outline: none; } .pingroup:focus-visible .pin { stroke: var(--ink); stroke-width: 4; }
 .done .right.land, .done .right .pin { fill: #16a34a; } .done .wrong.land, .done .wrong .pin { fill: #e11d48; }
+.wboth { display: grid; gap: 8px; max-width: 760px; margin: 0 auto 10px; } .wboth .wframe { margin: 0; max-width: none; } .wboth .wphoto { aspect-ratio: 16 / 9; }
+@media (min-width: 720px) { .wboth { grid-template-columns: 1fr 1fr; align-items: start; } }
 .wframe.fig { background: #fff; max-width: 440px; } .wfig { display: block; width: 100%; height: auto; max-height: 74vh; } .wfig .pin { stroke-width: 3; }
 .wask { margin: 0 0 8px; font-size: 20px; font-weight: 800; text-wrap: balance; }
 .wflags { grid-template-columns: 1fr 1fr; } .wopt { display: grid; place-items: center; padding: 12px; } .wopt .wflag { width: min(100%, 130px); pointer-events: none; }

@@ -137,17 +137,18 @@ const starline = (n) => h('span', { class: 'gstars', 'aria-label': `${n} star${n
 const btn = (cls, text, fn) => h('button', { type: 'button', class: cls, onclick: fn }, text);
 const flag = (x, cls = 'wflag') => h('img', { src: `flags/${x.flag}.svg`, alt: '', class: cls, width: '120', height: '90', decoding: 'async' });
 const photoPage = (i) => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(i.file.replace(/ /g, '_'))}`;
-function photo(x, { small = false } = {}) {
+function photo(x, { small = false, withMap = false } = {}) {
   const img = h('img', { src: api.picSrc(x.img.p), alt: '', class: small ? 'wthumb' : 'wphoto', width: '400', height: '300', loading: small ? 'lazy' : 'eager', decoding: 'async', referrerpolicy: 'no-referrer' });
   if (small) { img.addEventListener('error', () => img.remove(), { once: true }); return img; }
   const box = h('figure', { class: 'wframe photo' }, img, h('figcaption', { class: 'pcredit' }, `Photo: ${x.img.by} · `, h('a', { href: photoPage(x.img), rel: 'noopener noreferrer' }, x.img.lic), ' · Wikimedia Commons'));
-  img.addEventListener('error', () => { box.replaceWith(x.map ? mapEl({ on: x.map }) : h('p', { class: 'note' }, 'The photo needs an internet connection.')); }, { once: true });
+  img.addEventListener('error', () => { box.replaceWith(x.map && !withMap ? mapEl({ on: x.map }) : h('p', { class: 'note' }, 'The photo needs an internet connection.')); }, { once: true });
   return box;
 }
 const spotEl = (d, x, more = {}) => figureEl(d.figs[x.spot[0]], { on: x.spot[1], ...more });
 function picture(d, x, type) {
   if (type === 'map') return mapEl({ on: x.map });
-  if (type === 'img') return photo(x);
+  // A lake or a city is hard to name from its photo alone: the map helps.
+  if (type === 'img') return x.map ? h('div', { class: 'wboth' }, photo(x, { withMap: true }), mapEl({ on: x.map })) : photo(x);
   if (type === 'flag') return h('div', { class: 'wframe flagbox' }, flag(x));
   if (type === 'spot') return spotEl(d, x);
   return null;
@@ -191,7 +192,7 @@ export async function mountWorld(mod, root, ctx) {
     const body = h('div', { class: 'wbody' });
     const fill = () => {
       if (body.firstChild) return;
-      body.append(...[x.img ? photo(x) : null, x.map ? mapEl({ on: x.map }) : null, x.spot ? spotEl(d, x) : null, h('div', { class: 'row' }, listenTo(ctx, x.en), x.cap && !x.capDisputed ? listenTo(ctx, x.cap, x.cap) : null, /^[a-z' -]+$/i.test(bare(x.en)) && ctx.canOpen(bare(x.en)) ? btn('link-btn', 'Dictionnaire →', () => ctx.openWord(bare(x.en))) : null), ...facts(x), sample(x, ctx)].filter(Boolean));
+      body.append(...[x.img ? photo(x, { withMap: Boolean(x.map) }) : null, x.map ? mapEl({ on: x.map }) : null, x.spot ? spotEl(d, x) : null, h('div', { class: 'row' }, listenTo(ctx, x.en), x.cap && !x.capDisputed ? listenTo(ctx, x.cap, x.cap) : null, /^[a-z' -]+$/i.test(bare(x.en)) && ctx.canOpen(bare(x.en)) ? btn('link-btn', 'Dictionnaire →', () => ctx.openWord(bare(x.en))) : null), ...facts(x), sample(x, ctx)].filter(Boolean));
     };
     const el = h('details', { class: 'wrow', 'data-id': x.id },
       h('summary', {}, x.flag ? flag(x, 'wmini') : x.img ? photo(x, { small: true }) : null, h('span', { class: 'wname' }, h('strong', { lang: 'en' }, x.en), h('span', { class: 'fr' }, x.fr)), x.cap ? h('span', { class: 'wcap', lang: 'en' }, x.cap) : Number.isFinite(x.year) ? h('span', { class: 'wcap' }, yearText(x.year)) : null),
